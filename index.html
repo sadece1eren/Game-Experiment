@@ -164,6 +164,10 @@
   <div id="hud">
     <div id="clock">Time: 06:00 AM</div>
     <div id="weather">Weather: Clear</div>
+    <div style="margin-top:6px;font-size:12px;">
+      <span id="hud-mp-status" style="color:#ffaa00;">Connecting...</span>
+      &nbsp;·&nbsp;<span id="hud-player-count">1 online</span>
+    </div>
     <div id="hint" style="margin-top:4px;opacity:0.7;font-size:12px;">Press Q for Inventory</div>
   </div>
 
@@ -302,6 +306,8 @@ for (let i = 0; i < 15; i++) {
     let rifleEquipped = false;
     const bulletTracers = [];
     let gunRecoil = 0;
+    let gunKickZ = 0;
+    let camShake = 0;
     
     // Multiplayer state
     const playerName = 'Player_' + Math.floor(Math.random() * 1000);
@@ -927,7 +933,7 @@ document.addEventListener("keydown", e => {
       new THREE.BoxGeometry(0.6, 1.2, 0.4),
       new THREE.MeshStandardMaterial({ color: 0x4488ff })
     );
-    body.position.y = 0.6;
+    body.position.y = 1.2;
     body.castShadow = true;
     playerGroup.add(body);
     
@@ -936,7 +942,7 @@ document.addEventListener("keydown", e => {
       new THREE.BoxGeometry(0.5, 0.5, 0.5),
       new THREE.MeshStandardMaterial({ color: 0xffcc99 })
     );
-    head.position.y = 1.45;
+    head.position.y = 2.05;
     head.castShadow = true;
     playerGroup.add(head);
     
@@ -945,7 +951,7 @@ document.addEventListener("keydown", e => {
       new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
       new THREE.MeshStandardMaterial({ color: 0x4488ff, roughness: 0.6 })
     );
-    leftArm.position.set(-0.4, 0.6, 0);
+    leftArm.position.set(-0.4, 1.2, 0);
     leftArm.castShadow = true;
     playerGroup.add(leftArm);
     
@@ -953,24 +959,24 @@ document.addEventListener("keydown", e => {
       new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
       new THREE.MeshStandardMaterial({ color: 0x4488ff, roughness: 0.6 })
     );
-    rightArm.position.set(0.4, 0.6, 0);
+    rightArm.position.set(0.4, 1.2, 0);
     rightArm.castShadow = true;
     playerGroup.add(rightArm);
     
-    // Legs (rounded)
+    // Legs (rounded) — stand on the ground (y=0) instead of hanging below it
     const leftLeg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.14, 0.8, 10),
+      new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10),
       new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
     );
-    leftLeg.position.set(-0.15, -0.4, 0);
+    leftLeg.position.set(-0.15, 0.3, 0);
     leftLeg.castShadow = true;
     playerGroup.add(leftLeg);
     
     const rightLeg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.14, 0.8, 10),
+      new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10),
       new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
     );
-    rightLeg.position.set(0.15, -0.4, 0);
+    rightLeg.position.set(0.15, 0.3, 0);
     rightLeg.castShadow = true;
     playerGroup.add(rightLeg);
 
@@ -1447,33 +1453,100 @@ const treePositions = [
 
     /* Rifle (hidden until equipped via inventory or key 4) */
     const rifleGroup = new THREE.Group();
-    const rifleMetalMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, metalness: 0.7, roughness: 0.35 });
-    const rifleBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.6), rifleMetalMat);
+    const rifleMetalMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, metalness: 0.75, roughness: 0.3 });
+    const rifleMetalMatLight = new THREE.MeshStandardMaterial({ color: 0x45484c, metalness: 0.7, roughness: 0.35 });
+
+    // Receiver (main body)
+    const rifleBody = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.62), rifleMetalMat);
     rifleBody.position.set(0.45, -0.3, -1.0);
     rifleGroup.add(rifleBody);
 
-    const rifleBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.45, 8), rifleMetalMat);
+    // Handguard / barrel shroud
+    const rifleShroud = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.32, 10), rifleMetalMatLight);
+    rifleShroud.rotation.x = Math.PI / 2;
+    rifleShroud.position.set(0.45, -0.29, -1.3);
+    rifleGroup.add(rifleShroud);
+
+    // Barrel (extends past the shroud)
+    const rifleBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.45, 8), rifleMetalMat);
     rifleBarrel.rotation.x = Math.PI / 2;
-    rifleBarrel.position.set(0.45, -0.28, -1.4);
+    rifleBarrel.position.set(0.45, -0.28, -1.48);
     rifleGroup.add(rifleBarrel);
 
+    // Magazine
+    const rifleMag = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.32, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x1c1c1c, metalness: 0.5, roughness: 0.5 })
+    );
+    rifleMag.position.set(0.45, -0.52, -1.05);
+    rifleMag.rotation.x = -0.15;
+    rifleGroup.add(rifleMag);
+
+    // Pistol grip
+    const rifleGrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.07, 0.22, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.6 })
+    );
+    rifleGrip.position.set(0.45, -0.46, -0.78);
+    rifleGrip.rotation.x = 0.25;
+    rifleGroup.add(rifleGrip);
+
+    // Trigger guard
+    const rifleTriggerGuard = new THREE.Mesh(
+      new THREE.TorusGeometry(0.055, 0.012, 6, 12, Math.PI),
+      rifleMetalMat
+    );
+    rifleTriggerGuard.rotation.z = Math.PI;
+    rifleTriggerGuard.position.set(0.45, -0.37, -0.82);
+    rifleGroup.add(rifleTriggerGuard);
+
+    // Stock
     const rifleStock = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.14, 0.28),
+      new THREE.BoxGeometry(0.08, 0.14, 0.3),
       new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.8 })
     );
-    rifleStock.position.set(0.45, -0.33, -0.62);
+    rifleStock.position.set(0.45, -0.32, -0.6);
     rifleGroup.add(rifleStock);
 
-    const rifleSight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.04), rifleMetalMat);
-    rifleSight.position.set(0.45, -0.22, -1.0);
+    // Front and rear sights
+    const rifleSight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.03), rifleMetalMat);
+    rifleSight.position.set(0.45, -0.21, -1.42);
     rifleGroup.add(rifleSight);
+
+    const rifleRearSight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.03), rifleMetalMat);
+    rifleRearSight.position.set(0.45, -0.22, -1.08);
+    rifleGroup.add(rifleRearSight);
 
     handGroup.add(rifleGroup);
     rifleGroup.visible = false;
 
     const gunTip = new THREE.Object3D();
-    gunTip.position.set(0.45, -0.28, -1.62);
+    gunTip.position.set(0.45, -0.28, -1.72);
     rifleGroup.add(gunTip);
+
+    // Muzzle flash: a small bright cross of planes, hidden until fired
+    const muzzleFlashMat = new THREE.MeshBasicMaterial({
+      color: 0xfff1b8,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const muzzleFlash = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), muzzleFlashMat);
+      plane.rotation.z = (Math.PI / 3) * i;
+      muzzleFlash.add(plane);
+    }
+    muzzleFlash.position.copy(gunTip.position);
+    rifleGroup.add(muzzleFlash);
+
+    // A brief, bright light at the muzzle so the flash actually lights up nearby surfaces
+    const muzzleLight = new THREE.PointLight(0xffd9a0, 0, 8, 1.5);
+    muzzleLight.position.copy(gunTip.position);
+    rifleGroup.add(muzzleLight);
+
+    let muzzleFlashTimer = 0;
 
     function updateEquippedVisual() {
       toolHandle.visible = !rifleEquipped;
@@ -1901,8 +1974,19 @@ if (secretMode) {
 
     function updateMultiplayerUI() {
       document.getElementById('player-count').textContent = `Players online: ${otherPlayers.size + 1}`;
+      document.getElementById('hud-player-count').textContent = `${otherPlayers.size + 1} online`;
       const names = [`${playerName} (you)`, ...Array.from(otherPlayers.keys())];
       document.getElementById('player-list').innerHTML = names.map(n => `• ${n}`).join('<br>');
+    }
+
+    // Keeps the compact HUD status and the detailed inventory-tab status in sync
+    function setMpStatus(text, color) {
+      const full = document.getElementById('mp-status');
+      full.textContent = text;
+      full.style.color = color;
+      const compact = document.getElementById('hud-mp-status');
+      compact.textContent = text.replace(/^Status:\s*/, '');
+      compact.style.color = color;
     }
 
     // Traffic counters purely for diagnosing the connection: if "received"
@@ -2005,6 +2089,16 @@ function checkCollision(newPos) {
     function shootRifle() {
       playGunSound();
       gunRecoil = 1;
+      gunKickZ = 1;
+      camShake = 1;
+
+      // Muzzle flash: random rotation/scale each shot so it doesn't look identical every time
+      muzzleFlash.rotation.z = Math.random() * Math.PI;
+      const flashScale = 0.85 + Math.random() * 0.4;
+      muzzleFlash.scale.set(flashScale, flashScale, flashScale);
+      muzzleFlashMat.opacity = 1;
+      muzzleFlashTimer = 1;
+      muzzleLight.intensity = 25;
 
       const monsterMeshes = [];
       monsters.forEach(m => monsterMeshes.push(...m.group.children));
@@ -2338,16 +2432,16 @@ if (!checkCollision(testPosZ)) {
         rightLeg.rotation.x = Math.sin(walkCycle + Math.PI) * 0.5;
         leftArm.rotation.x = Math.sin(walkCycle + Math.PI) * 0.3;
         rightArm.rotation.x = Math.sin(walkCycle) * 0.3;
-        body.position.y = 0.6 + Math.abs(Math.sin(walkCycle * 2)) * 0.05;
-        head.position.y = 1.45 + Math.abs(Math.sin(walkCycle * 2)) * 0.05;
+        body.position.y = 1.2 + Math.abs(Math.sin(walkCycle * 2)) * 0.05;
+        head.position.y = 2.05 + Math.abs(Math.sin(walkCycle * 2)) * 0.05;
       } else {
         leftLeg.rotation.x = 0;
         rightLeg.rotation.x = 0;
         leftArm.rotation.x = 0;
         rightArm.rotation.x = 0;
         const breathe = Math.sin(Date.now() * 0.0015) * 0.015;
-        body.position.y = 0.6 + breathe;
-        head.position.y = 1.45 + breathe;
+        body.position.y = 1.2 + breathe;
+        head.position.y = 2.05 + breathe;
       }
       
       playerGroup.rotation.y = yaw;
@@ -2414,13 +2508,40 @@ if (swing > 0) {
   toolHead.rotation.z = -0.5 + idleSway;
 }
 
-// Rifle recoil kick
+// Rifle recoil kick (rotation + a short snap backward)
 if (gunRecoil > 0) {
-  rifleGroup.rotation.x = -gunRecoil * 0.3;
-  gunRecoil -= 0.15;
+  rifleGroup.rotation.x = -gunRecoil * 0.45;
+  gunRecoil -= 0.18;
 } else {
   gunRecoil = 0;
   rifleGroup.rotation.x = 0;
+}
+if (gunKickZ > 0) {
+  rifleGroup.position.z = gunKickZ * 0.12;
+  gunKickZ -= 0.2;
+} else {
+  gunKickZ = 0;
+  rifleGroup.position.z = 0;
+}
+
+// Muzzle flash fade
+if (muzzleFlashTimer > 0) {
+  muzzleFlashTimer -= 0.25;
+  muzzleFlashMat.opacity = Math.max(0, muzzleFlashTimer);
+  muzzleLight.intensity = Math.max(0, muzzleFlashTimer) * 25;
+} else {
+  muzzleFlashMat.opacity = 0;
+  muzzleLight.intensity = 0;
+}
+
+// Camera shake pulse when firing
+if (camShake > 0) {
+  const shakeAmt = camShake * 0.015;
+  camera.rotation.x += (Math.random() - 0.5) * shakeAmt;
+  camera.rotation.y += (Math.random() - 0.5) * shakeAmt;
+  camShake -= 0.2;
+} else {
+  camShake = 0;
 }
 
 // Fade and clear bullet tracers
@@ -2512,9 +2633,7 @@ function scheduleReconnect() {
   if (reconnectTimer) return; // already queued
   const delay = Math.min(2000 * Math.pow(1.5, reconnectAttempts), 15000);
   reconnectAttempts++;
-  document.getElementById('mp-status').textContent =
-    `Status: Disconnected — retrying in ${Math.round(delay / 1000)}s...`;
-  document.getElementById('mp-status').style.color = '#ffaa00';
+  setMpStatus(`Status: Disconnected — retrying in ${Math.round(delay / 1000)}s...`, '#ffaa00');
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     connectMultiplayer();
@@ -2540,8 +2659,7 @@ function connectMultiplayer() {
   reconnectAttempts = 0;
   isConnected = true;
   console.log('✅ WebSocket connected successfully');
-  document.getElementById('mp-status').textContent = 'Status: Connected';
-  document.getElementById('mp-status').style.color = '#00ff00';
+  setMpStatus('Status: Connected', '#00ff00');
   setTimeout(() => {
     const joinMsg = {
       type: 'join',
@@ -2638,8 +2756,7 @@ ws.onmessage = (event) => {
     
     ws.onerror = (error) => {
       console.error('WebSocket error:', error);
-      document.getElementById('mp-status').textContent = 'Status: Error';
-      document.getElementById('mp-status').style.color = '#ff0000';
+      setMpStatus('Status: Error', '#ff0000');
     };
     
     ws.onclose = () => {
@@ -2675,8 +2792,7 @@ setInterval(() => {
     
   } catch (e) {
     console.error('Connection failed:', e);
-    document.getElementById('mp-status').textContent = 'Status: Failed';
-    document.getElementById('mp-status').style.color = '#ff0000';
+    setMpStatus('Status: Failed', '#ff0000');
   }
 }
     
@@ -2693,7 +2809,7 @@ function updateOtherPlayer(data) {
       new THREE.BoxGeometry(0.6, 1.2, 0.4),
       new THREE.MeshStandardMaterial({ color: 0xff8844 })
     );
-    body.position.y = 0.6;
+    body.position.y = 1.2;
     body.castShadow = true;
     playerModel.add(body);
     
@@ -2701,7 +2817,7 @@ function updateOtherPlayer(data) {
       new THREE.BoxGeometry(0.5, 0.5, 0.5),
       new THREE.MeshStandardMaterial({ color: 0xffcc99 })
     );
-    head.position.y = 1.45;
+    head.position.y = 2.05;
     head.castShadow = true;
     playerModel.add(head);
     
@@ -2709,7 +2825,7 @@ function updateOtherPlayer(data) {
       new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
       new THREE.MeshStandardMaterial({ color: 0xff8844, roughness: 0.6 })
     );
-    leftArm.position.set(-0.4, 0.6, 0);
+    leftArm.position.set(-0.4, 1.2, 0);
     leftArm.castShadow = true;
     playerModel.add(leftArm);
     
@@ -2717,24 +2833,24 @@ function updateOtherPlayer(data) {
       new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
       new THREE.MeshStandardMaterial({ color: 0xff8844, roughness: 0.6 })
     );
-    rightArm.position.set(0.4, 0.6, 0);
+    rightArm.position.set(0.4, 1.2, 0);
     rightArm.castShadow = true;
     playerModel.add(rightArm);
 
-    // Legs (remote players had none before)
+    // Legs — stand on the ground (y=0) instead of hanging below it
     const leftLeg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.14, 0.8, 10),
+      new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10),
       new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
     );
-    leftLeg.position.set(-0.15, -0.4, 0);
+    leftLeg.position.set(-0.15, 0.3, 0);
     leftLeg.castShadow = true;
     playerModel.add(leftLeg);
 
     const rightLeg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.14, 0.8, 10),
+      new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10),
       new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
     );
-    rightLeg.position.set(0.15, -0.4, 0);
+    rightLeg.position.set(0.15, 0.3, 0);
     rightLeg.castShadow = true;
     playerModel.add(rightLeg);
     
