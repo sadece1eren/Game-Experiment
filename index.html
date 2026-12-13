@@ -89,31 +89,141 @@
   width: 2px;
   transform: translateX(-50%);
 }
+#inventory-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(5,8,6,0.88);
+  z-index: 50;
+  font-family: monospace;
+  color: #eee;
+}
+#inventory-panel {
+  max-width: 760px;
+  margin: 40px auto;
+  background: linear-gradient(160deg,#1c2420,#10140f);
+  border: 2px solid #3b4a3b;
+  border-radius: 10px;
+  padding: 20px 26px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+}
+#inventory-panel .inv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #3b4a3b;
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+}
+#inventory-panel .inv-title { font-size: 18px; letter-spacing: 1px; }
+#inventory-panel .inv-hint { font-size: 12px; opacity: 0.6; }
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.inv-slot {
+  background: linear-gradient(160deg, #222c22, #141a12);
+  border: 2px solid #3b4a3b;
+  border-radius: 8px;
+  padding: 12px 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+  user-select: none;
+}
+.inv-slot:hover { border-color: #6fae6f; transform: translateY(-2px); }
+.inv-slot.selected { border-color: #ffd166; box-shadow: 0 0 12px rgba(255,209,102,0.5); }
+.inv-icon { font-size: 30px; margin-bottom: 6px; }
+.inv-label { font-size: 12px; opacity: 0.85; }
+.inv-count { font-size: 13px; font-weight: bold; color: #ffd166; margin-top: 4px; }
+.inv-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.inv-tab {
+  background: #1c2420;
+  border: 1px solid #3b4a3b;
+  color: #ccc;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 12px;
+}
+.inv-tab.active { border-color: #ffd166; color: #ffd166; }
+.inv-tab-content { font-size: 12px; line-height: 1.7; opacity: 0.9; }
+#vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.35) 100%);
+}
   </style>
 </head>
 <body>
   <div id="hud">
-    <div>T: Toggle View | WASD: Move | SPACE: Jump | E: Enter/Exit Car | L: Headlights</div>
-    <div>Left Click: Mine | Right Click: Place Block | 1/2/3: Select Block</div>
     <div id="clock">Time: 06:00 AM</div>
     <div id="weather">Weather: Clear</div>
-    <div id="inventory">Stone: 0 | Wood: 0 | Leaves: 0</div>
+    <div id="hint" style="margin-top:4px;opacity:0.7;font-size:12px;">Press Q for Inventory</div>
   </div>
-  
-  <div id="multiplayer-info">
-    <div><b>MULTIPLAYER</b></div>
-    <div id="mp-status">Status: Connecting (first connect can take ~45s if the server was asleep)...</div>
-    <div id="mp-name"></div>
-    <div id="mp-server" style="margin-top:6px;font-size:11px;word-break:break-all;opacity:0.85;">
-      Server: wss://game-experiment-4r1x.onrender.com
-    </div>
-    <div style="margin-top:8px;font-size:11px;">
-      Anyone who opens this page connects to the server above — share this page's link (or file) to play together.<br>
-      <span id="player-count">Players online: 1</span>
-      <div id="player-list" style="margin-top:4px;line-height:1.4;"></div>
+
+  <div id="vignette"></div>
+
+  <div id="inventory-overlay" onclick="if(event.target===this) toggleInventory();">
+    <div id="inventory-panel">
+      <div class="inv-header">
+        <div class="inv-title">🎒 INVENTORY</div>
+        <div class="inv-hint">Press Q or Esc to close</div>
+      </div>
+
+      <div class="inv-grid">
+        <div class="inv-slot" data-item="stone" onclick="selectItem('stone')">
+          <div class="inv-icon">🪨</div>
+          <div class="inv-label">Stone</div>
+          <div class="inv-count" id="inv-count-stone">0</div>
+        </div>
+        <div class="inv-slot" data-item="wood" onclick="selectItem('wood')">
+          <div class="inv-icon">🪵</div>
+          <div class="inv-label">Wood</div>
+          <div class="inv-count" id="inv-count-wood">0</div>
+        </div>
+        <div class="inv-slot" data-item="leaf" onclick="selectItem('leaf')">
+          <div class="inv-icon">🍃</div>
+          <div class="inv-label">Leaves</div>
+          <div class="inv-count" id="inv-count-leaf">0</div>
+        </div>
+        <div class="inv-slot" data-item="rifle" onclick="selectItem('rifle')">
+          <div class="inv-icon">🔫</div>
+          <div class="inv-label">Rifle</div>
+          <div class="inv-count">∞</div>
+        </div>
+      </div>
+
+      <div class="inv-tabs">
+        <button type="button" class="inv-tab active" onclick="showInvTab('controls', this)">Controls</button>
+        <button type="button" class="inv-tab" onclick="showInvTab('multiplayer', this)">Multiplayer</button>
+      </div>
+
+      <div id="inv-tab-controls" class="inv-tab-content">
+        <div>WASD — Move&nbsp;&nbsp;|&nbsp;&nbsp;SPACE — Jump&nbsp;&nbsp;|&nbsp;&nbsp;T — Toggle View</div>
+        <div>E — Enter/Exit Car&nbsp;&nbsp;|&nbsp;&nbsp;L — Headlights&nbsp;&nbsp;|&nbsp;&nbsp;Q — Inventory</div>
+        <div>Left Click — Mine / Shoot&nbsp;&nbsp;|&nbsp;&nbsp;Right Click — Place Block</div>
+        <div>1 / 2 / 3 — Select Block&nbsp;&nbsp;|&nbsp;&nbsp;4 — Equip Rifle</div>
+      </div>
+
+      <div id="inv-tab-multiplayer" class="inv-tab-content" style="display:none;">
+        <div id="mp-status">Status: Connecting (first connect can take ~45s if the server was asleep)...</div>
+        <div id="mp-name"></div>
+        <div id="mp-server" style="margin-top:4px;word-break:break-all;opacity:0.85;">Server: wss://game-experiment-4r1x.onrender.com</div>
+        <div style="margin-top:8px;">
+          <span id="player-count">Players online: 1</span>
+          <div id="player-list" style="margin-top:4px;"></div>
+        </div>
+        <div id="mp-debug" style="margin-top:8px;opacity:0.65;"></div>
+      </div>
     </div>
   </div>
-  
+
   <div id="health-bar">
     <div id="health-fill"></div>
     <div id="health-text">100 / 100</div>
@@ -136,6 +246,7 @@
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
+    renderer.domElement.style.filter = 'saturate(1.12) contrast(1.06) brightness(1.03)';
     document.body.appendChild(renderer.domElement);
 // Clouds
 const clouds = [];
@@ -187,6 +298,10 @@ for (let i = 0; i < 15; i++) {
     const jumpStrength = 0.25;
     let selectedBlock = 'stone'; // stone, wood, or leaf
     let doorOpen = false;
+    let inventoryOpen = false;
+    let rifleEquipped = false;
+    const bulletTracers = [];
+    let gunRecoil = 0;
     
     // Multiplayer state
     const playerName = 'Player_' + Math.floor(Math.random() * 1000);
@@ -206,8 +321,8 @@ for (let i = 0; i < 15; i++) {
     sun.shadow.camera.top = 50;
     sun.shadow.camera.bottom = -50;
     sun.shadow.camera.far = 200;
-    sun.shadow.mapSize.width = 1024;
-    sun.shadow.mapSize.height = 1024;
+    sun.shadow.mapSize.width = 2048;
+    sun.shadow.mapSize.height = 2048;
     scene.add(sun);
 	
 	// Interior house lights
@@ -549,6 +664,41 @@ function playWalkSound() {
       osc.stop(audioContext.currentTime + 0.15);
     }
 
+    function playGunSound() {
+      const time = audioContext.currentTime;
+
+      const crack = audioContext.createOscillator();
+      const crackGain = audioContext.createGain();
+      crack.type = 'square';
+      crack.frequency.setValueAtTime(900, time);
+      crack.frequency.exponentialRampToValueAtTime(100, time + 0.08);
+      crackGain.gain.setValueAtTime(0.25, time);
+      crackGain.gain.exponentialRampToValueAtTime(0.01, time + 0.09);
+      crack.connect(crackGain);
+      crackGain.connect(audioContext.destination);
+      crack.start(time);
+      crack.stop(time + 0.09);
+
+      const bufferSize = audioContext.sampleRate * 0.12;
+      const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / bufferSize * 6);
+      }
+      const noise = audioContext.createBufferSource();
+      const noiseFilter = audioContext.createBiquadFilter();
+      const noiseGain = audioContext.createGain();
+      noise.buffer = buffer;
+      noiseFilter.type = 'bandpass';
+      noiseFilter.frequency.setValueAtTime(1500, time);
+      noiseGain.gain.setValueAtTime(0.35, time);
+      noise.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(audioContext.destination);
+      noise.start(time);
+      noise.stop(time + 0.12);
+    }
+
     function playCricketSound() {
       const osc = audioContext.createOscillator();
       const gain = audioContext.createGain();
@@ -732,19 +882,31 @@ document.addEventListener("keydown", e => {
   if (e.code === "KeyT") {
     isThirdPerson = !isThirdPerson;
   }
+
+  if (e.code === "KeyQ" && !e.repeat) {
+    toggleInventory();
+  }
+
+  if (e.code === "Escape" && inventoryOpen) {
+    toggleInventory();
+  }
   
-  if (e.code === "Digit1") selectedBlock = 'stone';
-  if (e.code === "Digit2") selectedBlock = 'wood';
-  if (e.code === "Digit3") selectedBlock = 'leaf';
+  if (e.code === "Digit1") { selectedBlock = 'stone'; rifleEquipped = false; }
+  if (e.code === "Digit2") { selectedBlock = 'wood'; rifleEquipped = false; }
+  if (e.code === "Digit3") { selectedBlock = 'leaf'; rifleEquipped = false; }
+  if (e.code === "Digit4") { rifleEquipped = true; }
   
-  if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") {
+  if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3" || e.code === "Digit4") {
+    updateEquippedVisual();
     updateInventoryDisplay();
   }
 });
     document.addEventListener("keyup", e => keys[e.code] = false);
     
     document.body.addEventListener("click", () => {
-      document.body.requestPointerLock();
+      if (!inventoryOpen) {
+        document.body.requestPointerLock();
+      }
     });
     
     document.addEventListener("contextmenu", e => e.preventDefault());
@@ -778,35 +940,35 @@ document.addEventListener("keydown", e => {
     head.castShadow = true;
     playerGroup.add(head);
     
-    // Arms
+    // Arms (rounded instead of boxy)
     const leftArm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.8, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x4488ff })
+      new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0x4488ff, roughness: 0.6 })
     );
     leftArm.position.set(-0.4, 0.6, 0);
     leftArm.castShadow = true;
     playerGroup.add(leftArm);
     
     const rightArm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.8, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x4488ff })
+      new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0x4488ff, roughness: 0.6 })
     );
     rightArm.position.set(0.4, 0.6, 0);
     rightArm.castShadow = true;
     playerGroup.add(rightArm);
     
-    // Legs
+    // Legs (rounded)
     const leftLeg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.25, 0.8, 0.25),
-      new THREE.MeshStandardMaterial({ color: 0x333333 })
+      new THREE.CylinderGeometry(0.12, 0.14, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
     );
     leftLeg.position.set(-0.15, -0.4, 0);
     leftLeg.castShadow = true;
     playerGroup.add(leftLeg);
     
     const rightLeg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.25, 0.8, 0.25),
-      new THREE.MeshStandardMaterial({ color: 0x333333 })
+      new THREE.CylinderGeometry(0.12, 0.14, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
     );
     rightLeg.position.set(0.15, -0.4, 0);
     rightLeg.castShadow = true;
@@ -825,7 +987,9 @@ document.addEventListener("keydown", e => {
     const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.8 });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a3c });
     const treeMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3a7d3a });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3a7d3a, roughness: 0.85 });
+    const leafMatLight = new THREE.MeshStandardMaterial({ color: 0x4a9d4a, roughness: 0.85 });
+    const leafMatDark = new THREE.MeshStandardMaterial({ color: 0x2d5f2d, roughness: 0.9 });
 
     /* Ground */
 // Create grass texture programmatically
@@ -1096,12 +1260,19 @@ for (let x = -6; x <= 6; x++) {
       collisionBoxes.push(new THREE.Box3().setFromObject(trunk));
       treeObj.trunk = trunk;
       
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 5; i++) {
+        const radius = 1.3 - i * 0.18 + Math.random() * 0.15;
+        const mats = [leafMat, leafMatLight, leafMatDark];
         const leaves = new THREE.Mesh(
-          new THREE.SphereGeometry(1.5 - i * 0.3, 8, 8),
-          leafMat
+          new THREE.IcosahedronGeometry(radius, 1),
+          mats[Math.floor(Math.random() * mats.length)]
         );
-        leaves.position.set(x, 4 + i * 0.7, z);
+        leaves.position.set(
+          x + (Math.random() - 0.5) * 0.8,
+          4 + i * 0.55 + (Math.random() - 0.5) * 0.2,
+          z + (Math.random() - 0.5) * 0.8
+        );
+        leaves.rotation.set(Math.random(), Math.random(), Math.random());
         leaves.castShadow = true;
         leaves.userData.type = 'leaf';
         scene.add(leaves);
@@ -1273,6 +1444,42 @@ const treePositions = [
     toolHead.position.set(0.5, -0.05, -0.9);
     toolHead.rotation.z = -0.5;
     handGroup.add(toolHead);
+
+    /* Rifle (hidden until equipped via inventory or key 4) */
+    const rifleGroup = new THREE.Group();
+    const rifleMetalMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, metalness: 0.7, roughness: 0.35 });
+    const rifleBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.6), rifleMetalMat);
+    rifleBody.position.set(0.45, -0.3, -1.0);
+    rifleGroup.add(rifleBody);
+
+    const rifleBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.45, 8), rifleMetalMat);
+    rifleBarrel.rotation.x = Math.PI / 2;
+    rifleBarrel.position.set(0.45, -0.28, -1.4);
+    rifleGroup.add(rifleBarrel);
+
+    const rifleStock = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.14, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.8 })
+    );
+    rifleStock.position.set(0.45, -0.33, -0.62);
+    rifleGroup.add(rifleStock);
+
+    const rifleSight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.04), rifleMetalMat);
+    rifleSight.position.set(0.45, -0.22, -1.0);
+    rifleGroup.add(rifleSight);
+
+    handGroup.add(rifleGroup);
+    rifleGroup.visible = false;
+
+    const gunTip = new THREE.Object3D();
+    gunTip.position.set(0.45, -0.28, -1.62);
+    rifleGroup.add(gunTip);
+
+    function updateEquippedVisual() {
+      toolHandle.visible = !rifleEquipped;
+      toolHead.visible = !rifleEquipped;
+      rifleGroup.visible = rifleEquipped;
+    }
 
     let swing = 0;
 
@@ -1473,7 +1680,7 @@ let monsterHeadTexture = null;
 
 // Load the secret texture
 secretTextureLoader.load(
-  'https://i.ibb.co/SXQVfySn/image-FSDF.png',
+  'https://i.ibb.co/N2MVBKVk/image.png',
   (texture) => {
     monsterHeadTexture = texture;
     console.log('Secret texture loaded!');
@@ -1538,6 +1745,7 @@ document.addEventListener("keydown", (e) => {
         name: playerName,
         active: secretMode
       }));
+      trackSent('secretMode');
     }
   }
 });
@@ -1649,18 +1857,79 @@ if (secretMode) {
     };
 
     function updateInventoryDisplay() {
-      const blockName = selectedBlock.charAt(0).toUpperCase() + selectedBlock.slice(1);
-      document.getElementById('inventory').innerHTML = 
-        `Stone: ${inventory.stone} | Wood: ${inventory.wood} | Leaves: ${inventory.leaf}<br>` +
-        `Selected: <b>${blockName}</b> (1/2/3 to switch)`;
+      document.getElementById('inv-count-stone').textContent = inventory.stone;
+      document.getElementById('inv-count-wood').textContent = inventory.wood;
+      document.getElementById('inv-count-leaf').textContent = inventory.leaf;
       document.getElementById('mp-name').textContent = `Your Name: ${playerName}`;
+      updateInventorySelectionUI();
       updateMultiplayerUI();
+    }
+
+    function updateInventorySelectionUI() {
+      document.querySelectorAll('.inv-slot').forEach(el => {
+        const item = el.getAttribute('data-item');
+        const isSelected = (rifleEquipped && item === 'rifle') || (!rifleEquipped && item === selectedBlock);
+        el.classList.toggle('selected', isSelected);
+      });
+    }
+
+    function selectItem(name) {
+      if (name === 'rifle') {
+        rifleEquipped = true;
+      } else {
+        selectedBlock = name;
+        rifleEquipped = false;
+      }
+      updateEquippedVisual();
+      updateInventoryDisplay();
+    }
+
+    function showInvTab(tab, btn) {
+      document.getElementById('inv-tab-controls').style.display = tab === 'controls' ? 'block' : 'none';
+      document.getElementById('inv-tab-multiplayer').style.display = tab === 'multiplayer' ? 'block' : 'none';
+      document.querySelectorAll('.inv-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function toggleInventory() {
+      inventoryOpen = !inventoryOpen;
+      document.getElementById('inventory-overlay').style.display = inventoryOpen ? 'block' : 'none';
+      if (inventoryOpen && document.pointerLockElement === document.body) {
+        document.exitPointerLock();
+      }
     }
 
     function updateMultiplayerUI() {
       document.getElementById('player-count').textContent = `Players online: ${otherPlayers.size + 1}`;
       const names = [`${playerName} (you)`, ...Array.from(otherPlayers.keys())];
       document.getElementById('player-list').innerHTML = names.map(n => `• ${n}`).join('<br>');
+    }
+
+    // Traffic counters purely for diagnosing the connection: if "received"
+    // never moves off 0 while "sent" keeps climbing, the server isn't
+    // relaying anything back, which points at the server deploy, not the page.
+    let mpSentCount = 0;
+    let mpReceivedCount = 0;
+    let mpLastSent = '–';
+    let mpLastReceived = '–';
+
+    function trackSent(type) {
+      mpSentCount++;
+      mpLastSent = type;
+      updateDebugPanel();
+    }
+
+    function trackReceived(type) {
+      mpReceivedCount++;
+      mpLastReceived = type;
+      updateDebugPanel();
+    }
+
+    function updateDebugPanel() {
+      const el = document.getElementById('mp-debug');
+      if (el) {
+        el.textContent = `debug — sent ${mpSentCount} (last: ${mpLastSent}) | recv ${mpReceivedCount} (last: ${mpLastReceived})`;
+      }
     }
 
     function updateHealthDisplay() {
@@ -1733,7 +2002,48 @@ function checkCollision(newPos) {
       }
     }
 
+    function shootRifle() {
+      playGunSound();
+      gunRecoil = 1;
+
+      const monsterMeshes = [];
+      monsters.forEach(m => monsterMeshes.push(...m.group.children));
+      const monsterHits = raycaster.intersectObjects(monsterMeshes);
+
+      let hitPoint = null;
+
+      if (monsterHits.length > 0 && monsterHits[0].distance < 60) {
+        hitPoint = monsterHits[0].point;
+        const hitObj = monsterHits[0].object;
+        const monster = monsters.find(m => m.group.children.includes(hitObj));
+        if (monster) {
+          monster.health -= 50; // infinite ammo, but a solid hit so the rifle feels worth equipping
+          playHitSound();
+        }
+      } else {
+        const worldHits = raycaster.intersectObjects([...voxelData.map(v => v.mesh), ground, ...trees.map(t => t.trunk)]);
+        if (worldHits.length > 0 && worldHits[0].distance < 60) {
+          hitPoint = worldHits[0].point;
+        }
+      }
+
+      const muzzleWorld = new THREE.Vector3();
+      gunTip.getWorldPosition(muzzleWorld);
+
+      const endPoint = hitPoint || muzzleWorld.clone().add(
+        new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(60)
+      );
+
+      const tracerGeo = new THREE.BufferGeometry().setFromPoints([muzzleWorld, endPoint]);
+      const tracerMat = new THREE.LineBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0.9 });
+      const tracer = new THREE.Line(tracerGeo, tracerMat);
+      scene.add(tracer);
+      bulletTracers.push({ mesh: tracer, life: 6 });
+    }
+
     window.addEventListener("mousedown", (e) => {
+      if (inventoryOpen) return;
+
       if (e.button === 2) { // Right click to place
         e.preventDefault();
         placeBlock();
@@ -1742,6 +2052,11 @@ function checkCollision(newPos) {
       
       swing = 1;
       raycaster.setFromCamera({x: 0, y: 0}, camera);
+
+      if (rifleEquipped) {
+        shootRifle();
+        return;
+      }
       
       // Check for door interaction
       const doorHits = raycaster.intersectObjects(doorGroup.children);
@@ -1799,6 +2114,7 @@ function checkCollision(newPos) {
               name: playerName,
               position: { x: voxel.x, y: voxel.y, z: voxel.z }
             }));
+            trackSent('mineBlock');
           }
 
           scene.remove(voxel.mesh);
@@ -1957,21 +2273,23 @@ right.crossVectors(camera.up, forward).normalize();
 let moving = false;
 const newPos = playerGroup.position.clone();
 
-if (keys["KeyW"]) {
-  newPos.addScaledVector(forward, speed);
-  moving = true;
-}
-if (keys["KeyS"]) {
-  newPos.addScaledVector(forward, -speed);
-  moving = true;
-}
-if (keys["KeyA"]) {
-  newPos.addScaledVector(right, speed);
-  moving = true;
-}
-if (keys["KeyD"]) {
-  newPos.addScaledVector(right, -speed);
-  moving = true;
+if (!inventoryOpen) {
+  if (keys["KeyW"]) {
+    newPos.addScaledVector(forward, speed);
+    moving = true;
+  }
+  if (keys["KeyS"]) {
+    newPos.addScaledVector(forward, -speed);
+    moving = true;
+  }
+  if (keys["KeyA"]) {
+    newPos.addScaledVector(right, speed);
+    moving = true;
+  }
+  if (keys["KeyD"]) {
+    newPos.addScaledVector(right, -speed);
+    moving = true;
+  }
 }
       
       // JUMP - Handle space bar press
@@ -2027,8 +2345,9 @@ if (!checkCollision(testPosZ)) {
         rightLeg.rotation.x = 0;
         leftArm.rotation.x = 0;
         rightArm.rotation.x = 0;
-        body.position.y = 0.6;
-        head.position.y = 1.45;
+        const breathe = Math.sin(Date.now() * 0.0015) * 0.015;
+        body.position.y = 0.6 + breathe;
+        head.position.y = 1.45 + breathe;
       }
       
       playerGroup.rotation.y = yaw;
@@ -2094,6 +2413,28 @@ if (swing > 0) {
   toolHandle.rotation.z = -0.5 + idleSway;
   toolHead.rotation.z = -0.5 + idleSway;
 }
+
+// Rifle recoil kick
+if (gunRecoil > 0) {
+  rifleGroup.rotation.x = -gunRecoil * 0.3;
+  gunRecoil -= 0.15;
+} else {
+  gunRecoil = 0;
+  rifleGroup.rotation.x = 0;
+}
+
+// Fade and clear bullet tracers
+for (let i = bulletTracers.length - 1; i >= 0; i--) {
+  const t = bulletTracers[i];
+  t.life -= 1;
+  t.mesh.material.opacity *= 0.7;
+  if (t.life <= 0) {
+    scene.remove(t.mesh);
+    t.mesh.geometry.dispose();
+    t.mesh.material.dispose();
+    bulletTracers.splice(i, 1);
+  }
+}
       
       renderer.render(scene, camera);
     }
@@ -2102,6 +2443,55 @@ if (swing > 0) {
     updateInventoryDisplay();
     updateHealthDisplay();
     startAmbientSounds(false); // Start with day sounds
+
+    // World growth: periodically spawn new trees/rocks/animals around wherever
+    // the player currently is, so the world keeps feeling alive as you explore
+    // instead of being a single fixed, finite forest. (Full Minecraft-style
+    // infinite chunk generation would need a much bigger terrain rewrite —
+    // this keeps content flowing in around you without that.)
+    const MAX_TREES = 120;
+    const MAX_ANIMALS = 30;
+
+    function growWorldAroundPlayer() {
+      if (trees.length < MAX_TREES) {
+        const spawnCount = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < spawnCount; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 35 + Math.random() * 25;
+          const x = playerGroup.position.x + Math.cos(angle) * dist;
+          const z = playerGroup.position.z + Math.sin(angle) * dist;
+          if (Math.abs(x) < 10 && Math.abs(z) < 10) continue; // keep clear of the house
+          createTree(x, z);
+        }
+      }
+
+      if (Math.random() < 0.6) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 30 + Math.random() * 30;
+        const rock = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.3 + Math.random() * 0.4, 0),
+          darkStoneMat
+        );
+        rock.position.set(
+          playerGroup.position.x + Math.cos(angle) * dist,
+          0.2,
+          playerGroup.position.z + Math.sin(angle) * dist
+        );
+        rock.rotation.set(Math.random(), Math.random(), Math.random());
+        rock.castShadow = true;
+        scene.add(rock);
+      }
+
+      if (Math.random() < 0.3 && animals.length < MAX_ANIMALS) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 35 + Math.random() * 20;
+        const x = playerGroup.position.x + Math.cos(angle) * dist;
+        const z = playerGroup.position.z + Math.sin(angle) * dist;
+        if (Math.random() < 0.6) createSheep(x, z); else createHorse(x, z);
+      }
+    }
+
+    setInterval(growWorldAroundPlayer, 12000);
 
     // Weather: occasional rain showers during the day (nights stay clear for monster visibility)
     setInterval(() => {
@@ -2170,6 +2560,7 @@ function connectMultiplayer() {
     
     console.log('📤 Sending join message:', joinMsg);
     ws.send(JSON.stringify(joinMsg));
+    trackSent('join');
   }, 100);
 };
     
@@ -2179,6 +2570,7 @@ ws.onmessage = (event) => {
   try {
     const msg = JSON.parse(event.data);
     console.log('📦 Parsed message:', msg.type, msg);
+    trackReceived(msg.type);
     
     if (msg.type === 'mineBlock') {
       if (msg.name !== playerName) {
@@ -2277,6 +2669,7 @@ setInterval(() => {
       inCar: inCar,
       headlightsOn: headlightsOn
     }));
+    trackSent('update');
   }
 }, 100);
     
@@ -2313,20 +2706,37 @@ function updateOtherPlayer(data) {
     playerModel.add(head);
     
     const leftArm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.8, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0xff8844 })
+      new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0xff8844, roughness: 0.6 })
     );
     leftArm.position.set(-0.4, 0.6, 0);
     leftArm.castShadow = true;
     playerModel.add(leftArm);
     
     const rightArm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.8, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0xff8844 })
+      new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0xff8844, roughness: 0.6 })
     );
     rightArm.position.set(0.4, 0.6, 0);
     rightArm.castShadow = true;
     playerModel.add(rightArm);
+
+    // Legs (remote players had none before)
+    const leftLeg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.14, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
+    );
+    leftLeg.position.set(-0.15, -0.4, 0);
+    leftLeg.castShadow = true;
+    playerModel.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.14, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
+    );
+    rightLeg.position.set(0.15, -0.4, 0);
+    rightLeg.castShadow = true;
+    playerModel.add(rightLeg);
     
     // Name tag
     const canvas = document.createElement('canvas');
@@ -2352,6 +2762,12 @@ function updateOtherPlayer(data) {
     otherPlayers.set(data.name, {
       model: playerModel,
       nameTag: nameTag,
+      leftArm: leftArm,
+      rightArm: rightArm,
+      leftLeg: leftLeg,
+      rightLeg: rightLeg,
+      walkCycle: 0,
+      lastPos: playerModel.position.clone(),
       lastUpdate: Date.now()
     });
     
@@ -2360,10 +2776,27 @@ function updateOtherPlayer(data) {
     updateMultiplayerUI();
   }
   
-  // Update position with smooth interpolation
+  // Update position with smooth interpolation, and drive a simple walk
+  // animation from how far they actually moved since the last update
   if (data.position) {
     const targetPos = new THREE.Vector3(data.position.x, data.position.y, data.position.z);
-    otherPlayer.model.position.lerp(targetPos, 0.5);
+    const movedDist = otherPlayer.lastPos ? otherPlayer.lastPos.distanceTo(targetPos) : 0;
+    otherPlayer.model.position.lerp(targetPos, 0.3);
+
+    if (movedDist > 0.02) {
+      otherPlayer.walkCycle += 0.6;
+      const swingAmt = Math.sin(otherPlayer.walkCycle) * 0.5;
+      otherPlayer.leftLeg.rotation.x = swingAmt;
+      otherPlayer.rightLeg.rotation.x = -swingAmt;
+      otherPlayer.leftArm.rotation.x = -swingAmt * 0.6;
+      otherPlayer.rightArm.rotation.x = swingAmt * 0.6;
+    } else {
+      otherPlayer.leftLeg.rotation.x *= 0.8;
+      otherPlayer.rightLeg.rotation.x *= 0.8;
+      otherPlayer.leftArm.rotation.x *= 0.8;
+      otherPlayer.rightArm.rotation.x *= 0.8;
+    }
+    otherPlayer.lastPos = targetPos.clone();
   }
   
   if (data.rotation) {
