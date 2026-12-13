@@ -104,10 +104,13 @@
     <div><b>MULTIPLAYER</b></div>
     <div id="mp-status">Status: Connecting (first connect can take ~45s if the server was asleep)...</div>
     <div id="mp-name"></div>
+    <div id="mp-server" style="margin-top:6px;font-size:11px;word-break:break-all;opacity:0.85;">
+      Server: wss://game-experiment-4r1x.onrender.com
+    </div>
     <div style="margin-top:8px;font-size:11px;">
-      Open in multiple browser tabs to test!<br>
-      Players share the same world via localStorage.<br>
+      Anyone who opens this page connects to the server above — share this page's link (or file) to play together.<br>
       <span id="player-count">Players online: 1</span>
+      <div id="player-list" style="margin-top:4px;line-height:1.4;"></div>
     </div>
   </div>
   
@@ -1198,21 +1201,41 @@ const treePositions = [
     carGroup.add(headlight2);
     
     // Headlight spotlights
-    const headlightSpot1 = new THREE.SpotLight(0xffffaa, 0, 30, Math.PI / 6, 0.5);
+    const headlightSpot1 = new THREE.SpotLight(0xfff4d6, 0, 55, Math.PI / 5, 0.35, 1);
     headlightSpot1.position.set(-0.7, 0.8, 2.1);
     headlightSpot1.target.position.set(-0.7, 0, 10);
     headlightSpot1.castShadow = true;
     carGroup.add(headlightSpot1);
     carGroup.add(headlightSpot1.target);
     
-    const headlightSpot2 = new THREE.SpotLight(0xffffaa, 0, 30, Math.PI / 6, 0.5);
+    const headlightSpot2 = new THREE.SpotLight(0xfff4d6, 0, 55, Math.PI / 5, 0.35, 1);
     headlightSpot2.position.set(0.7, 0.8, 2.1);
     headlightSpot2.target.position.set(0.7, 0, 10);
     headlightSpot2.castShadow = true;
     carGroup.add(headlightSpot2);
     carGroup.add(headlightSpot2.target);
+
+    // Small point lights right at the bulbs so the area immediately in
+    // front of the hood is lit too, not just the far end of the beam
+    const headlightGlow1 = new THREE.PointLight(0xfff4d6, 0, 7, 1);
+    headlightGlow1.position.set(-0.7, 0.8, 2.1);
+    carGroup.add(headlightGlow1);
+
+    const headlightGlow2 = new THREE.PointLight(0xfff4d6, 0, 7, 1);
+    headlightGlow2.position.set(0.7, 0.8, 2.1);
+    carGroup.add(headlightGlow2);
     
     let headlightsOn = false;
+
+    function setHeadlights(on) {
+      headlightsOn = on;
+      const spotIntensity = on ? 220 : 0;
+      const glowIntensity = on ? 15 : 0;
+      headlightSpot1.intensity = spotIntensity;
+      headlightSpot2.intensity = spotIntensity;
+      headlightGlow1.intensity = glowIntensity;
+      headlightGlow2.intensity = glowIntensity;
+    }
     
     carGroup.position.set(-10, 0, -15);
     carGroup.rotation.y = Math.PI / 4;
@@ -1631,7 +1654,13 @@ if (secretMode) {
         `Stone: ${inventory.stone} | Wood: ${inventory.wood} | Leaves: ${inventory.leaf}<br>` +
         `Selected: <b>${blockName}</b> (1/2/3 to switch)`;
       document.getElementById('mp-name').textContent = `Your Name: ${playerName}`;
+      updateMultiplayerUI();
+    }
+
+    function updateMultiplayerUI() {
       document.getElementById('player-count').textContent = `Players online: ${otherPlayers.size + 1}`;
+      const names = [`${playerName} (you)`, ...Array.from(otherPlayers.keys())];
+      document.getElementById('player-list').innerHTML = names.map(n => `• ${n}`).join('<br>');
     }
 
     function updateHealthDisplay() {
@@ -1838,9 +1867,7 @@ if (keys["KeyE"] && distanceToCar < 3) {
     startEngineSound();
     // Auto turn on headlights at night when entering car
     if (gameTime >= 20 || gameTime < 6) {
-      headlightsOn = true;
-      headlightSpot1.intensity = 2;
-      headlightSpot2.intensity = 2;
+      setHeadlights(true);
     }
   } else {
     stopEngineSound();
@@ -1850,9 +1877,7 @@ if (keys["KeyE"] && distanceToCar < 3) {
       if (inCar) {
         // Toggle headlights with L key
         if (keys["KeyL"]) {
-          headlightsOn = !headlightsOn;
-          headlightSpot1.intensity = headlightsOn ? 2 : 0;
-          headlightSpot2.intensity = headlightsOn ? 2 : 0;
+          setHeadlights(!headlightsOn);
           keys["KeyL"] = false;
         }
         
@@ -2073,7 +2098,7 @@ if (swing > 0) {
       renderer.render(scene, camera);
     }
 
-    playerGroup.position.set(0, 0, 15);
+    playerGroup.position.set((Math.random() - 0.5) * 6, 0, 15 + (Math.random() - 0.5) * 6);
     updateInventoryDisplay();
     updateHealthDisplay();
     startAmbientSounds(false); // Start with day sounds
@@ -2332,6 +2357,7 @@ function updateOtherPlayer(data) {
     
     console.log('New player joined:', data.name);
     otherPlayer = otherPlayers.get(data.name);
+    updateMultiplayerUI();
   }
   
   // Update position with smooth interpolation
@@ -2370,6 +2396,7 @@ function updateOtherPlayer(data) {
         scene.remove(player.model);
         otherPlayers.delete(name);
         console.log('Player left:', name);
+        updateMultiplayerUI();
       }
     }
     
