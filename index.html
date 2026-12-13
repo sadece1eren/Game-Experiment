@@ -102,7 +102,7 @@
   
   <div id="multiplayer-info">
     <div><b>MULTIPLAYER</b></div>
-    <div id="mp-status">Status: Connecting...</div>
+    <div id="mp-status">Status: Connecting (first connect can take ~45s if the server was asleep)...</div>
     <div id="mp-name"></div>
     <div style="margin-top:8px;font-size:11px;">
       Open in multiple browser tabs to test!<br>
@@ -125,11 +125,14 @@
     scene.background = new THREE.Color(0x87ceeb);
     scene.fog = new THREE.Fog(0x87ceeb, 20, 100);
     const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
-    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
     document.body.appendChild(renderer.domElement);
 // Clouds
 const clouds = [];
@@ -252,6 +255,7 @@ function updateDayNightCycle() {
     scene.background.setHex(0x0a0a1a);
     scene.fog.color.setHex(0x0a0a1a);
     sun.color.setHex(0x9999ff);
+    if (isRaining) stopRain();
   } else if (isDawn) {
     // Sunrise
     const dawnProgress = (gameTime - 5) / 2;
@@ -280,8 +284,6 @@ function updateDayNightCycle() {
     scene.background.setHex(0x87ceeb);
     scene.fog.color.setHex(0x87ceeb);
     sun.color.setHex(0xffeaa7);
-    
-    if (isRaining) stopRain();
   }
   
   // Update sun position
@@ -819,7 +821,7 @@ document.addEventListener("keydown", e => {
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b6b6b, roughness: 0.9 });
     const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.8 });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a3c });
-    const treeMat = new THREE.MeshStandardMaterial({ color: 0x2d4a2b });
+    const treeMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x3a7d3a });
 
     /* Ground */
@@ -868,7 +870,7 @@ ground.position.y = -0.25;
 ground.receiveShadow = true;
 scene.add(ground);
     /* Stone House */
-    function createStoneBlock(x, y, z, variant = 0) {
+    function createStoneBlock(x, y, z, variant = 0, collidable = false) {
       const mat = variant === 0 ? stoneMat : darkStoneMat;
       const stone = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
       stone.position.set(x, y, z);
@@ -876,9 +878,9 @@ scene.add(ground);
       stone.receiveShadow = true;
       stone.userData.type = 'stone';
       scene.add(stone);
-if (x === -6 || x === 6 || z === -6 || z === 6) {
-  collisionBoxes.push(new THREE.Box3().setFromObject(stone));
-}
+      if (collidable) {
+        collisionBoxes.push(new THREE.Box3().setFromObject(stone));
+      }
       voxelData.push({ mesh: stone, x, y, z, type: 'stone' });
     }
 	
@@ -888,7 +890,7 @@ function createCottage(x, z) {
     for (let cz = z - 3; cz <= z + 3; cz++) {
       if (cx === x - 3 || cx === x + 3 || cz === z - 3 || cz === z + 3) {
         for (let y = 1; y <= 3; y++) {
-          createStoneBlock(cx, y, cz, (cx + y) % 2);
+          createStoneBlock(cx, y, cz, (cx + y) % 2, true);
         }
       }
     }
@@ -928,10 +930,10 @@ for (let x = -6; x <= 6; x++) {
       for (let x = -6; x <= 6; x++) {
         for (let z = -6; z <= 6; z++) {
           if (z === -6 && Math.abs(x) > 1 || Math.abs(x) <= 1 && z === -6 && y > 2) {
-            createStoneBlock(x, y, z, (x + y) % 2);
+            createStoneBlock(x, y, z, (x + y) % 2, true);
           }
-          if (x === -6 || x === 6) createStoneBlock(x, y, z, (x + y) % 2);
-          if (z === 6) createStoneBlock(x, y, z, (z + y) % 2);
+          if (x === -6 || x === 6) createStoneBlock(x, y, z, (x + y) % 2, true);
+          if (z === 6) createStoneBlock(x, y, z, (z + y) % 2, true);
         }
       }
     }
@@ -1382,13 +1384,6 @@ animals.push({
   wanderAngle: Math.random() * Math.PI * 2,
   wanderTimer: 0
 });
-  
-  animals.push({
-    group: horseGroup,
-    type: 'horse',
-    wanderAngle: Math.random() * Math.PI * 2,
-    wanderTimer: 0
-  });
 }
 
 // Spawn animals around the world
@@ -1752,40 +1747,42 @@ function checkCollision(newPos) {
       
       let minedSomething = false;
       
-   // Check voxels
-for (let i = voxelData.length - 1; i >= 0; i--) {
-  const voxel = voxelData[i];
-  const hits = raycaster.intersectObject(voxel.mesh);
-  if (hits.length > 0 && hits[0].distance < 5) {
-    if (voxel.type === 'stone') {
-      inventory.stone++;
-    } else if (voxel.type === 'wood') {
-      inventory.wood++;
-    } else if (voxel.type === 'leaf') {
-      inventory.leaf++;
-    }
-    
-    // Send to server BEFORE removing
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({
-        type: 'mineBlock',
-        name: playerName,
-        position: { x: voxel.x, y: voxel.y, z: voxel.z }
-      }));
-    }
-    
-    scene.remove(voxel.mesh);
-    const boxIndex = collisionBoxes.findIndex(box => 
-      box.containsPoint(voxel.mesh.position)
-    );
-    if (boxIndex !== -1) collisionBoxes.splice(boxIndex, 1);
-    
-    voxelData.splice(i, 1);
-    updateInventoryDisplay();
-    minedSomething = true;
-    break;
-  }
-}
+      // Check voxels — pick whichever one the ray actually hits closest,
+      // not just the first one tested in array order
+      const voxelHits = raycaster.intersectObjects(voxelData.map(v => v.mesh));
+      if (voxelHits.length > 0 && voxelHits[0].distance < 5) {
+        const hitMesh = voxelHits[0].object;
+        const i = voxelData.findIndex(v => v.mesh === hitMesh);
+        if (i !== -1) {
+          const voxel = voxelData[i];
+          if (voxel.type === 'stone') {
+            inventory.stone++;
+          } else if (voxel.type === 'wood') {
+            inventory.wood++;
+          } else if (voxel.type === 'leaf') {
+            inventory.leaf++;
+          }
+
+          // Send to server BEFORE removing
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+              type: 'mineBlock',
+              name: playerName,
+              position: { x: voxel.x, y: voxel.y, z: voxel.z }
+            }));
+          }
+
+          scene.remove(voxel.mesh);
+          const boxIndex = collisionBoxes.findIndex(box =>
+            box.containsPoint(voxel.mesh.position)
+          );
+          if (boxIndex !== -1) collisionBoxes.splice(boxIndex, 1);
+
+          voxelData.splice(i, 1);
+          updateInventoryDisplay();
+          minedSomething = true;
+        }
+      }
       
       // Check trees
       trees.forEach((tree, treeIndex) => {
@@ -1819,7 +1816,6 @@ for (let i = voxelData.length - 1; i >= 0; i--) {
 
     function animate() {
 	// Update clouds
-	updateAnimals();
 clouds.forEach(cloud => {
   cloud.group.position.x += cloud.speed;
   if (cloud.group.position.x > 50) {
@@ -1870,6 +1866,8 @@ if (keys["KeyW"]) {
 } else if (keys["KeyS"]) {
   carVelocity.z = -carSpeed * 0.5; 
   if (Math.random() < 0.1) playTireSound();
+} else {
+  carVelocity.z = 0;
 }
         
         if (keys["KeyA"]) {
@@ -2064,13 +2062,6 @@ if (swing > 0) {
   
   swing -= 0.12; 
 } else {
-  hand.rotation.x = 0.3;
-  hand.position.y = -0.4;
-  hand.position.z = -0.8;
-  toolHandle.rotation.z = -0.5;
-  toolHead.rotation.z = -0.5;
-}
-} else {
   const idleSway = Math.sin(Date.now() * 0.001) * 0.02;
   hand.rotation.x = 0.3 + idleSway;
   hand.position.y = -0.4 + idleSway * 0.5;
@@ -2086,22 +2077,52 @@ if (swing > 0) {
     updateInventoryDisplay();
     updateHealthDisplay();
     startAmbientSounds(false); // Start with day sounds
+
+    // Weather: occasional rain showers during the day (nights stay clear for monster visibility)
+    setInterval(() => {
+      const isNight = gameTime >= 20 || gameTime < 6;
+      if (isNight || isRaining) return;
+      if (Math.random() < 0.25) {
+        startRain();
+        const showerLength = 20000 + Math.random() * 20000;
+        setTimeout(() => { if (isRaining) stopRain(); }, showerLength);
+      }
+    }, 30000);
     
     /* ================= MULTIPLAYER SYSTEM ================= */
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+
+function scheduleReconnect() {
+  if (reconnectTimer) return; // already queued
+  const delay = Math.min(2000 * Math.pow(1.5, reconnectAttempts), 15000);
+  reconnectAttempts++;
+  document.getElementById('mp-status').textContent =
+    `Status: Disconnected — retrying in ${Math.round(delay / 1000)}s...`;
+  document.getElementById('mp-status').style.color = '#ffaa00';
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connectMultiplayer();
+  }, delay);
+}
+
 function connectMultiplayer() {
-  const serverURL = 'wss://game-experiment-4r1x.onrender.com'; // if you mess up with this you would kill all the multiplayer stuff (just saying) dsıjfhnsdajfg
+  const serverURL = 'wss://game-experiment-4r1x.onrender.com'; // don't change this URL or multiplayer breaks
   
   try {
     ws = new WebSocket(serverURL);
+	// Render's free tier can take ~30-50s to wake a sleeping instance, so give the
+	// first handshake real room before assuming it's dead
 	const connectionTimeout = setTimeout(() => {
   if (ws.readyState !== WebSocket.OPEN) {
     console.log('⏱️ Connection timeout');
     ws.close();
   }
-}, 10000);
+}, 45000);
    
     ws.onopen = () => {
   clearTimeout(connectionTimeout);
+  reconnectAttempts = 0;
   isConnected = true;
   console.log('✅ WebSocket connected successfully');
   document.getElementById('mp-status').textContent = 'Status: Connected';
@@ -2176,6 +2197,12 @@ ws.onmessage = (event) => {
       removeOtherPlayer(msg.name);
     }
     
+    if (msg.type === 'secretMode') {
+      if (msg.name !== playerName) {
+        monsters.forEach(monster => applySecretFace(monster.group, msg.active));
+      }
+    }
+    
     if (msg.type === 'playerList') {
       console.log('📋 Received player list:', msg.players);
       if (msg.players) {
@@ -2200,9 +2227,11 @@ ws.onmessage = (event) => {
     
     ws.onclose = () => {
       isConnected = false;
-      document.getElementById('mp-status').textContent = 'Status: Disconnected';
-      document.getElementById('mp-status').style.color = '#ff0000';
-      console.log('Disconnected from server');
+      console.log('Disconnected from server, will retry');
+      // Clear other players so stale ghosts don't linger while we reconnect
+      otherPlayers.forEach(p => scene.remove(p.model));
+      otherPlayers.clear();
+      scheduleReconnect();
     };
     
     // Send updates every 100ms
