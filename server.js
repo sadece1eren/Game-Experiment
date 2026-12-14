@@ -76,7 +76,7 @@ wss.on('connection', (ws) => {
     }
 
     if (data.type === 'mineBlock' || data.type === 'secretMode') {
-      broadcast(data);
+      broadcast(data, ws);
     }
   });
 
