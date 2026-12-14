@@ -93,64 +93,159 @@
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(5,8,6,0.88);
+  background: radial-gradient(ellipse at center, rgba(10,14,10,0.78) 0%, rgba(2,4,2,0.94) 100%);
   z-index: 50;
-  font-family: monospace;
-  color: #eee;
+  font-family: 'Courier New', monospace;
+  color: #e8e2d0;
+  align-items: center;
+  justify-content: center;
+}
+@keyframes invPop {
+  0%   { opacity: 0; transform: scale(0.93) translateY(12px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes invGlow {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 1; }
 }
 #inventory-panel {
-  max-width: 760px;
-  margin: 40px auto;
-  background: linear-gradient(160deg,#1c2420,#10140f);
-  border: 2px solid #3b4a3b;
-  border-radius: 10px;
-  padding: 20px 26px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+  width: min(92vw, 720px);
+  max-height: 86vh;
+  overflow-y: auto;
+  margin: 0;
+  background: linear-gradient(160deg, rgba(42,34,22,0.97), rgba(16,13,9,0.98));
+  border: 3px solid #7a5c32;
+  border-radius: 6px;
+  padding: 22px clamp(16px, 4vw, 30px) 26px;
+  box-shadow:
+    0 0 0 1px #241b10,
+    0 0 0 6px rgba(122,92,50,0.14),
+    0 20px 60px rgba(0,0,0,0.75),
+    inset 0 0 50px rgba(0,0,0,0.5);
+  position: relative;
 }
+#inventory-panel.inv-pop { animation: invPop 0.22s cubic-bezier(.2,.9,.3,1.25); }
+#inventory-panel::-webkit-scrollbar { width: 8px; }
+#inventory-panel::-webkit-scrollbar-thumb { background: #4a3a22; border-radius: 4px; }
 #inventory-panel .inv-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #3b4a3b;
-  padding-bottom: 10px;
-  margin-bottom: 16px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 2px solid #7a5c32;
+  padding-bottom: 12px;
+  margin-bottom: 18px;
 }
-#inventory-panel .inv-title { font-size: 18px; letter-spacing: 1px; }
-#inventory-panel .inv-hint { font-size: 12px; opacity: 0.6; }
+#inventory-panel .inv-title {
+  font-size: 19px;
+  letter-spacing: 3px;
+  color: #ffd166;
+  text-transform: uppercase;
+  text-shadow: 0 2px 3px rgba(0,0,0,0.85), 0 0 14px rgba(255,209,102,0.25);
+}
+#inventory-panel .inv-hint { font-size: 11px; opacity: 0.55; letter-spacing: 0.5px; }
 .inv-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
 }
 .inv-slot {
-  background: linear-gradient(160deg, #222c22, #141a12);
-  border: 2px solid #3b4a3b;
-  border-radius: 8px;
-  padding: 12px 8px;
+  position: relative;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255,255,255,0.05), transparent 60%),
+    linear-gradient(160deg, #2b2520, #15120e);
+  border: 2px solid #4a4030;
+  border-radius: 6px;
+  padding: 16px 6px 10px;
   text-align: center;
   cursor: pointer;
-  transition: border-color 0.15s, transform 0.1s;
+  transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
   user-select: none;
+  box-shadow: inset 0 0 10px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.03);
 }
-.inv-slot:hover { border-color: #6fae6f; transform: translateY(-2px); }
-.inv-slot.selected { border-color: #ffd166; box-shadow: 0 0 12px rgba(255,209,102,0.5); }
-.inv-icon { font-size: 30px; margin-bottom: 6px; }
-.inv-label { font-size: 12px; opacity: 0.85; }
-.inv-count { font-size: 13px; font-weight: bold; color: #ffd166; margin-top: 4px; }
-.inv-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.inv-slot:hover {
+  border-color: #8a9d6a;
+  transform: translateY(-3px);
+  box-shadow: inset 0 0 10px rgba(0,0,0,0.6), 0 6px 14px rgba(0,0,0,0.5);
+}
+.inv-slot:active { transform: translateY(-1px) scale(0.97); }
+.inv-slot.selected {
+  border-color: #ffd166;
+  box-shadow: 0 0 0 2px rgba(255,209,102,0.35), 0 0 18px rgba(255,209,102,0.55), inset 0 0 10px rgba(0,0,0,0.5);
+}
+.inv-slot.selected::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,209,102,0.55);
+  pointer-events: none;
+  animation: invGlow 1.6s ease-in-out infinite;
+}
+.inv-keybind {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 10px;
+  color: #a39a7a;
+  opacity: 0.75;
+  line-height: 1;
+}
+.inv-icon {
+  font-size: 32px;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 3px 3px rgba(0,0,0,0.65));
+  transition: transform 0.15s ease;
+}
+.inv-slot:hover .inv-icon { transform: scale(1.08); }
+.inv-label {
+  font-size: 10.5px;
+  letter-spacing: 1px;
+  opacity: 0.8;
+  text-transform: uppercase;
+}
+.inv-count {
+  position: absolute;
+  bottom: 4px;
+  right: 6px;
+  font-size: 11px;
+  font-weight: bold;
+  color: #ffd166;
+  background: rgba(0,0,0,0.55);
+  padding: 1px 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,209,102,0.3);
+  line-height: 1.4;
+}
+.inv-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #4a4030;
+}
 .inv-tab {
-  background: #1c2420;
-  border: 1px solid #3b4a3b;
-  color: #ccc;
-  padding: 6px 14px;
-  border-radius: 6px;
+  background: linear-gradient(160deg, #2a2420, #171310);
+  border: 1px solid #4a4030;
+  border-bottom: none;
+  color: #b8ac90;
+  padding: 7px 16px;
+  border-radius: 6px 6px 0 0;
   cursor: pointer;
-  font-family: monospace;
-  font-size: 12px;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  transition: color 0.15s ease, background 0.15s ease;
 }
-.inv-tab.active { border-color: #ffd166; color: #ffd166; }
-.inv-tab-content { font-size: 12px; line-height: 1.7; opacity: 0.9; }
+.inv-tab:hover { color: #e8e2d0; }
+.inv-tab.active {
+  color: #ffd166;
+  background: linear-gradient(160deg, #372c1d, #1c160f);
+  border-color: #7a5c32;
+}
+.inv-tab-content { font-size: 11.5px; line-height: 1.85; opacity: 0.85; padding-top: 4px; }
 #vignette {
   position: fixed;
   inset: 0;
@@ -186,21 +281,25 @@
 
       <div class="inv-grid">
         <div class="inv-slot" data-item="stone" onclick="selectItem('stone')">
+          <div class="inv-keybind">1</div>
           <div class="inv-icon">🪨</div>
           <div class="inv-label">Stone</div>
           <div class="inv-count" id="inv-count-stone">0</div>
         </div>
         <div class="inv-slot" data-item="wood" onclick="selectItem('wood')">
+          <div class="inv-keybind">2</div>
           <div class="inv-icon">🪵</div>
           <div class="inv-label">Wood</div>
           <div class="inv-count" id="inv-count-wood">0</div>
         </div>
         <div class="inv-slot" data-item="leaf" onclick="selectItem('leaf')">
+          <div class="inv-keybind">3</div>
           <div class="inv-icon">🍃</div>
           <div class="inv-label">Leaves</div>
           <div class="inv-count" id="inv-count-leaf">0</div>
         </div>
         <div class="inv-slot" data-item="rifle" onclick="selectItem('rifle')">
+          <div class="inv-keybind">4</div>
           <div class="inv-icon">🔫</div>
           <div class="inv-label">Rifle</div>
           <div class="inv-count">∞</div>
@@ -296,7 +395,7 @@ for (let i = 0; i < 15; i++) {
     let isThirdPerson = false;
     let playerHealth = 100;
     let gameTime = 6; // 6 AM
-    const timeSpeed = 1 / 3600; // Normal speed: 1 game-hour per real minute (~24 min per full day)
+    const timeSpeed = 1 / 1800; // Moderate speed: 1 game-hour per ~30 real seconds (~12.5 min per full day — ~7.5 min of daylight to explore/build, ~5 min of night to survive)
     let isRaining = false;
     const raindrops = [];
     let isJumping = false;
@@ -1615,132 +1714,246 @@ while (treesPlaced < 160 && treeTries < 900) {
 	// Animals
 const animals = [];
 
+// Shared materials for sheep so we aren't allocating new ones per-sheep
+const sheepWoolMat = new THREE.MeshStandardMaterial({ color: 0xf5f3ec, roughness: 1 });
+const sheepWoolMatShade = new THREE.MeshStandardMaterial({ color: 0xe3e0d4, roughness: 1 });
+const sheepFaceMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.75 });
+const sheepEyeMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.3 });
+
 function createSheep(x, z) {
   const sheepGroup = new THREE.Group();
-  
-  // Body
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.8, 0.6, 1.2),
-    new THREE.MeshStandardMaterial({ color: 0xeeeeee })
-  );
-  body.position.y = 0.5;
-  body.castShadow = true;
-  sheepGroup.add(body);
-  
-  // Head
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.5, 0.5, 0.5),
-    new THREE.MeshStandardMaterial({ color: 0xdddddd })
-  );
-  head.position.set(0, 0.6, 0.7);
+
+  // Fluffy wool body — a cluster of irregular puffs (same trick as the tree
+  // canopies) over a solid core, so the silhouette reads as wool, not a box
+  const bodyCore = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 1.0), sheepWoolMat);
+  bodyCore.position.y = 0.5;
+  bodyCore.castShadow = true;
+  sheepGroup.add(bodyCore);
+
+  for (let i = 0; i < 7; i++) {
+    const r = 0.3 + Math.random() * 0.12;
+    const puff = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(r, 0),
+      Math.random() < 0.5 ? sheepWoolMat : sheepWoolMatShade
+    );
+    puff.position.set(
+      (Math.random() - 0.5) * 0.55,
+      0.56 + (Math.random() - 0.5) * 0.22,
+      (Math.random() - 0.5) * 0.85
+    );
+    puff.rotation.set(Math.random(), Math.random(), Math.random());
+    puff.castShadow = true;
+    sheepGroup.add(puff);
+  }
+
+  // Head (black face, classic sheep marking)
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.36), sheepFaceMat);
+  head.position.set(0, 0.62, 0.64);
   head.castShadow = true;
   sheepGroup.add(head);
-  
-  // Legs
-  const legGeo = new THREE.BoxGeometry(0.15, 0.4, 0.15);
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
-  
-  const leg1 = new THREE.Mesh(legGeo, legMat);
-  leg1.position.set(-0.3, 0.2, -0.4);
-  leg1.castShadow = true;
-  sheepGroup.add(leg1);
-  
-  const leg2 = leg1.clone();
-  leg2.position.set(0.3, 0.2, -0.4);
-  sheepGroup.add(leg2);
-  const leg3 = leg1.clone();
-  leg3.position.set(-0.3, 0.2, 0.4);
-  sheepGroup.add(leg3);
-  const leg4 = leg1.clone();
-  leg4.position.set(0.3, 0.2, 0.4);
-  sheepGroup.add(leg4);
+
+  // Snout
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.14), sheepFaceMat);
+  nose.position.set(0, 0.56, 0.84);
+  sheepGroup.add(nose);
+
+  // Eyes
+  const eyeGeo = new THREE.SphereGeometry(0.045, 8, 8);
+  const eyeL = new THREE.Mesh(eyeGeo, sheepEyeMat);
+  eyeL.position.set(-0.13, 0.68, 0.81);
+  sheepGroup.add(eyeL);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.13;
+  sheepGroup.add(eyeR);
+
+  // Ears
+  const earGeo = new THREE.BoxGeometry(0.05, 0.16, 0.26);
+  const earL = new THREE.Mesh(earGeo, sheepFaceMat);
+  earL.position.set(-0.22, 0.64, 0.58);
+  earL.rotation.z = 0.5;
+  earL.rotation.y = -0.3;
+  sheepGroup.add(earL);
+  const earR = earL.clone();
+  earR.position.x = 0.22;
+  earR.rotation.z = -0.5;
+  earR.rotation.y = 0.3;
+  sheepGroup.add(earR);
+
+  // Legs — black, thin, with a visible little hoof cap
+  const legGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.4, 8);
+  const hoofGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.06, 8);
+  const legs = [];
+  const legPositions = [[-0.24, 0.2, -0.34], [0.24, 0.2, -0.34], [-0.24, 0.2, 0.34], [0.24, 0.2, 0.34]];
+  legPositions.forEach(p => {
+    const legGroup = new THREE.Group();
+    legGroup.position.set(p[0], p[1] + 0.2, p[2]);
+    const leg = new THREE.Mesh(legGeo, sheepFaceMat);
+    leg.position.y = -0.2;
+    leg.castShadow = true;
+    legGroup.add(leg);
+    const hoof = new THREE.Mesh(hoofGeo, sheepFaceMat);
+    hoof.position.y = -0.4;
+    legGroup.add(hoof);
+    sheepGroup.add(legGroup);
+    legs.push(legGroup);
+  });
+
+  // Fluffy tail
+  const tail = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), sheepWoolMat);
+  tail.position.set(0, 0.56, -0.58);
+  sheepGroup.add(tail);
+
   sheepGroup.position.set(x, 0, z);
   sheepGroup.userData.animalType = 'sheep';
 
-scene.add(sheepGroup);
+  scene.add(sheepGroup);
 
-animals.push({
-  group: sheepGroup,
-  type: 'sheep',
-  wanderAngle: Math.random() * Math.PI * 2,
-  wanderTimer: 0
-});
+  animals.push({
+    group: sheepGroup,
+    type: 'sheep',
+    wanderAngle: Math.random() * Math.PI * 2,
+    wanderTimer: 0,
+    legs,
+    walkCycle: Math.random() * Math.PI * 2
+  });
 }
+
+// Shared materials for horses
+const horseBodyMats = [
+  new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.75 }),
+  new THREE.MeshStandardMaterial({ color: 0x6b3410, roughness: 0.8 }), // dark bay variant
+  new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.8 })  // near-black variant
+];
+const horseManeMat = new THREE.MeshStandardMaterial({ color: 0x2b1d10, roughness: 0.7 });
+const horseHoofMat = new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 0.6 });
+const horseEyeMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.2 });
+const horseNostrilMat = new THREE.MeshStandardMaterial({ color: 0x1a0f08, roughness: 0.5 });
 
 function createHorse(x, z) {
   const horseGroup = new THREE.Group();
-  
-  // Body
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.6, 0.8, 1.5),
-    new THREE.MeshStandardMaterial({ color: 0x8b4513 })
-  );
-  body.position.y = 0.8;
+  const bodyMat = horseBodyMats[Math.floor(Math.random() * horseBodyMats.length)];
+  const muzzleMat = new THREE.MeshStandardMaterial({ color: 0x4a2e15, roughness: 0.75 });
+
+  // Body — slightly rounded via a wide box plus shoulder/hip puffs for a less blocky silhouette
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.72, 1.5), bodyMat);
+  body.position.y = 0.82;
   body.castShadow = true;
   horseGroup.add(body);
-  
+
+  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), bodyMat);
+  shoulder.position.set(0, 0.85, 0.55);
+  shoulder.scale.set(1, 0.95, 1.1);
+  shoulder.castShadow = true;
+  horseGroup.add(shoulder);
+
+  const hip = shoulder.clone();
+  hip.position.set(0, 0.85, -0.55);
+  horseGroup.add(hip);
+
   // Neck
-  const neck = new THREE.Mesh(
-    new THREE.BoxGeometry(0.4, 0.8, 0.4),
-    new THREE.MeshStandardMaterial({ color: 0x8b4513 })
-  );
-  neck.position.set(0, 1.2, 0.8);
-  neck.rotation.x = -0.3;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.85, 8), bodyMat);
+  neck.position.set(0, 1.22, 0.78);
+  neck.rotation.x = -0.75;
   neck.castShadow = true;
   horseGroup.add(neck);
-  
+
   // Head
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.4, 0.5, 0.6),
-    new THREE.MeshStandardMaterial({ color: 0x7a3d0f })
-  );
-  head.position.set(0, 1.6, 1.1);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.5), bodyMat);
+  head.position.set(0, 1.65, 1.15);
   head.castShadow = true;
   horseGroup.add(head);
-  
-  // Legs
-  const legGeo = new THREE.BoxGeometry(0.15, 0.8, 0.15);
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x654321 });
-  
-  const leg1 = new THREE.Mesh(legGeo, legMat);
-  leg1.position.set(-0.2, 0.4, -0.6);
-  leg1.castShadow = true;
-  horseGroup.add(leg1);
-  
-  const leg2 = leg1.clone();
-  leg2.position.set(0.2, 0.4, -0.6);
-  horseGroup.add(leg2);
-  
-  const leg3 = leg1.clone();
-  leg3.position.set(-0.2, 0.4, 0.5);
-  horseGroup.add(leg3);
-  
-  const leg4 = leg1.clone();
-  leg4.position.set(0.2, 0.4, 0.5);
-  horseGroup.add(leg4);
-  
-  // Tail
-  const tail = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 0.6, 0.1),
-    new THREE.MeshStandardMaterial({ color: 0x654321 })
-  );
-  tail.position.set(0, 0.9, -0.8);
-  tail.rotation.x = 0.5;
+
+  // Muzzle (lighter/darker snout tip)
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), muzzleMat);
+  muzzle.position.set(0, 1.56, 1.42);
+  muzzle.castShadow = true;
+  horseGroup.add(muzzle);
+
+  // Nostrils
+  const nostrilGeo = new THREE.SphereGeometry(0.035, 6, 6);
+  const nostrilL = new THREE.Mesh(nostrilGeo, horseNostrilMat);
+  nostrilL.position.set(-0.08, 1.52, 1.55);
+  horseGroup.add(nostrilL);
+  const nostrilR = nostrilL.clone();
+  nostrilR.position.x = 0.08;
+  horseGroup.add(nostrilR);
+
+  // Eyes
+  const eyeGeo = new THREE.SphereGeometry(0.05, 8, 8);
+  const eyeL = new THREE.Mesh(eyeGeo, horseEyeMat);
+  eyeL.position.set(-0.17, 1.7, 1.22);
+  horseGroup.add(eyeL);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.17;
+  horseGroup.add(eyeR);
+
+  // Ears
+  const earGeo = new THREE.ConeGeometry(0.07, 0.2, 6);
+  const earL = new THREE.Mesh(earGeo, bodyMat);
+  earL.position.set(-0.1, 1.9, 1.0);
+  earL.rotation.z = -0.15;
+  earL.castShadow = true;
+  horseGroup.add(earL);
+  const earR = earL.clone();
+  earR.position.x = 0.1;
+  earR.rotation.z = 0.15;
+  horseGroup.add(earR);
+
+  // Mane — a row of small dark strands along the neck and head crest
+  const maneStrandGeo = new THREE.BoxGeometry(0.06, 0.18, 0.1);
+  for (let i = 0; i < 6; i++) {
+    const strand = new THREE.Mesh(maneStrandGeo, horseManeMat);
+    const t = i / 5;
+    strand.position.set(
+      0,
+      1.95 - t * 0.75,
+      1.05 - t * 0.85
+    );
+    strand.rotation.x = -0.6;
+    strand.castShadow = true;
+    horseGroup.add(strand);
+  }
+
+  // Legs — with a hoof cap, stored for walk-cycle animation
+  const legGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.78, 8);
+  const hoofGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.1, 8);
+  const legs = [];
+  const legPositions = [[-0.22, 0.4, -0.58], [0.22, 0.4, -0.58], [-0.22, 0.4, 0.52], [0.22, 0.4, 0.52]];
+  legPositions.forEach(p => {
+    const legGroup = new THREE.Group();
+    legGroup.position.set(p[0], p[1] + 0.39, p[2]);
+    const leg = new THREE.Mesh(legGeo, bodyMat);
+    leg.position.y = -0.39;
+    leg.castShadow = true;
+    legGroup.add(leg);
+    const hoof = new THREE.Mesh(hoofGeo, horseHoofMat);
+    hoof.position.y = -0.78;
+    legGroup.add(hoof);
+    horseGroup.add(legGroup);
+    legs.push(legGroup);
+  });
+
+  // Tail — a tapered cylinder plus a tuft, swaying gently
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.03, 0.75, 8), horseManeMat);
+  tail.position.set(0, 0.85, -0.85);
+  tail.rotation.x = 0.4;
   tail.castShadow = true;
   horseGroup.add(tail);
-  
+
   horseGroup.position.set(x, 0, z);
-  
   horseGroup.userData.animalType = 'horse';
 
-scene.add(horseGroup);
+  scene.add(horseGroup);
 
-animals.push({
-  group: horseGroup,
-  type: 'horse',
-  wanderAngle: Math.random() * Math.PI * 2,
-  wanderTimer: 0
-});
+  animals.push({
+    group: horseGroup,
+    type: 'horse',
+    wanderAngle: Math.random() * Math.PI * 2,
+    wanderTimer: 0,
+    legs,
+    tail,
+    walkCycle: Math.random() * Math.PI * 2
+  });
 }
 
 // Spawn animals around the world — plenty of them, spread in all directions
@@ -1799,6 +2012,10 @@ function updateAnimals() {
       if (animal.pauseTime <= 0) {
         animal.isPaused = false;
       }
+      // Settle legs back to a neutral standing pose while paused
+      if (animal.legs) {
+        animal.legs.forEach(leg => { leg.rotation.x *= 0.8; });
+      }
       return;
     }
 const baseSpeed = animal.type === 'horse' ? 0.04 : 0.025;
@@ -1813,12 +2030,27 @@ if (checkAnimalCollision(nextX, nextZ, size)) {
   // Blocked by a wall/cottage/tree — turn away instead of walking through it
   animal.wanderAngle += (Math.PI * 0.5 + Math.random() * Math.PI * 0.5) * (Math.random() < 0.5 ? 1 : -1);
   animal.wanderTimer = 0;
+  if (animal.legs) animal.legs.forEach(leg => { leg.rotation.x *= 0.8; });
 } else {
   animal.group.position.x = nextX;
   animal.group.position.z = nextZ;
   // rotation.y must be atan2(dx, dz) to match Three.js's Y-rotation convention
   // (rotation.y = wanderAngle directly was off by 90°, so animals walked sideways to where they faced)
   animal.group.rotation.y = Math.atan2(moveDx, moveDz);
+
+  // Four-legged walk cycle: diagonal leg pairs swing together (legs[0]+[3], legs[1]+[2])
+  if (animal.legs) {
+    animal.walkCycle += speed * (animal.type === 'horse' ? 9 : 11);
+    const swingAmt = animal.type === 'horse' ? 0.45 : 0.4;
+    const phase = [0, Math.PI, Math.PI, 0];
+    animal.legs.forEach((leg, i) => {
+      leg.rotation.x = Math.sin(animal.walkCycle + phase[i]) * swingAmt;
+    });
+  }
+  // Horse tail sways gently as it walks
+  if (animal.tail) {
+    animal.tail.rotation.z = Math.sin(animal.walkCycle * 0.5) * 0.12;
+  }
 }
     const maxDist = 400;
     const dist = Math.sqrt(animal.group.position.x ** 2 + animal.group.position.z ** 2);
@@ -2055,7 +2287,15 @@ if (secretMode) {
 
     function toggleInventory() {
       inventoryOpen = !inventoryOpen;
-      document.getElementById('inventory-overlay').style.display = inventoryOpen ? 'block' : 'none';
+      const overlay = document.getElementById('inventory-overlay');
+      const panel = document.getElementById('inventory-panel');
+      overlay.style.display = inventoryOpen ? 'flex' : 'none';
+      if (inventoryOpen) {
+        // Restart the pop-in animation every time the panel opens
+        panel.classList.remove('inv-pop');
+        void panel.offsetWidth; // force reflow so the class re-triggers
+        panel.classList.add('inv-pop');
+      }
       if (inventoryOpen && document.pointerLockElement === document.body) {
         document.exitPointerLock();
       }
