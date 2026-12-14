@@ -245,7 +245,7 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
     scene.fog = new THREE.Fog(0x87ceeb, 20, 100);
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -296,7 +296,7 @@ for (let i = 0; i < 15; i++) {
     let isThirdPerson = false;
     let playerHealth = 100;
     let gameTime = 6; // 6 AM
-    const timeSpeed = 0.002; // Faster day/night cycle (about 8 minutes per full day)
+    const timeSpeed = 1 / 3600; // Normal speed: 1 game-hour per real minute (~24 min per full day)
     let isRaining = false;
     const raindrops = [];
     let isJumping = false;
@@ -334,6 +334,7 @@ for (let i = 0; i < 15; i++) {
     sun.shadow.mapSize.width = 2048;
     sun.shadow.mapSize.height = 2048;
     scene.add(sun);
+    scene.add(sun.target);
 	
 	// Interior house lights
 const interiorLight1 = new THREE.PointLight(0xffeecc, 1.5, 15);
@@ -416,13 +417,23 @@ function updateDayNightCycle() {
   
   // Update sun position
   const sunAngle = (gameTime / 24) * Math.PI * 2 - Math.PI / 2;
-  sun.position.x = Math.cos(sunAngle) * 50;
-  sun.position.y = Math.sin(sunAngle) * 100 + 20;
+  // Anchor the sky to the PLAYER, not the world origin, so shadows and
+  // lighting stay correct no matter how far you roam from spawn
+  const px = playerGroup.position.x;
+  const pz = playerGroup.position.z;
+  sun.position.set(
+    px + Math.cos(sunAngle) * 50,
+    Math.sin(sunAngle) * 100 + 20,
+    pz + 30
+  );
+  sun.target.position.set(px, 0, pz);
   sunMesh.position.copy(sun.position);
   const moonAngle = sunAngle + Math.PI;
-  moonMesh.position.x = Math.cos(moonAngle) * 50;
-  moonMesh.position.y = Math.sin(moonAngle) * 100 + 20;
-  moonMesh.position.z = 30;
+  moonMesh.position.set(
+    px + Math.cos(moonAngle) * 50,
+    Math.sin(moonAngle) * 100 + 20,
+    pz + 30
+  );
   sunMesh.visible = sun.position.y > 0;
   moonMesh.visible = sun.position.y <= 0;
 }
@@ -540,8 +551,8 @@ function playTireSound() {
         drop.position.y -= 0.5;
         if (drop.position.y < 0) {
           drop.position.y = 50;
-          drop.position.x = (Math.random() - 0.5) * 100;
-          drop.position.z = (Math.random() - 0.5) * 100;
+          drop.position.x = playerGroup.position.x + (Math.random() - 0.5) * 100;
+          drop.position.z = playerGroup.position.z + (Math.random() - 0.5) * 100;
         }
       });
     }
@@ -1002,6 +1013,12 @@ document.addEventListener("keydown", e => {
     const leafMatDark = new THREE.MeshStandardMaterial({ color: 0x2d5f2d, roughness: 0.9 });
 
     /* Ground */
+// Static world constants — the ground never moves with the player; it's a
+// big fixed plane the player roams across (this kills the "treadmill"
+// feeling of the world being glued to your feet)
+const WORLD_SIZE = 1000;
+const PLAY_LIMIT = WORLD_SIZE / 2 - 20; // soft world edge for player & car
+
 // Create grass texture programmatically
 const grassCanvas = document.createElement('canvas');
 grassCanvas.width = 256;
@@ -1032,7 +1049,7 @@ for (let i = 0; i < 50; i++) {
 const grassTexture = new THREE.CanvasTexture(grassCanvas);
 grassTexture.wrapS = THREE.RepeatWrapping;
 grassTexture.wrapT = THREE.RepeatWrapping;
-grassTexture.repeat.set(20, 20);
+grassTexture.repeat.set(WORLD_SIZE / 10, WORLD_SIZE / 10);
 
 const detailedGrassMat = new THREE.MeshStandardMaterial({ 
   map: grassTexture,
@@ -1040,7 +1057,7 @@ const detailedGrassMat = new THREE.MeshStandardMaterial({
 });
 
 const ground = new THREE.Mesh(
-  new THREE.BoxGeometry(200, 0.5, 200), // Bigger world!
+  new THREE.BoxGeometry(WORLD_SIZE, 0.5, WORLD_SIZE),
   detailedGrassMat
 );
 ground.position.y = -0.25;
@@ -1080,9 +1097,35 @@ function createCottage(x, z) {
   }
 }
 
-createCottage(30, 30);
-createCottage(-35, 25);
-createCottage(25, -30);
+// Cottage locations are tracked so trees/rocks/animals avoid spawning inside them
+const cottageCenters = [];
+
+// Scatter cottages across the world — every direction should have something to find
+(function scatterCottages() {
+  let attempts = 0;
+  while (cottageCenters.length < 8 && attempts < 300) {
+    attempts++;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 55 + Math.random() * 180;
+    const x = Math.round(Math.cos(angle) * dist);
+    const z = Math.round(Math.sin(angle) * dist);
+    if (Math.abs(x) < 18 && Math.abs(z) < 18) continue; // keep the main house area clear
+    // keep cottages from overlapping each other
+    if (cottageCenters.some(([cx, cz]) => (x - cx) ** 2 + (z - cz) ** 2 < 45 ** 2)) continue;
+    cottageCenters.push([x, z]);
+    createCottage(x, z);
+  }
+})();
+
+// Shared helper: keep spawned things out of houses (defined here because
+// trees/rocks/animals below all use it)
+function tooCloseToAnyHouse(x, z) {
+  if (Math.abs(x) < 10 && Math.abs(z) < 10) return true; // main house
+  return cottageCenters.some(([cx, cz]) => {
+    const dx = x - cx, dz = z - cz;
+    return (dx * dx + dz * dz) < 64; // ~8-unit clearance
+  });
+}
 
 // Foundation - NO collision inside!
 for (let x = -6; x <= 6; x++) {
@@ -1292,31 +1335,38 @@ for (let x = -6; x <= 6; x++) {
       trees.push(treeObj);
     }
 
-const treePositions = [
-  [-15, -15], [15, -15], [-15, 15], [15, 15],
-  [-20, 0], [20, 0], [0, -20], [0, 20],
-  [-12, 10], [12, -10], [-18, 8], [18, -8],
-  [-25, -10], [25, -10], [-10, -25], [10, -25],
-  [-22, 15], [22, 15], [-15, -22], [15, -22],
-  [-8, 18], [8, -18], [-30, 5], [30, -5],
-  [-18, -18], [18, 18], [-28, -8], [28, 8]
-];
-    treePositions.forEach(([x, z]) => createTree(x, z));
+// Dense forest — 160 trees scattered in every direction so the world feels
+// full at spawn and stays full as you roam
+let treesPlaced = 0;
+let treeTries = 0;
+while (treesPlaced < 160 && treeTries < 900) {
+  treeTries++;
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 12 + Math.random() * 260;
+  const x = Math.cos(angle) * dist;
+  const z = Math.sin(angle) * dist;
+  if (tooCloseToAnyHouse(x, z)) continue;
+  createTree(x, z);
+  treesPlaced++;
+}
 
     /* Rocks */
-    for (let i = 0; i < 15; i++) {
+    let rocksPlaced = 0;
+    let rockTries = 0;
+    while (rocksPlaced < 70 && rockTries < 400) {
+      rockTries++;
+      const x = (Math.random() - 0.5) * 520;
+      const z = (Math.random() - 0.5) * 520;
+      if (tooCloseToAnyHouse(x, z)) continue;
       const rock = new THREE.Mesh(
         new THREE.DodecahedronGeometry(0.3 + Math.random() * 0.4, 0),
         darkStoneMat
       );
-      rock.position.set(
-        (Math.random() - 0.5) * 80,
-        0.2,
-        (Math.random() - 0.5) * 80
-      );
+      rock.position.set(x, 0.2, z);
       rock.rotation.set(Math.random(), Math.random(), Math.random());
       rock.castShadow = true;
       scene.add(rock);
+      rocksPlaced++;
     }
 
     /* Car */
@@ -1693,23 +1743,31 @@ animals.push({
 });
 }
 
-// Spawn animals around the world
-for (let i = 0; i < 8; i++) {
-  const angle = (i / 8) * Math.PI * 2;
-  const distance = 25 + Math.random() * 30;
-  createSheep(
-    Math.cos(angle) * distance,
-    Math.sin(angle) * distance
-  );
+// Spawn animals around the world — plenty of them, spread in all directions
+let sheepPlaced = 0;
+let sheepTries = 0;
+while (sheepPlaced < 16 && sheepTries < 300) {
+  sheepTries++;
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 15 + Math.random() * 130;
+  const x = Math.cos(angle) * distance;
+  const z = Math.sin(angle) * distance;
+  if (tooCloseToAnyHouse(x, z)) continue;
+  createSheep(x, z);
+  sheepPlaced++;
 }
 
-for (let i = 0; i < 5; i++) {
-  const angle = (i / 5) * Math.PI * 2;
-  const distance = 30 + Math.random() * 35;
-  createHorse(
-    Math.cos(angle) * distance,
-    Math.sin(angle) * distance
-  );
+let horsesPlaced = 0;
+let horseTries = 0;
+while (horsesPlaced < 10 && horseTries < 300) {
+  horseTries++;
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 20 + Math.random() * 150;
+  const x = Math.cos(angle) * distance;
+  const z = Math.sin(angle) * distance;
+  if (tooCloseToAnyHouse(x, z)) continue;
+  createHorse(x, z);
+  horsesPlaced++;
 }
 
 // Animal AI
@@ -1762,7 +1820,7 @@ if (checkAnimalCollision(nextX, nextZ, size)) {
   // (rotation.y = wanderAngle directly was off by 90°, so animals walked sideways to where they faced)
   animal.group.rotation.y = Math.atan2(moveDx, moveDz);
 }
-    const maxDist = 80;
+    const maxDist = 400;
     const dist = Math.sqrt(animal.group.position.x ** 2 + animal.group.position.z ** 2);
     if (dist > maxDist) {
       const angleToCenter = Math.atan2(-animal.group.position.z, -animal.group.position.x);
@@ -2365,6 +2423,10 @@ if (keys["KeyW"]) {
         } else {
           carVelocity.z = 0; // Stop on collision
         }
+
+        // Soft world edge for the car too
+        carGroup.position.x = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, carGroup.position.x));
+        carGroup.position.z = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, carGroup.position.z));
         
         // Rotate wheels
         wheel1.rotation.x += carVelocity.z * 2;
@@ -2451,6 +2513,10 @@ testPosZ.z = newPos.z;
 if (!checkCollision(testPosZ)) {
   playerGroup.position.z = newPos.z;
 }
+
+// Soft world edge — the player can't walk off the ground plane
+playerGroup.position.x = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, playerGroup.position.x));
+playerGroup.position.z = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, playerGroup.position.z));
       
       // Walking sound
       if (moving && isOnGround) {
@@ -2504,9 +2570,6 @@ if (!checkCollision(testPosZ)) {
       // Keep the ground plane centered under the player so it never visually
       // runs out however far they wander (it's cosmetic only — collision is
       // the flat "position.y <= 0" check above, not this mesh)
-      ground.position.x = playerGroup.position.x;
-      ground.position.z = playerGroup.position.z;
-      
       // Hand animation
 if (swing > 0) {
   const swingProgress = swing;
@@ -2608,27 +2671,19 @@ for (let i = bulletTracers.length - 1; i >= 0; i--) {
     // instead of being a single fixed, finite forest. (Full Minecraft-style
     // infinite chunk generation would need a much bigger terrain rewrite —
     // this keeps content flowing in around you without that.)
-    const MAX_TREES = 120;
-    const MAX_ANIMALS = 30;
-    const cottageCenters = [[30, 30], [-35, 25], [25, -30]];
-
-    function tooCloseToAnyHouse(x, z) {
-      if (Math.abs(x) < 10 && Math.abs(z) < 10) return true; // main house
-      return cottageCenters.some(([cx, cz]) => {
-        const dx = x - cx, dz = z - cz;
-        return (dx * dx + dz * dz) < 64; // ~8-unit clearance
-      });
-    }
+    const MAX_TREES = 400;
+    const MAX_ANIMALS = 60;
+    // cottageCenters & tooCloseToAnyHouse are defined up where the cottages spawn
 
     function growWorldAroundPlayer() {
       // Spawn just past the fog's draw distance (scene.fog.far is ~100, 50
       // while raining) so new scenery fades in through the mist as you
       // approach it instead of visibly popping into existence nearby.
-      const spawnMin = 90;
-      const spawnRange = 50;
+      const spawnMin = 45;
+      const spawnRange = 70;
 
       if (trees.length < MAX_TREES) {
-        const spawnCount = 1 + Math.floor(Math.random() * 2);
+        const spawnCount = 2 + Math.floor(Math.random() * 3);
         for (let i = 0; i < spawnCount; i++) {
           const angle = Math.random() * Math.PI * 2;
           const dist = spawnMin + Math.random() * spawnRange;
@@ -2656,7 +2711,7 @@ for (let i = bulletTracers.length - 1; i >= 0; i--) {
         }
       }
 
-      if (Math.random() < 0.25 && animals.length < MAX_ANIMALS) {
+      if (Math.random() < 0.35 && animals.length < MAX_ANIMALS) {
         const angle = Math.random() * Math.PI * 2;
         const dist = spawnMin + Math.random() * spawnRange;
         const x = playerGroup.position.x + Math.cos(angle) * dist;
@@ -2667,7 +2722,7 @@ for (let i = bulletTracers.length - 1; i >= 0; i--) {
       }
     }
 
-    setInterval(growWorldAroundPlayer, 6000);
+    setInterval(growWorldAroundPlayer, 2500);
 
     // Weather: occasional rain showers during the day (nights stay clear for monster visibility)
     setInterval(() => {
@@ -2981,9 +3036,11 @@ function updateOtherPlayer(data) {
     });
   }
   
-  // NEW: Sync game time
-  if (data.gameTime !== undefined && Math.abs(data.gameTime - gameTime) > 0.5) {
-    gameTime = data.gameTime;
+  // Sync game time — drift toward the remote value instead of snapping,
+  // so a disagreement between players causes a gradual catch-up rather
+  // than the sun visibly jumping in the sky
+  if (data.gameTime !== undefined && Math.abs(data.gameTime - gameTime) > 0.25) {
+    gameTime += (data.gameTime - gameTime) * 0.08;
   }
   
   otherPlayer.lastUpdate = Date.now();
