@@ -76,6 +76,8 @@ wss.on('connection', (ws) => {
     }
 
     if (data.type === 'mineBlock' || data.type === 'secretMode') {
+      // Exclude the sender: they already applied the action locally,
+      // so echoing it back just wastes bandwidth
       broadcast(data, ws);
     }
   });
