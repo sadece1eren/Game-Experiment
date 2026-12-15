@@ -602,6 +602,7 @@ kbd {
   </div>
   
   <div id="crosshair"></div>
+  <div id="car-prompt" style="display:none;position:absolute;bottom:150px;left:50%;transform:translateX(-50%);z-index:10;font-family:monospace;font-size:13px;color:#ffd166;background:rgba(0,0,0,0.6);border:1px solid rgba(255,209,102,0.45);border-radius:5px;padding:6px 14px;pointer-events:none;white-space:nowrap;"></div>
   
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>
@@ -672,6 +673,7 @@ for (let i = 0; i < 15; i++) {
     let doorOpen = false;
     let inventoryOpen = false;
     let rifleEquipped = false;
+    let actionCount = 0; // bumps on every click; lets other players animate your swings
     // "Holster then draw" animation played whenever the equipped item
     // actually changes: the hand dips out of view, the visible item swaps
     // at the bottom of the dip, then it rises back up holding the new item.
@@ -1297,6 +1299,21 @@ document.addEventListener("keydown", e => {
     toggleInventory();
   }
 
+  // Car keys are handled the moment they're pressed (not polled once per
+  // frame), so a quick tap can never slip between two frames and get lost
+  if (e.code === "KeyE" && !e.repeat && !inventoryOpen) {
+    if (carSeat) {
+      exitCar();
+    } else if (playerGroup.position.distanceTo(carGroup.position) < 3.5) {
+      // Someone else already at the wheel? Hop in as their passenger.
+      enterCar(getRemoteDriver() ? 'passenger' : 'driver');
+    }
+  }
+  if (e.code === "KeyL" && !e.repeat && carSeat === 'driver') {
+    setHeadlights(!headlightsOn);
+    carVersion++;
+  }
+
   if (e.code === "Escape" && inventoryOpen) {
     toggleInventory();
   }
@@ -1323,6 +1340,15 @@ document.addEventListener("keydown", e => {
     
     document.addEventListener("mousemove", e => {
       if (document.pointerLockElement !== document.body) return;
+      // In a car the mouse orbits the camera around the car instead of
+      // turning your (hidden) body
+      if (carSeat) {
+        carCamYaw -= e.movementX * 0.003;
+        carCamPitch -= e.movementY * 0.003;
+        carCamPitch = Math.max(-0.15, Math.min(1.1, carCamPitch));
+        lastCarCamInput = Date.now();
+        return;
+      }
       yaw -= e.movementX * 0.002;
       pitch -= e.movementY * 0.002;
       pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch));
@@ -1497,6 +1523,23 @@ function createCottage(x, z) {
   }
 }
 
+// ---------- Shared, seeded world ----------
+// Every player must generate the SAME world, or cottages/trees end up in
+// different places on each screen and nothing you do lines up with your
+// friend's view. A fixed-seed PRNG replaces Math.random while the world is
+// built, then the real Math.random is restored for gameplay randomness.
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const WORLD_SEED = 20261215;
+const nativeRandom = Math.random;
+Math.random = mulberry32(WORLD_SEED);
+
 // Cottage locations are tracked so trees/rocks/animals avoid spawning inside them
 const cottageCenters = [];
 
@@ -1521,6 +1564,8 @@ const cottageCenters = [];
 // trees/rocks/animals below all use it)
 function tooCloseToAnyHouse(x, z) {
   if (Math.abs(x) < 10 && Math.abs(z) < 10) return true; // main house
+  if ((x + 10) ** 2 + (z + 15) ** 2 < 30) return true;    // car parking spot
+  if (x * x + (z - 15) ** 2 < 20) return true;            // player spawn
   return cottageCenters.some(([cx, cz]) => {
     const dx = x - cx, dz = z - cz;
     return (dx * dx + dz * dz) < 64; // ~8-unit clearance
@@ -1702,15 +1747,22 @@ for (let x = -6; x <= 6; x++) {
     createTorch(6.5, 2, 6);
 
     /* Trees */
+    // Trees anyone has chopped, keyed by position, so a chopped tree never
+    // regrows when its world cell is reloaded or rebuilt
+    const choppedTrees = new Set();
+    function treeKey(x, z) { return `${Math.round(x * 2)},${Math.round(z * 2)}`; }
+
     function createTree(x, z) {
+      if (choppedTrees.has(treeKey(x, z))) return null;
       const treeObj = { trunk: null, leaves: [], position: new THREE.Vector3(x, 0, z) };
-      
+
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 4, 8), treeMat);
       trunk.position.set(x, 2, z);
       trunk.castShadow = true;
       trunk.userData.type = 'wood';
       scene.add(trunk);
-      collisionBoxes.push(new THREE.Box3().setFromObject(trunk));
+      treeObj.box = new THREE.Box3().setFromObject(trunk);
+      collisionBoxes.push(treeObj.box);
       treeObj.trunk = trunk;
       
       for (let i = 0; i < 5; i++) {
@@ -1731,8 +1783,18 @@ for (let x = -6; x <= 6; x++) {
         scene.add(leaves);
         treeObj.leaves.push(leaves);
       }
-      
+
       trees.push(treeObj);
+      return treeObj;
+    }
+
+    function removeTree(tree) {
+      scene.remove(tree.trunk);
+      tree.leaves.forEach(leaf => scene.remove(leaf));
+      const bi = collisionBoxes.indexOf(tree.box);
+      if (bi !== -1) collisionBoxes.splice(bi, 1);
+      const ti = trees.indexOf(tree);
+      if (ti !== -1) trees.splice(ti, 1);
     }
 
 // Dense forest — 160 trees scattered in every direction so the world feels
@@ -1768,6 +1830,9 @@ while (treesPlaced < 160 && treeTries < 900) {
       scene.add(rock);
       rocksPlaced++;
     }
+
+    // World layout is done — hand Math.random back for gameplay
+    Math.random = nativeRandom;
 
     /* Car */
     const carGroup = new THREE.Group();
@@ -2743,6 +2808,38 @@ function checkCollision(newPos) {
     /* ================= MINING & COMBAT ================= */
     const raycaster = new THREE.Raycaster();
     
+    const blockMats = { stone: stoneMat, wood: woodMat, leaf: leafMat };
+
+    function addBlock(x, y, z, type) {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), blockMats[type] || stoneMat);
+      block.position.set(x, y, z);
+      block.castShadow = true;
+      block.receiveShadow = true;
+      scene.add(block);
+      collisionBoxes.push(new THREE.Box3().setFromObject(block));
+      voxelData.push({ mesh: block, x, y, z, type });
+    }
+
+    function removeVoxelAt(x, y, z) {
+      const i = voxelData.findIndex(v => v.x === x && v.y === y && v.z === z);
+      if (i === -1) return false;
+      const voxel = voxelData[i];
+      scene.remove(voxel.mesh);
+      const boxIndex = collisionBoxes.findIndex(box => box.containsPoint(voxel.mesh.position));
+      if (boxIndex !== -1) collisionBoxes.splice(boxIndex, 1);
+      voxelData.splice(i, 1);
+      return true;
+    }
+
+    // World edits ride on the server's 'mineBlock' relay (it forwards the
+    // whole message untouched), so no server change is needed
+    function sendWorldEdit(edit) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(Object.assign({ type: 'mineBlock', name: playerName }, edit)));
+        trackSent('mineBlock:' + edit.action);
+      }
+    }
+
     function placeBlock() {
       raycaster.setFromCamera({x: 0, y: 0}, camera);
       const allObjects = [...voxelData.map(v => v.mesh), ground];
@@ -2771,7 +2868,7 @@ function checkCollision(newPos) {
           z = Math.round(placePos.z);
         }
         
-        if (y >= 0) {
+        if (y >= 0 && !voxelData.some(v => v.x === x && v.y === y && v.z === z)) {
           let mat, type;
           if (selectedBlock === 'stone' && inventory.stone > 0) {
             mat = stoneMat;
@@ -2789,13 +2886,8 @@ function checkCollision(newPos) {
             return;
           }
           
-          const block = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
-          block.position.set(x, y, z);
-          block.castShadow = true;
-          block.receiveShadow = true;
-          scene.add(block);
-          collisionBoxes.push(new THREE.Box3().setFromObject(block));
-          voxelData.push({ mesh: block, x, y, z, type });
+          addBlock(x, y, z, type);
+          sendWorldEdit({ action: 'place', blockType: type, position: { x, y, z } });
           updateInventoryDisplay();
           playMineSound();
         }
@@ -2852,7 +2944,9 @@ function checkCollision(newPos) {
     }
 
     window.addEventListener("mousedown", (e) => {
-      if (inventoryOpen) return;
+      if (inventoryOpen || carSeat) return;
+      if (document.pointerLockElement !== document.body) return;
+      actionCount++; // other players see your arm swing / rifle kick
 
       if (e.button === 2) { // Right click to place
         e.preventDefault();
@@ -2900,65 +2994,38 @@ function checkCollision(newPos) {
       if (hitMonster) return;
       
       let minedSomething = false;
-      
-      // Check voxels — pick whichever one the ray actually hits closest,
-      // not just the first one tested in array order
+
+      // Pick the single closest thing under the crosshair — a block or a tree
       const voxelHits = raycaster.intersectObjects(voxelData.map(v => v.mesh));
-      if (voxelHits.length > 0 && voxelHits[0].distance < 5) {
-        const hitMesh = voxelHits[0].object;
-        const i = voxelData.findIndex(v => v.mesh === hitMesh);
+      const trunkHits = raycaster.intersectObjects(trees.map(t => t.trunk));
+      const vHit = voxelHits.length && voxelHits[0].distance < 5 ? voxelHits[0] : null;
+      const tHit = trunkHits.length && trunkHits[0].distance < 5 ? trunkHits[0] : null;
+
+      if (vHit && (!tHit || vHit.distance <= tHit.distance)) {
+        const i = voxelData.findIndex(v => v.mesh === vHit.object);
         if (i !== -1) {
           const voxel = voxelData[i];
-          if (voxel.type === 'stone') {
-            inventory.stone++;
-          } else if (voxel.type === 'wood') {
-            inventory.wood++;
-          } else if (voxel.type === 'leaf') {
-            inventory.leaf++;
-          }
+          if (voxel.type === 'stone') inventory.stone++;
+          else if (voxel.type === 'wood') inventory.wood++;
+          else if (voxel.type === 'leaf') inventory.leaf++;
 
-          // Send to server BEFORE removing
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({
-              type: 'mineBlock',
-              name: playerName,
-              position: { x: voxel.x, y: voxel.y, z: voxel.z }
-            }));
-            trackSent('mineBlock');
-          }
-
-          scene.remove(voxel.mesh);
-          const boxIndex = collisionBoxes.findIndex(box =>
-            box.containsPoint(voxel.mesh.position)
-          );
-          if (boxIndex !== -1) collisionBoxes.splice(boxIndex, 1);
-
-          voxelData.splice(i, 1);
+          sendWorldEdit({ action: 'mine', position: { x: voxel.x, y: voxel.y, z: voxel.z } });
+          removeVoxelAt(voxel.x, voxel.y, voxel.z);
+          updateInventoryDisplay();
+          minedSomething = true;
+        }
+      } else if (tHit) {
+        const tree = trees.find(t => t.trunk === tHit.object);
+        if (tree) {
+          inventory.wood += 3;
+          inventory.leaf += 5;
+          choppedTrees.add(treeKey(tree.position.x, tree.position.z));
+          sendWorldEdit({ action: 'chop', position: { x: tree.position.x, z: tree.position.z } });
+          removeTree(tree);
           updateInventoryDisplay();
           minedSomething = true;
         }
       }
-      
-      // Check trees
-      trees.forEach((tree, treeIndex) => {
-        const trunkHits = raycaster.intersectObject(tree.trunk);
-        if (trunkHits.length > 0 && trunkHits[0].distance < 5) {
-          inventory.wood += 3;
-          inventory.leaf += 5;
-          
-          scene.remove(tree.trunk);
-          tree.leaves.forEach(leaf => scene.remove(leaf));
-          
-          const boxIndex = collisionBoxes.findIndex(box => 
-            box.containsPoint(tree.trunk.position)
-          );
-          if (boxIndex !== -1) collisionBoxes.splice(boxIndex, 1);
-          
-          trees.splice(treeIndex, 1);
-          updateInventoryDisplay();
-          minedSomething = true;
-        }
-      });
       
       if (minedSomething) {
         playMineSound();
@@ -2968,6 +3035,106 @@ function checkCollision(newPos) {
     /* ================= ANIMATION LOOP ================= */
     let walkCycle = 0;
     let inCar = false;
+
+    /* ================= CAR SEATS & SHARED CAR STATE ================= */
+    // carSeat: null (on foot), 'driver', or 'passenger'.
+    // The driver owns the car: they simulate it and broadcast its state with
+    // an ever-increasing version number. Everyone else adopts any snapshot
+    // newer than the one they have and glides the car toward it.
+    let carSeat = null;
+    let carVersion = 0;
+    let carTarget = null;        // latest remote car snapshot (non-drivers)
+    let carCamYaw = 0;           // camera orbit around the car (mouse-driven)
+    let carCamPitch = 0.25;
+    let lastCarCamInput = 0;
+
+    function lerpAngle(a, b, t) {
+      let d = b - a;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return a + d * t;
+    }
+
+    function getRemoteDriver() {
+      let driver = null;
+      otherPlayers.forEach((p, name) => {
+        if (p.carSeat === 'driver' && Date.now() - p.lastUpdate < 2000) driver = name;
+      });
+      return driver;
+    }
+
+    function enterCar(seat) {
+      carSeat = seat;
+      inCar = true;
+      carCamYaw = 0;
+      carCamPitch = 0.25;
+      startEngineSound();
+      if (seat === 'driver') {
+        carTarget = null;
+        carVersion++;
+        if ((gameTime >= 20 || gameTime < 6) && !headlightsOn) setHeadlights(true);
+      }
+      updateCarPrompt();
+    }
+
+    function exitCar() {
+      const wasDriver = carSeat === 'driver';
+      carSeat = null;
+      inCar = false;
+      stopEngineSound();
+      if (wasDriver) {
+        carVelocity.z = 0;
+        carVersion++; // publish the final parked position
+      }
+      // Step out beside the car (driver side first, then the other side)
+      for (const sideX of [-2.3, 2.3]) {
+        const side = new THREE.Vector3(sideX, 0, 0).applyQuaternion(carGroup.quaternion);
+        const spot = carGroup.position.clone().add(side);
+        spot.y = 0;
+        if (!checkCollision(spot)) { playerGroup.position.copy(spot); break; }
+        playerGroup.position.copy(spot);
+      }
+      velocityY = 0;
+      // Keep looking the way the car camera was looking
+      yaw = carGroup.rotation.y + carCamYaw + Math.PI;
+      pitch = 0;
+      updateCarPrompt();
+    }
+
+    function carSnapshot() {
+      const r = n => Math.round(n * 1000) / 1000;
+      if (carSeat !== 'driver' && carTarget) {
+        return { x: carTarget.x, z: carTarget.z, ry: carTarget.ry, v: carTarget.v || 0, lights: carTarget.lights, ver: carVersion };
+      }
+      return {
+        x: r(carGroup.position.x), z: r(carGroup.position.z), ry: r(carGroup.rotation.y),
+        v: carSeat === 'driver' ? r(carVelocity.z) : 0, lights: headlightsOn, ver: carVersion
+      };
+    }
+
+    // Non-drivers: glide the car toward the newest snapshot every frame
+    function updateRemoteCar() {
+      if (carSeat === 'driver' || !carTarget) return;
+      carGroup.position.x += (carTarget.x - carGroup.position.x) * 0.2;
+      carGroup.position.z += (carTarget.z - carGroup.position.z) * 0.2;
+      carGroup.rotation.y = lerpAngle(carGroup.rotation.y, carTarget.ry, 0.2);
+      const spin = (carTarget.v || 0) * 2;
+      wheel1.rotation.x += spin; wheel2.rotation.x += spin;
+      wheel3.rotation.x += spin; wheel4.rotation.x += spin;
+    }
+
+    function updateCarPrompt() {
+      const el = document.getElementById('car-prompt');
+      if (!el) return;
+      let text = '';
+      if (carSeat === 'driver') text = 'Driving · E to exit · L lights · mouse to look around';
+      else if (carSeat === 'passenger') text = 'Passenger · E to exit · mouse to look around';
+      else if (playerGroup.position.distanceTo(carGroup.position) < 3.5) {
+        text = getRemoteDriver() ? `Press E to ride with ${getRemoteDriver()}` : 'Press E to drive';
+      }
+      el.textContent = text;
+      el.style.display = text ? 'block' : 'none';
+    }
 
     function animate() {
 	// Update clouds
@@ -2982,93 +3149,88 @@ clouds.forEach(cloud => {
       updateDayNightCycle();
       if (isRaining) updateRain();
       updateMonsters();
+      updateRemotePlayers();
       
-      // Car controls
-      const distanceToCar = playerGroup.position.distanceTo(carGroup.position);
-if (keys["KeyE"] && distanceToCar < 3) {
-  inCar = !inCar;
-  keys["KeyE"] = false;
-  
-  if (inCar) {
-    startEngineSound();
-    // Auto turn on headlights at night when entering car
-    if (gameTime >= 20 || gameTime < 6) {
-      setHeadlights(true);
-    }
-  } else {
-    stopEngineSound();
-  }
-}
+      // Car: other players' driving gets applied here
+      updateRemoteCar();
+
+      // Driver left while you were riding: slide over and take the wheel
+      if (carSeat === 'passenger' && !getRemoteDriver()) {
+        carSeat = 'driver';
+        carTarget = null;
+        carVersion++;
+        updateCarPrompt();
+      }
       
       if (inCar) {
-        // Toggle headlights with L key
-        if (keys["KeyL"]) {
-          setHeadlights(!headlightsOn);
-          keys["KeyL"] = false;
-        }
-        
-        // Hide player hand when in car
+        // Hide your own body and hand while seated
         handGroup.visible = false;
         playerGroup.visible = false;
-        
-if (keys["KeyW"]) {
-  carVelocity.z = carSpeed;
-  if (Math.random() < 0.1) playTireSound();
-} else if (keys["KeyS"]) {
-  carVelocity.z = -carSpeed * 0.5; 
-  if (Math.random() < 0.1) playTireSound();
-} else {
-  carVelocity.z = 0;
-}
-        
-        if (keys["KeyA"]) {
-          carGroup.rotation.y += carTurnSpeed;
-        }
-        if (keys["KeyD"]) {
-          carGroup.rotation.y -= carTurnSpeed;
-        }
-        
-        const carForward = new THREE.Vector3(0, 0, 1).applyQuaternion(carGroup.quaternion);
-        const newCarPos = carGroup.position.clone();
-        newCarPos.addScaledVector(carForward, carVelocity.z);
-        
-        // Car collision detection
-        const carBox = new THREE.Box3().setFromObject(carGroup);
-        carBox.translate(carForward.multiplyScalar(carVelocity.z));
-        let carCollision = false;
-        
-        for (let box of collisionBoxes) {
-          if (carBox.intersectsBox(box)) {
-            carCollision = true;
-            break;
+
+        if (carSeat === 'driver') {
+          if (keys["KeyW"]) {
+            carVelocity.z = carSpeed;
+            if (Math.random() < 0.1) playTireSound();
+          } else if (keys["KeyS"]) {
+            carVelocity.z = -carSpeed * 0.5;
+            if (Math.random() < 0.1) playTireSound();
+          } else {
+            carVelocity.z = 0;
+          }
+
+          if (keys["KeyA"]) carGroup.rotation.y += carTurnSpeed;
+          if (keys["KeyD"]) carGroup.rotation.y -= carTurnSpeed;
+
+          const carForward = new THREE.Vector3(0, 0, 1).applyQuaternion(carGroup.quaternion);
+          const newCarPos = carGroup.position.clone();
+          newCarPos.addScaledVector(carForward, carVelocity.z);
+
+          // Car collision detection
+          const carBox = new THREE.Box3().setFromObject(carGroup);
+          carBox.translate(carForward.clone().multiplyScalar(carVelocity.z));
+          let carCollision = false;
+          for (let box of collisionBoxes) {
+            if (carBox.intersectsBox(box)) { carCollision = true; break; }
+          }
+
+          if (!carCollision) {
+            carGroup.position.copy(newCarPos);
+          } else {
+            carVelocity.z = 0; // Stop on collision
+          }
+
+          // Soft world edge for the car too
+          carGroup.position.x = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, carGroup.position.x));
+          carGroup.position.z = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, carGroup.position.z));
+
+          // Rotate wheels
+          wheel1.rotation.x += carVelocity.z * 2;
+          wheel2.rotation.x += carVelocity.z * 2;
+          wheel3.rotation.x += carVelocity.z * 2;
+          wheel4.rotation.x += carVelocity.z * 2;
+
+          carVersion++; // this frame's state is the newest truth for everyone
+
+          // Drift the camera back behind the car once you stop steering it with the mouse
+          if (Math.abs(carVelocity.z) > 0.01 && Date.now() - lastCarCamInput > 1500) {
+            carCamYaw *= 0.95;
           }
         }
-        
-        if (!carCollision) {
-          carGroup.position.copy(newCarPos);
-        } else {
-          carVelocity.z = 0; // Stop on collision
-        }
 
-        // Soft world edge for the car too
-        carGroup.position.x = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, carGroup.position.x));
-        carGroup.position.z = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, carGroup.position.z));
-        
-        // Rotate wheels
-        wheel1.rotation.x += carVelocity.z * 2;
-        wheel2.rotation.x += carVelocity.z * 2;
-        wheel3.rotation.x += carVelocity.z * 2;
-        wheel4.rotation.x += carVelocity.z * 2;
-        
-        // Position player at car
+        // Ride along with the car
         playerGroup.position.copy(carGroup.position);
         playerGroup.position.y = 1.2;
-        
-        // Third person car camera
-        const carCamOffset = new THREE.Vector3(0, 3, -8);
-        carCamOffset.applyQuaternion(carGroup.quaternion);
-        camera.position.copy(carGroup.position).add(carCamOffset);
-        camera.lookAt(carGroup.position.x, carGroup.position.y + 1, carGroup.position.z);
+
+        // Orbit camera: the mouse moves it around the car
+        const camAngle = carGroup.rotation.y + carCamYaw;
+        const camDist = 8;
+        const horiz = Math.cos(carCamPitch) * camDist;
+        camera.position.set(
+          carGroup.position.x - Math.sin(camAngle) * horiz,
+          carGroup.position.y + 1.5 + Math.sin(carCamPitch) * camDist,
+          carGroup.position.z - Math.cos(camAngle) * horiz
+        );
+        camera.lookAt(carGroup.position.x, carGroup.position.y + 1.2, carGroup.position.z);
       } else {
         // Normal player controls
         // Camera rotation
@@ -3323,42 +3485,84 @@ for (let i = bulletTracers.length - 1; i >= 0; i--) {
     const MAX_ANIMALS = 60;
     // cottageCenters & tooCloseToAnyHouse are defined up where the cottages spawn
 
-    function growWorldAroundPlayer() {
-      // Spawn just past the fog's draw distance (scene.fog.far is ~100, 50
-      // while raining) so new scenery fades in through the mist as you
-      // approach it instead of visibly popping into existence nearby.
-      const spawnMin = 45;
-      const spawnRange = 70;
+    // ---------- Deterministic world cells ----------
+    // The map is split into 40x40 cells. Each cell's trees and rocks come
+    // from a PRNG seeded by the cell's coordinates, so every player builds
+    // exactly the same forest wherever they walk. Cells near you are built,
+    // cells far away are unloaded to keep the frame rate steady.
+    const CELL = 40;
+    const GEN_R = 3;   // build cells within 3 cells (~120 units, past the fog)
+    const KEEP_R = 5;  // unload cells further than 5 cells away
+    const worldCells = new Map();
 
-      if (trees.length < MAX_TREES) {
-        const spawnCount = 2 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < spawnCount; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const dist = spawnMin + Math.random() * spawnRange;
-          const x = playerGroup.position.x + Math.cos(angle) * dist;
-          const z = playerGroup.position.z + Math.sin(angle) * dist;
-          if (tooCloseToAnyHouse(x, z)) continue;
-          createTree(x, z);
-        }
+    function generateCell(cx, cz) {
+      const rand = mulberry32(((cx * 73856093) ^ (cz * 19349663) ^ WORLD_SEED) | 0);
+      const saved = Math.random;
+      Math.random = rand; // createTree's leaf shapes use Math.random too
+      const cell = { trees: [], rocks: [] };
+      const count = 3 + Math.floor(rand() * 3);
+      for (let i = 0; i < count; i++) {
+        const x = cx * CELL + rand() * CELL;
+        const z = cz * CELL + rand() * CELL;
+        if (tooCloseToAnyHouse(x, z) || Math.abs(x) > PLAY_LIMIT || Math.abs(z) > PLAY_LIMIT) continue;
+        const t = createTree(x, z);
+        if (t) cell.trees.push(t);
       }
-
-      if (Math.random() < 0.5) {
-        const angle = Math.random() * Math.PI * 2;
-        const dist = spawnMin + Math.random() * spawnRange;
-        const x = playerGroup.position.x + Math.cos(angle) * dist;
-        const z = playerGroup.position.z + Math.sin(angle) * dist;
+      if (rand() < 0.7) {
+        const x = cx * CELL + rand() * CELL;
+        const z = cz * CELL + rand() * CELL;
+        const size = 0.3 + rand() * 0.4;
+        const rx = rand(), ry = rand(), rz = rand();
         if (!tooCloseToAnyHouse(x, z)) {
-          const rock = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.3 + Math.random() * 0.4, 0),
-            darkStoneMat
-          );
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(size, 0), darkStoneMat);
           rock.position.set(x, 0.2, z);
-          rock.rotation.set(Math.random(), Math.random(), Math.random());
+          rock.rotation.set(rx, ry, rz);
           rock.castShadow = true;
           scene.add(rock);
+          cell.rocks.push(rock);
         }
       }
+      Math.random = saved;
+      worldCells.set(`${cx},${cz}`, cell);
+    }
 
+    function unloadCell(key) {
+      const cell = worldCells.get(key);
+      cell.trees.forEach(t => { if (trees.includes(t)) removeTree(t); });
+      cell.rocks.forEach(r => scene.remove(r));
+      worldCells.delete(key);
+    }
+
+    function updateWorldCells() {
+      const pcx = Math.floor(playerGroup.position.x / CELL);
+      const pcz = Math.floor(playerGroup.position.z / CELL);
+
+      // Build missing nearby cells, closest first, a few per tick to avoid hitches
+      const missing = [];
+      for (let dx = -GEN_R; dx <= GEN_R; dx++) {
+        for (let dz = -GEN_R; dz <= GEN_R; dz++) {
+          if (!worldCells.has(`${pcx + dx},${pcz + dz}`)) missing.push([pcx + dx, pcz + dz, dx * dx + dz * dz]);
+        }
+      }
+      missing.sort((a, b) => a[2] - b[2]);
+      missing.slice(0, 4).forEach(([cx, cz]) => generateCell(cx, cz));
+
+      // Drop far-away cells
+      worldCells.forEach((_, key) => {
+        const [cx, cz] = key.split(',').map(Number);
+        if (Math.abs(cx - pcx) > KEEP_R || Math.abs(cz - pcz) > KEEP_R) unloadCell(key);
+      });
+    }
+
+    // Build everything around spawn up front so the start area is full
+    for (let i = 0; i < 20; i++) updateWorldCells();
+    setInterval(updateWorldCells, 400);
+
+    // Animals stay local to each player (their wandering isn't networked),
+    // so they keep spawning around you the same way as before
+    function growWorldAroundPlayer() {
+      const spawnMin = 45;
+      const spawnRange = 70;
       if (Math.random() < 0.35 && animals.length < MAX_ANIMALS) {
         const angle = Math.random() * Math.PI * 2;
         const dist = spawnMin + Math.random() * spawnRange;
@@ -3373,19 +3577,52 @@ for (let i = bulletTracers.length - 1; i >= 0; i--) {
     setInterval(growWorldAroundPlayer, 2500);
 
     // Weather: occasional rain showers during the day (nights stay clear for monster visibility)
+    // Only the world host rolls the dice; everyone else copies the host's
+    // weather from its updates, so all players always see the same sky.
     setInterval(() => {
+      if (!amHost()) return;
       const isNight = gameTime >= 20 || gameTime < 6;
       if (isNight || isRaining) return;
       if (Math.random() < 0.25) {
         startRain();
         const showerLength = 20000 + Math.random() * 20000;
-        setTimeout(() => { if (isRaining) stopRain(); }, showerLength);
+        setTimeout(() => { if (isRaining && amHost()) stopRain(); }, showerLength);
       }
     }, 30000);
     
     /* ================= MULTIPLAYER SYSTEM ================= */
 let reconnectAttempts = 0;
 let reconnectTimer = null;
+
+// The "host" is simply the alphabetically-first player name online. Every
+// client computes the same answer, so they all agree on who owns weather
+// and the clock without any extra messages.
+function getHostName() {
+  let host = playerName;
+  otherPlayers.forEach((_, name) => { if (name < host) host = name; });
+  return host;
+}
+function amHost() { return getHostName() === playerName; }
+
+// Everything other players need to mirror you, sent 10x per second
+function buildStatePayload(type) {
+  const r = n => Math.round(n * 100) / 100;
+  return {
+    type,
+    name: playerName,
+    position: { x: r(playerGroup.position.x), y: r(playerGroup.position.y), z: r(playerGroup.position.z) },
+    rotation: { y: r(yaw) },
+    held: rifleEquipped ? 'rifle' : selectedBlock,
+    act: actionCount,
+    inCar: inCar,
+    carSeat: carSeat,
+    car: carSnapshot(),
+    headlightsOn: headlightsOn,
+    gameTime: gameTime,
+    raining: isRaining,
+    secretMode: secretMode
+  };
+}
 
 function scheduleReconnect() {
   if (reconnectTimer) return; // already queued
@@ -3398,119 +3635,80 @@ function scheduleReconnect() {
   }, delay);
 }
 
+function applyWorldEdit(msg) {
+  const pos = msg.position;
+  if (!pos) return;
+  if (msg.action === 'place') {
+    if (!voxelData.some(v => v.x === pos.x && v.y === pos.y && v.z === pos.z)) {
+      addBlock(pos.x, pos.y, pos.z, msg.blockType || 'stone');
+    }
+  } else if (msg.action === 'chop') {
+    choppedTrees.add(treeKey(pos.x, pos.z));
+    const tree = trees.find(t => Math.abs(t.position.x - pos.x) < 0.5 && Math.abs(t.position.z - pos.z) < 0.5);
+    if (tree) removeTree(tree);
+  } else {
+    // 'mine' (or an older client that sends no action)
+    removeVoxelAt(pos.x, pos.y, pos.z);
+  }
+}
+
 function connectMultiplayer() {
   const serverURL = 'wss://game-experiment-4r1x.onrender.com'; // don't change this URL or multiplayer breaks
   
   try {
     ws = new WebSocket(serverURL);
-	// Render's free tier can take ~30-50s to wake a sleeping instance, so give the
-	// first handshake real room before assuming it's dead
-	const connectionTimeout = setTimeout(() => {
-  if (ws.readyState !== WebSocket.OPEN) {
-    console.log('⏱️ Connection timeout');
-    ws.close();
-  }
-}, 45000);
+    // Render's free tier can take ~30-50s to wake a sleeping instance, so give the
+    // first handshake real room before assuming it's dead
+    const connectionTimeout = setTimeout(() => {
+      if (ws.readyState !== WebSocket.OPEN) {
+        console.log('⏱️ Connection timeout');
+        ws.close();
+      }
+    }, 45000);
    
     ws.onopen = () => {
-  clearTimeout(connectionTimeout);
-  reconnectAttempts = 0;
-  isConnected = true;
-  console.log('✅ WebSocket connected successfully');
-  setMpStatus('Status: Connected', '#00ff00');
-  setTimeout(() => {
-    const joinMsg = {
-      type: 'join',
-      name: playerName,
-      position: {
-        x: playerGroup.position.x,
-        y: playerGroup.position.y,
-        z: playerGroup.position.z
-      },
-      rotation: { y: yaw },
-      gameTime: gameTime,
-      secretMode: secretMode,
-      inCar: inCar,
-      headlightsOn: headlightsOn
+      clearTimeout(connectionTimeout);
+      reconnectAttempts = 0;
+      isConnected = true;
+      setMpStatus('Status: Connected', '#00ff00');
+      ws.send(JSON.stringify(buildStatePayload('join')));
+      trackSent('join');
     };
     
-    console.log('📤 Sending join message:', joinMsg);
-    ws.send(JSON.stringify(joinMsg));
-    trackSent('join');
-  }, 100);
-};
-    
-ws.onmessage = (event) => {
-  console.log('📨 Raw message received:', event.data);
-  
-  try {
-    const msg = JSON.parse(event.data);
-    console.log('📦 Parsed message:', msg.type, msg);
-    trackReceived(msg.type);
-    
-    if (msg.type === 'mineBlock') {
-      if (msg.name !== playerName) {
-        console.log(msg.name + ' mined block at', msg.position);
-        for (let i = voxelData.length - 1; i >= 0; i--) {
-          const voxel = voxelData[i];
-          if (voxel.x === msg.position.x && voxel.y === msg.position.y && voxel.z === msg.position.z) {
-            scene.remove(voxel.mesh);
-            const boxIndex = collisionBoxes.findIndex(box => 
-              box.containsPoint(voxel.mesh.position)
-            );
-            if (boxIndex !== -1) collisionBoxes.splice(boxIndex, 1);
-            voxelData.splice(i, 1);
-            console.log('Block removed for', msg.name);
-            break;
-          }
-        }
+    ws.onmessage = (event) => {
+      let msg;
+      try {
+        msg = JSON.parse(event.data);
+      } catch (e) {
+        console.error('❌ Error parsing message:', e, event.data);
+        return;
       }
-    }
-    
-    if (msg.type === 'playerJoined') {
-      console.log('👤 Player joined:', msg.player.name);
-      if (msg.player && msg.player.name !== playerName) {
-        updateOtherPlayer(msg.player);
+      trackReceived(msg.type);
+
+      if (msg.type === 'mineBlock') {
+        if (msg.name !== playerName) applyWorldEdit(msg);
       }
-    }
-    
-    if (msg.type === 'playerUpdate' || msg.type === 'update') {
-      if (msg.player) {
-        if (msg.player.name !== playerName) {
-          updateOtherPlayer(msg.player);
-        }
-      } else if (msg.name && msg.name !== playerName) {
-        // Handle direct update format
-        updateOtherPlayer(msg);
+
+      if (msg.type === 'playerJoined' || msg.type === 'playerUpdate' || msg.type === 'update') {
+        const data = msg.player || msg;
+        if (data && data.name && data.name !== playerName) updateOtherPlayer(data);
       }
-    }
-    
-    if (msg.type === 'playerLeft') {
-      console.log('👋 Player left:', msg.name);
-      removeOtherPlayer(msg.name);
-    }
-    
-    if (msg.type === 'secretMode') {
-      if (msg.name !== playerName) {
-        monsters.forEach(monster => applySecretFace(monster.group, msg.active));
-      }
-    }
-    
-    if (msg.type === 'playerList') {
-      console.log('📋 Received player list:', msg.players);
-      if (msg.players) {
+
+      if (msg.type === 'playerList' && msg.players) {
         msg.players.forEach(player => {
-          if (player.name !== playerName) {
-            updateOtherPlayer(player);
-          }
+          if (player.name !== playerName) updateOtherPlayer(player);
         });
       }
-    }
-    
-  } catch (e) {
-    console.error('❌ Error parsing message:', e, event.data);
-  }
-};
+
+      if (msg.type === 'playerLeft') {
+        removeOtherPlayer(msg.name);
+      }
+
+      if (msg.type === 'secretMode' && msg.name !== playerName) {
+        secretMode = msg.active; // shared, so monsters spawned later get it too
+        monsters.forEach(monster => applySecretFace(monster.group, secretMode));
+      }
+    };
     
     ws.onerror = (error) => {
       console.error('WebSocket error:', error);
@@ -3519,184 +3717,239 @@ ws.onmessage = (event) => {
     
     ws.onclose = () => {
       isConnected = false;
-      console.log('Disconnected from server, will retry');
       // Clear other players so stale ghosts don't linger while we reconnect
       otherPlayers.forEach(p => scene.remove(p.model));
       otherPlayers.clear();
+      updateMultiplayerUI();
       scheduleReconnect();
     };
-    
-    // Send updates every 100ms
-// Send updates every 100ms
-setInterval(() => {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({
-      type: 'update',
-      name: playerName,
-      position: {
-        x: Math.round(playerGroup.position.x * 100) / 100,
-        y: Math.round(playerGroup.position.y * 100) / 100,
-        z: Math.round(playerGroup.position.z * 100) / 100
-      },
-      rotation: { y: Math.round(yaw * 100) / 100 },
-      gameTime: gameTime,
-      secretMode: secretMode,
-      inCar: inCar,
-      headlightsOn: headlightsOn
-    }));
-    trackSent('update');
-  }
-}, 100);
-    
   } catch (e) {
     console.error('Connection failed:', e);
     setMpStatus('Status: Failed', '#ff0000');
   }
 }
-    
+
+// ONE send loop for the whole session. (It used to be created inside
+// connectMultiplayer, so every reconnect stacked another copy on top.)
+setInterval(() => {
+  updateCarPrompt();
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(buildStatePayload('update')));
+    trackSent('update');
+  }
+}, 100);
+
+/* ---------- Remote player models ---------- */
+const remoteRifleMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, metalness: 0.7, roughness: 0.35 });
+const remoteStockMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.8 });
+
+function buildRemoteRifle() {
+  // Points along local -Z, which is the direction a player model faces
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.6), remoteRifleMat);
+  g.add(body);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.45, 8), remoteRifleMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0.02, -0.5);
+  g.add(barrel);
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.28), remoteStockMat);
+  stock.position.set(0, -0.02, 0.42);
+  g.add(stock);
+  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.09), remoteRifleMat);
+  mag.position.set(0, -0.16, -0.05);
+  mag.rotation.x = -0.15;
+  g.add(mag);
+  g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  return g;
+}
+
+function createRemoteModel(name) {
+  const playerModel = new THREE.Group();
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.2, 0.4), new THREE.MeshStandardMaterial({ color: 0xff8844 }));
+  body.position.y = 1.2;
+  body.castShadow = true;
+  playerModel.add(body);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xffcc99 }));
+  head.position.y = 2.05;
+  head.castShadow = true;
+  playerModel.add(head);
+
+  // Arms pivot at the shoulder (group at shoulder height, mesh hangs below)
+  // so they swing and raise naturally instead of spinning around their middle
+  const armMat = new THREE.MeshStandardMaterial({ color: 0xff8844, roughness: 0.6 });
+  const makeArm = (xPos) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(xPos, 1.6, 0);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10), armMat);
+    arm.position.y = -0.4;
+    arm.castShadow = true;
+    pivot.add(arm);
+    playerModel.add(pivot);
+    return pivot;
+  };
+  const leftArm = makeArm(-0.4);
+  const rightArm = makeArm(0.4);
+
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 });
+  const makeLeg = (xPos) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(xPos, 0.6, 0);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10), legMat);
+    leg.position.y = -0.3;
+    leg.castShadow = true;
+    pivot.add(leg);
+    playerModel.add(pivot);
+    return pivot;
+  };
+  const leftLeg = makeLeg(-0.15);
+  const rightLeg = makeLeg(0.15);
+
+  // Held block sits in the right hand and swings with the arm
+  const heldBlock = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), stoneMat);
+  heldBlock.position.set(0, -0.85, -0.12);
+  heldBlock.castShadow = true;
+  rightArm.add(heldBlock);
+
+  // Rifle is held in front of the chest with both arms raised
+  const rifle = buildRemoteRifle();
+  rifle.position.set(0.18, 1.45, -0.55);
+  rifle.visible = false;
+  playerModel.add(rifle);
+
+  // Name tag
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = '#00ff00';
+  ctx.font = 'bold 28px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText(name, 128, 40);
+  const nameTag = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 0.5),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, side: THREE.DoubleSide })
+  );
+  nameTag.position.y = 2.7;
+  playerModel.add(nameTag);
+
+  scene.add(playerModel);
+  return { model: playerModel, nameTag, leftArm, rightArm, leftLeg, rightLeg, heldBlock, rifle };
+}
+
 function updateOtherPlayer(data) {
   if (!data.position) return;
-  
-  let otherPlayer = otherPlayers.get(data.name);
-  
-  if (!otherPlayer) {
-    // Create new player model
-    const playerModel = new THREE.Group();
-    
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.6, 1.2, 0.4),
-      new THREE.MeshStandardMaterial({ color: 0xff8844 })
-    );
-    body.position.y = 1.2;
-    body.castShadow = true;
-    playerModel.add(body);
-    
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.5, 0.5, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0xffcc99 })
-    );
-    head.position.y = 2.05;
-    head.castShadow = true;
-    playerModel.add(head);
-    
-    const leftArm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
-      new THREE.MeshStandardMaterial({ color: 0xff8844, roughness: 0.6 })
-    );
-    leftArm.position.set(-0.4, 1.2, 0);
-    leftArm.castShadow = true;
-    playerModel.add(leftArm);
-    
-    const rightArm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.11, 0.8, 10),
-      new THREE.MeshStandardMaterial({ color: 0xff8844, roughness: 0.6 })
-    );
-    rightArm.position.set(0.4, 1.2, 0);
-    rightArm.castShadow = true;
-    playerModel.add(rightArm);
 
-    // Legs — stand on the ground (y=0) instead of hanging below it
-    const leftLeg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10),
-      new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
-    );
-    leftLeg.position.set(-0.15, 0.3, 0);
-    leftLeg.castShadow = true;
-    playerModel.add(leftLeg);
-
-    const rightLeg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10),
-      new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 })
-    );
-    rightLeg.position.set(0.15, 0.3, 0);
-    rightLeg.castShadow = true;
-    playerModel.add(rightLeg);
-    
-    // Name tag
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-    ctx.fillRect(0, 0, 256, 64);
-    ctx.fillStyle = '#00ff00';
-    ctx.font = 'bold 28px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText(data.name, 128, 40);
-    
-    const texture = new THREE.CanvasTexture(canvas);
-    const nameTag = new THREE.Mesh(
-      new THREE.PlaneGeometry(2, 0.5),
-      new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide })
-    );
-    nameTag.position.y = 2.3;
-    playerModel.add(nameTag);
-    
-    scene.add(playerModel);
-    otherPlayers.set(data.name, {
-      model: playerModel,
-      nameTag: nameTag,
-      leftArm: leftArm,
-      rightArm: rightArm,
-      leftLeg: leftLeg,
-      rightLeg: rightLeg,
-      walkCycle: 0,
-      lastPos: playerModel.position.clone(),
-      lastUpdate: Date.now()
-    });
-    
-    console.log('New player joined:', data.name);
-    otherPlayer = otherPlayers.get(data.name);
+  let p = otherPlayers.get(data.name);
+  if (!p) {
+    p = createRemoteModel(data.name);
+    p.model.position.set(data.position.x, data.position.y, data.position.z);
+    p.targetPos = p.model.position.clone();
+    p.targetYaw = data.rotation ? data.rotation.y : 0;
+    p.model.rotation.y = p.targetYaw;
+    p.walkCycle = 0;
+    p.swing = 0;
+    p.lastAct = data.act || 0;
+    otherPlayers.set(data.name, p);
     updateMultiplayerUI();
   }
-  
-  // Update position with smooth interpolation, and drive a simple walk
-  // animation from how far they actually moved since the last update
-  if (data.position) {
-    const targetPos = new THREE.Vector3(data.position.x, data.position.y, data.position.z);
-    const movedDist = otherPlayer.lastPos ? otherPlayer.lastPos.distanceTo(targetPos) : 0;
-    otherPlayer.model.position.lerp(targetPos, 0.3);
 
-    if (movedDist > 0.02) {
-      otherPlayer.walkCycle += 0.6;
-      const swingAmt = Math.sin(otherPlayer.walkCycle) * 0.5;
-      otherPlayer.leftLeg.rotation.x = swingAmt;
-      otherPlayer.rightLeg.rotation.x = -swingAmt;
-      otherPlayer.leftArm.rotation.x = -swingAmt * 0.6;
-      otherPlayer.rightArm.rotation.x = swingAmt * 0.6;
-    } else {
-      otherPlayer.leftLeg.rotation.x *= 0.8;
-      otherPlayer.rightLeg.rotation.x *= 0.8;
-      otherPlayer.leftArm.rotation.x *= 0.8;
-      otherPlayer.rightArm.rotation.x *= 0.8;
+  // Store targets; updateRemotePlayers() glides toward them every frame,
+  // which is what makes movement smooth instead of 10-steps-a-second jerky
+  p.targetPos.set(data.position.x, data.position.y, data.position.z);
+  if (data.rotation) p.targetYaw = data.rotation.y;
+  p.held = data.held || 'stone';
+  p.inCar = !!data.inCar;
+  p.carSeat = data.carSeat || null;
+  if (data.act !== undefined && data.act > p.lastAct) {
+    p.swing = 1;
+    p.lastAct = data.act;
+  }
+  p.lastUpdate = Date.now();
+
+  // Car: adopt any snapshot newer than ours (unless we're the one driving)
+  if (data.car && data.car.ver > carVersion && carSeat !== 'driver') {
+    carVersion = data.car.ver;
+    carTarget = data.car;
+    if (data.car.lights !== undefined && data.car.lights !== headlightsOn) setHeadlights(data.car.lights);
+  }
+  // Two people grabbed the wheel at the same instant: the alphabetically-first
+  // name keeps driving, the other becomes the passenger
+  if (data.carSeat === 'driver' && carSeat === 'driver' && data.name < playerName) {
+    carSeat = 'passenger';
+    updateCarPrompt();
+  }
+
+  // Weather and clock follow the host
+  if (data.name === getHostName()) {
+    if (data.raining && !isRaining) startRain();
+    else if (!data.raining && isRaining) stopRain();
+
+    if (data.gameTime !== undefined) {
+      let diff = data.gameTime - gameTime;
+      if (diff > 12) diff -= 24;   // shortest way around midnight
+      if (diff < -12) diff += 24;
+      if (Math.abs(diff) > 2) gameTime = data.gameTime;        // way off (just joined): snap
+      else if (Math.abs(diff) > 0.02) gameTime += diff * 0.1;  // small drift: ease in
+      if (gameTime >= 24) gameTime -= 24;
+      if (gameTime < 0) gameTime += 24;
     }
-    otherPlayer.lastPos = targetPos.clone();
   }
-  
-  if (data.rotation) {
-    otherPlayer.model.rotation.y = data.rotation.y;
-  }
-  
-  // NEW: Apply secret mode from other player
-  if (data.secretMode !== undefined) {
-    monsters.forEach(monster => {
-      applySecretFace(monster.group, data.secretMode);
-    });
-  }
-  
-  // Sync game time — drift toward the remote value instead of snapping,
-  // so a disagreement between players causes a gradual catch-up rather
-  // than the sun visibly jumping in the sky
-  if (data.gameTime !== undefined && Math.abs(data.gameTime - gameTime) > 0.25) {
-    gameTime += (data.gameTime - gameTime) * 0.08;
-  }
-  
-  otherPlayer.lastUpdate = Date.now();
-  
-  // Make name tag always face camera
-  if (otherPlayer.nameTag) {
-    otherPlayer.nameTag.lookAt(camera.position);
-  }
+}
+
+// Runs every frame from animate()
+function updateRemotePlayers() {
+  const now = Date.now();
+  otherPlayers.forEach((p, name) => {
+    // Drop players we haven't heard from in a while (e.g. closed tab without a clean disconnect)
+    if (now - p.lastUpdate > 10000) { removeOtherPlayer(name); return; }
+
+    const prev = p.model.position.clone();
+    p.model.position.lerp(p.targetPos, 0.25);
+    p.model.rotation.y = lerpAngle(p.model.rotation.y, p.targetYaw, 0.25);
+    const moved = Math.hypot(p.model.position.x - prev.x, p.model.position.z - prev.z);
+
+    // Seated players are inside the car
+    p.model.visible = !p.inCar;
+    if (p.inCar) return;
+
+    // Held item
+    const hasRifle = p.held === 'rifle';
+    p.rifle.visible = hasRifle;
+    p.heldBlock.visible = !hasRifle;
+    if (!hasRifle) p.heldBlock.material = blockMats[p.held] || stoneMat;
+
+    // Legs: walk cycle driven by actual movement
+    if (moved > 0.01) {
+      p.walkCycle += 0.25;
+      const legSwing = Math.sin(p.walkCycle) * 0.5;
+      p.leftLeg.rotation.x = legSwing;
+      p.rightLeg.rotation.x = -legSwing;
+    } else {
+      p.leftLeg.rotation.x *= 0.8;
+      p.rightLeg.rotation.x *= 0.8;
+    }
+
+    // Arms: rifle pose, or swinging, or normal walk
+    if (hasRifle) {
+      const kick = p.swing > 0 ? Math.sin(p.swing * Math.PI) * 0.25 : 0;
+      p.rightArm.rotation.x = 1.35 - kick;
+      p.leftArm.rotation.x = 1.45 - kick;
+      p.leftArm.rotation.z = -0.35;
+      p.rifle.position.z = -0.55 + kick * 0.3;
+    } else {
+      p.leftArm.rotation.z = 0;
+      const walkArm = moved > 0.01 ? Math.sin(p.walkCycle) * 0.3 : 0;
+      p.leftArm.rotation.x = -walkArm;
+      p.rightArm.rotation.x = p.swing > 0 ? Math.sin(p.swing * Math.PI) * 1.8 : walkArm;
+    }
+    if (p.swing > 0) p.swing = Math.max(0, p.swing - 0.1);
+
+    p.nameTag.lookAt(camera.position);
+  });
 }
     
     function removeOtherPlayer(name) {
@@ -3704,7 +3957,6 @@ function updateOtherPlayer(data) {
       if (player) {
         scene.remove(player.model);
         otherPlayers.delete(name);
-        console.log('Player left:', name);
         updateMultiplayerUI();
       }
     }
