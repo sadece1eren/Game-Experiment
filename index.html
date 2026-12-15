@@ -109,7 +109,7 @@
   50%      { opacity: 1; }
 }
 #inventory-panel {
-  width: min(92vw, 720px);
+  width: min(94vw, 860px);
   max-height: 86vh;
   overflow-y: auto;
   margin: 0;
@@ -147,6 +147,134 @@
   text-shadow: 0 2px 3px rgba(0,0,0,0.85), 0 0 14px rgba(255,209,102,0.25);
 }
 #inventory-panel .inv-hint { font-size: 11px; opacity: 0.55; letter-spacing: 0.5px; }
+
+/* ---------- HUD-style corner brackets on the outer frame ----------
+   The single plain rectangle read as "a webpage card." Bracket corners are
+   a staple of game menu chrome (targeting reticles, HUD frames, GTA/FPS
+   menus) and immediately signal "in-game UI" rather than "browser dialog." */
+.inv-frame-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  z-index: 3;
+}
+.inv-frame-corner.tl { top: -4px; left: -4px; border-top: 3px solid #ffd166; border-left: 3px solid #ffd166; }
+.inv-frame-corner.tr { top: -4px; right: -4px; border-top: 3px solid #ffd166; border-right: 3px solid #ffd166; }
+.inv-frame-corner.bl { bottom: -4px; left: -4px; border-bottom: 3px solid #ffd166; border-left: 3px solid #ffd166; }
+.inv-frame-corner.br { bottom: -4px; right: -4px; border-bottom: 3px solid #ffd166; border-right: 3px solid #ffd166; }
+
+/* ---------- Sectioned game-menu layout ----------
+   Two columns: a dedicated ITEMS panel, and a right-hand stack of a STATUS
+   panel (equipped item + live stats) and a GUIDE panel (controls/MP). Each
+   is its own bordered card with a colored title ribbon, instead of one flat
+   box of mixed content. */
+.inv-layout {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 680px) {
+  .inv-layout { grid-template-columns: 1fr; }
+}
+.inv-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.inv-section {
+  background: linear-gradient(165deg, rgba(30,25,18,0.75), rgba(12,10,7,0.8));
+  border: 2px solid #4a3a22;
+  border-radius: 7px;
+  overflow: hidden;
+  box-shadow: inset 0 0 18px rgba(0,0,0,0.4);
+}
+.inv-section-bar {
+  background: linear-gradient(180deg, #ffe39a, #d6a94a 55%, #b98a35);
+  color: #2b2013;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 5px 0;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.3);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.45), inset 0 -2px 0 rgba(0,0,0,0.15);
+}
+.inv-section-items .inv-grid,
+.inv-section-status .inv-status-body,
+.inv-section-guide .inv-tabs,
+.inv-section-guide .inv-tab-content {
+  padding: 16px;
+}
+.inv-section-guide .inv-tabs { padding-bottom: 0; }
+
+/* Equipped-item preview card — a stylised stand-in for a paperdoll/
+   equipment slot: shows what's actively in your hands at a glance */
+.inv-status-body { display: flex; flex-direction: column; gap: 14px; }
+.inv-equip-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(255,209,102,0.12), transparent 65%),
+    linear-gradient(160deg, #211c15, #141009);
+  border: 2px solid #5a4526;
+  border-radius: 8px;
+  padding: 16px 10px 12px;
+}
+.inv-equip-icon {
+  font-size: 46px;
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,0.6));
+}
+.inv-equip-label {
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #e8e2d0;
+}
+.inv-equip-tag {
+  font-size: 8px;
+  font-weight: bold;
+  letter-spacing: 1.5px;
+  color: #1c1710;
+  background: linear-gradient(160deg, #ffe39a, #ffd166);
+  padding: 2px 8px;
+  border-radius: 8px;
+  margin-top: 2px;
+}
+.inv-stat-rows { display: flex; flex-direction: column; gap: 7px; }
+.inv-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  background: rgba(0,0,0,0.25);
+  border: 1px solid #3a2f1e;
+  border-radius: 5px;
+  padding: 6px 10px;
+}
+.inv-stat-row span { opacity: 0.8; letter-spacing: 0.5px; }
+.inv-stat-row strong { color: #ffd166; font-size: 11.5px; }
+
+/* Keycap badges for the controls guide — reads as a game prompt rather
+   than a line of plain text */
+kbd {
+  display: inline-block;
+  background: linear-gradient(160deg, #3a3024, #211b12);
+  border: 1px solid #5a4526;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1.5px 6px;
+  font-family: inherit;
+  font-size: 10px;
+  color: #ffd166;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+
 .inv-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
@@ -353,59 +481,95 @@
 
   <div id="inventory-overlay" onclick="if(event.target===this) toggleInventory();">
     <div id="inventory-panel">
+      <div class="inv-frame-corner tl"></div>
+      <div class="inv-frame-corner tr"></div>
+      <div class="inv-frame-corner bl"></div>
+      <div class="inv-frame-corner br"></div>
+
       <div class="inv-header">
         <div class="inv-title">🎒 INVENTORY</div>
         <div class="inv-hint">Press Q or Esc to close</div>
       </div>
 
-      <div class="inv-grid">
-        <div class="inv-slot" data-item="stone" onclick="selectItem('stone')">
-          <div class="inv-keybind">1</div>
-          <div class="inv-icon">🪨</div>
-          <div class="inv-label">Stone</div>
-          <div class="inv-count" id="inv-count-stone">0</div>
-        </div>
-        <div class="inv-slot" data-item="wood" onclick="selectItem('wood')">
-          <div class="inv-keybind">2</div>
-          <div class="inv-icon">🪵</div>
-          <div class="inv-label">Wood</div>
-          <div class="inv-count" id="inv-count-wood">0</div>
-        </div>
-        <div class="inv-slot" data-item="leaf" onclick="selectItem('leaf')">
-          <div class="inv-keybind">3</div>
-          <div class="inv-icon">🍃</div>
-          <div class="inv-label">Leaves</div>
-          <div class="inv-count" id="inv-count-leaf">0</div>
-        </div>
-        <div class="inv-slot" data-item="rifle" onclick="selectItem('rifle')">
-          <div class="inv-keybind">4</div>
-          <div class="inv-icon">🔫</div>
-          <div class="inv-label">Rifle</div>
-          <div class="inv-count">∞</div>
-        </div>
-      </div>
+      <div class="inv-layout">
+        <!-- ITEMS panel -->
+        <section class="inv-section inv-section-items">
+          <div class="inv-section-bar">Items</div>
+          <div class="inv-grid">
+            <div class="inv-slot" data-item="stone" onclick="selectItem('stone')">
+              <div class="inv-keybind">1</div>
+              <div class="inv-icon">🪨</div>
+              <div class="inv-label">Stone</div>
+              <div class="inv-count" id="inv-count-stone">0</div>
+            </div>
+            <div class="inv-slot" data-item="wood" onclick="selectItem('wood')">
+              <div class="inv-keybind">2</div>
+              <div class="inv-icon">🪵</div>
+              <div class="inv-label">Wood</div>
+              <div class="inv-count" id="inv-count-wood">0</div>
+            </div>
+            <div class="inv-slot" data-item="leaf" onclick="selectItem('leaf')">
+              <div class="inv-keybind">3</div>
+              <div class="inv-icon">🍃</div>
+              <div class="inv-label">Leaves</div>
+              <div class="inv-count" id="inv-count-leaf">0</div>
+            </div>
+            <div class="inv-slot" data-item="rifle" onclick="selectItem('rifle')">
+              <div class="inv-keybind">4</div>
+              <div class="inv-icon">🔫</div>
+              <div class="inv-label">Rifle</div>
+              <div class="inv-count">∞</div>
+            </div>
+          </div>
+        </section>
 
-      <div class="inv-tabs">
-        <button type="button" class="inv-tab active" onclick="showInvTab('controls', this)">Controls</button>
-        <button type="button" class="inv-tab" onclick="showInvTab('multiplayer', this)">Multiplayer</button>
-      </div>
+        <!-- Right column -->
+        <div class="inv-side">
+          <!-- STATUS panel: big equipped-item preview + live survival stats -->
+          <section class="inv-section inv-section-status">
+            <div class="inv-section-bar">Status</div>
+            <div class="inv-status-body">
+              <div class="inv-equip-preview">
+                <div class="inv-equip-icon" id="inv-equip-icon">🪨</div>
+                <div class="inv-equip-label" id="inv-equip-label">Stone</div>
+                <div class="inv-equip-tag">In Hand</div>
+              </div>
+              <div class="inv-stat-rows">
+                <div class="inv-stat-row"><span>❤ Health</span><strong id="inv-status-health">100 / 100</strong></div>
+                <div class="inv-stat-row"><span>🕐 Time</span><strong id="inv-status-time">06:00 AM</strong></div>
+                <div class="inv-stat-row"><span>☁ Weather</span><strong id="inv-status-weather">Clear</strong></div>
+                <div class="inv-stat-row"><span>👥 Online</span><strong id="inv-status-players">1</strong></div>
+              </div>
+            </div>
+          </section>
 
-      <div id="inv-tab-controls" class="inv-tab-content">
-        <div>WASD — Move&nbsp;&nbsp;|&nbsp;&nbsp;SPACE — Jump&nbsp;&nbsp;|&nbsp;&nbsp;T — Toggle View</div>
-        <div>E — Enter/Exit Car&nbsp;&nbsp;|&nbsp;&nbsp;L — Headlights&nbsp;&nbsp;|&nbsp;&nbsp;Q — Inventory</div>
-        <div>Left Click — Mine / Shoot&nbsp;&nbsp;|&nbsp;&nbsp;Right Click — Place Block</div>
-        <div>1 / 2 / 3 — Select Block&nbsp;&nbsp;|&nbsp;&nbsp;4 — Equip Rifle</div>
-      </div>
+          <!-- GUIDE panel: controls / multiplayer, tabbed -->
+          <section class="inv-section inv-section-guide">
+            <div class="inv-section-bar">Guide</div>
+            <div class="inv-tabs">
+              <button type="button" class="inv-tab active" onclick="showInvTab('controls', this)">Controls</button>
+              <button type="button" class="inv-tab" onclick="showInvTab('multiplayer', this)">Multiplayer</button>
+            </div>
 
-      <div id="inv-tab-multiplayer" class="inv-tab-content" style="display:none;">
-        <div id="mp-status">Status: Connecting (first connect can take ~45s if the server was asleep)...</div>
-        <div id="mp-name"></div>
-        <div id="mp-server" style="margin-top:4px;word-break:break-all;opacity:0.85;">Server: wss://game-experiment-4r1x.onrender.com</div>
-        <div style="margin-top:8px;">
-          <span id="player-count">Players online: 1</span>
-          <div id="player-list" style="margin-top:4px;"></div>
+            <div id="inv-tab-controls" class="inv-tab-content">
+              <div><kbd>WASD</kbd> Move &nbsp; <kbd>SPACE</kbd> Jump &nbsp; <kbd>T</kbd> View</div>
+              <div><kbd>E</kbd> Car &nbsp; <kbd>L</kbd> Lights &nbsp; <kbd>Q</kbd> Inventory</div>
+              <div><kbd>LMB</kbd> Mine / Shoot &nbsp; <kbd>RMB</kbd> Place</div>
+              <div><kbd>1-3</kbd> Blocks &nbsp; <kbd>4</kbd> Rifle</div>
+            </div>
+
+            <div id="inv-tab-multiplayer" class="inv-tab-content" style="display:none;">
+              <div id="mp-status">Status: Connecting (first connect can take ~45s if the server was asleep)...</div>
+              <div id="mp-name"></div>
+              <div id="mp-server" style="margin-top:4px;word-break:break-all;opacity:0.85;">Server: wss://game-experiment-4r1x.onrender.com</div>
+              <div style="margin-top:8px;">
+                <span id="player-count">Players online: 1</span>
+                <div id="player-list" style="margin-top:4px;"></div>
+              </div>
+              <div id="mp-debug" style="margin-top:8px;opacity:0.65;"></div>
+            </div>
+          </section>
         </div>
-        <div id="mp-debug" style="margin-top:8px;opacity:0.65;"></div>
       </div>
     </div>
   </div>
@@ -509,6 +673,13 @@ for (let i = 0; i < 15; i++) {
     let doorOpen = false;
     let inventoryOpen = false;
     let rifleEquipped = false;
+    // "Holster then draw" animation played whenever the equipped item
+    // actually changes: the hand dips out of view, the visible item swaps
+    // at the bottom of the dip, then it rises back up holding the new item.
+    let equipSwitchActive = false;
+    let equipSwitchT = 0;        // 0 → 1 over the course of the animation
+    let equipSwapPending = false;
+    let lastEquipKey = 'stone';
     const bulletTracers = [];
     let gunRecoil = 0;
     let gunKickZ = 0;
@@ -580,8 +751,9 @@ function updateDayNightCycle() {
   const minutes = Math.floor((gameTime % 1) * 60);
   const ampm = hours >= 12 ? 'PM' : 'AM';
   const displayHour = hours % 12 || 12;
-  document.getElementById('clock').textContent = 
-    `Time: ${String(displayHour).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${ampm}`;
+  const timeStr = `${String(displayHour).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${ampm}`;
+  document.getElementById('clock').textContent = `Time: ${timeStr}`;
+  if (inventoryOpen) document.getElementById('inv-status-time').textContent = timeStr;
   
   // Smooth transitions
   const isNight = gameTime >= 20 || gameTime < 6;
@@ -677,6 +849,7 @@ function lerpColor(color1, color2, t) {
       scene.fog.near = 10;
       scene.fog.far = 50;
       document.getElementById('weather').textContent = 'Weather: Raining';
+      document.getElementById('inv-status-weather').textContent = 'Raining';
       
       startRainSound();
       
@@ -705,6 +878,7 @@ function lerpColor(color1, color2, t) {
       scene.fog.near = 20;
       scene.fog.far = 100;
       document.getElementById('weather').textContent = 'Weather: Clear';
+      document.getElementById('inv-status-weather').textContent = 'Clear';
       
       stopRainSound();
       
@@ -1134,7 +1308,7 @@ document.addEventListener("keydown", e => {
   if (e.code === "Digit4") { rifleEquipped = true; }
   
   if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3" || e.code === "Digit4") {
-    updateEquippedVisual();
+    requestEquipSwitch();
     updateInventoryDisplay();
   }
 });
@@ -1720,6 +1894,20 @@ while (treesPlaced < 160 && treeTries < 900) {
     toolHead.position.set(0.5, -0.05, -0.9);
     toolHead.rotation.z = -0.5;
     handGroup.add(toolHead);
+    // Retired in favor of the held block below (kept only so nothing else
+    // that references it breaks); never shown again.
+    toolHandle.visible = false;
+    toolHead.visible = false;
+
+    // The actual selected block, held in the fist — reuses the same
+    // materials the world blocks are built from, so it's a perfect match
+    // for whatever you're about to place (or mine with).
+    const heldBlockMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), stoneMat);
+    heldBlockMesh.position.set(0.44, -0.22, -0.82);
+    heldBlockMesh.rotation.set(0.35, 0.5, -0.4); // presented at a natural "held" angle
+    heldBlockMesh.castShadow = true;
+    handGroup.add(heldBlockMesh);
+    const heldBlockMatsByType = { stone: stoneMat, wood: woodMat, leaf: leafMat };
 
     /* Rifle (hidden until equipped via inventory or key 4) */
     const rifleGroup = new THREE.Group();
@@ -1819,9 +2007,25 @@ while (treesPlaced < 160 && treeTries < 900) {
     let muzzleFlashTimer = 0;
 
     function updateEquippedVisual() {
-      toolHandle.visible = !rifleEquipped;
-      toolHead.visible = !rifleEquipped;
       rifleGroup.visible = rifleEquipped;
+      heldBlockMesh.visible = !rifleEquipped;
+      if (!rifleEquipped) {
+        heldBlockMesh.material = heldBlockMatsByType[selectedBlock] || stoneMat;
+      }
+    }
+
+    // Call this instead of updateEquippedVisual() directly whenever the
+    // equipped item might have changed. If it actually did change, it kicks
+    // off the dip-swap-rise animation instead of swapping instantly; the
+    // animate() loop performs the real updateEquippedVisual() call once the
+    // hand has dipped out of view, at the midpoint of the animation.
+    function requestEquipSwitch() {
+      const newKey = rifleEquipped ? 'rifle' : selectedBlock;
+      if (newKey === lastEquipKey) return; // re-selecting what's already held — nothing to animate
+      lastEquipKey = newKey;
+      equipSwitchActive = true;
+      equipSwitchT = 0;
+      equipSwapPending = true;
     }
 
     let swing = 0;
@@ -2392,6 +2596,13 @@ if (secretMode) {
       updateMultiplayerUI();
     }
 
+    const itemMeta = {
+      stone: { icon: '🪨', label: 'Stone' },
+      wood:  { icon: '🪵', label: 'Wood' },
+      leaf:  { icon: '🍃', label: 'Leaves' },
+      rifle: { icon: '🔫', label: 'Rifle' }
+    };
+
     function updateInventorySelectionUI() {
       // Covers both the full Q-menu grid and the always-visible hotbar,
       // so picking an item either way keeps both in sync.
@@ -2400,6 +2611,14 @@ if (secretMode) {
         const isSelected = (rifleEquipped && item === 'rifle') || (!rifleEquipped && item === selectedBlock);
         el.classList.toggle('selected', isSelected);
       });
+
+      // STATUS panel's big equipped-item preview
+      const equipped = rifleEquipped ? 'rifle' : selectedBlock;
+      const meta = itemMeta[equipped];
+      if (meta) {
+        document.getElementById('inv-equip-icon').textContent = meta.icon;
+        document.getElementById('inv-equip-label').textContent = meta.label;
+      }
     }
 
     function selectItem(name) {
@@ -2409,7 +2628,7 @@ if (secretMode) {
         selectedBlock = name;
         rifleEquipped = false;
       }
-      updateEquippedVisual();
+      requestEquipSwitch();
       updateInventoryDisplay();
     }
 
@@ -2439,6 +2658,7 @@ if (secretMode) {
     function updateMultiplayerUI() {
       document.getElementById('player-count').textContent = `Players online: ${otherPlayers.size + 1}`;
       document.getElementById('hud-player-count').textContent = `${otherPlayers.size + 1} online`;
+      document.getElementById('inv-status-players').textContent = `${otherPlayers.size + 1}`;
       const names = [`${playerName} (you)`, ...Array.from(otherPlayers.keys())];
       document.getElementById('player-list').innerHTML = names.map(n => `• ${n}`).join('<br>');
     }
@@ -2485,6 +2705,7 @@ if (secretMode) {
       document.getElementById('health-fill').style.width = healthPercent + '%';
       document.getElementById('health-text').textContent = `${playerHealth} / 100`;
       document.getElementById('hud-health').textContent = `Health: ${playerHealth} / 100`;
+      document.getElementById('inv-status-health').textContent = `${playerHealth} / 100`;
     }
 
     /* ================= COLLISION ================= */
@@ -2945,6 +3166,24 @@ playerGroup.position.z = Math.max(-PLAY_LIMIT, Math.min(PLAY_LIMIT, playerGroup.
       // Keep the ground plane centered under the player so it never visually
       // runs out however far they wander (it's cosmetic only — collision is
       // the flat "position.y <= 0" check above, not this mesh)
+      // Equip-switch "holster then draw": a quick dip of the whole hand
+      // group, with the visible item swapped while it's down out of view
+      if (equipSwitchActive) {
+        equipSwitchT += 0.09;
+        if (equipSwapPending && equipSwitchT >= 0.5) {
+          updateEquippedVisual();
+          equipSwapPending = false;
+        }
+        if (equipSwitchT >= 1) {
+          equipSwitchT = 1;
+          equipSwitchActive = false;
+        }
+        // 0 at the start and end, peak dip at the midpoint
+        handGroup.position.y = -Math.sin(equipSwitchT * Math.PI) * 0.45;
+      } else {
+        handGroup.position.y = 0;
+      }
+
       // Hand animation
 if (swing > 0) {
   const swingProgress = swing;
@@ -2955,6 +3194,7 @@ if (swing > 0) {
     hand.position.z = -0.8 + swingAngle * 0.1;
     toolHandle.rotation.z = -0.5 - swingAngle * 0.3;
     toolHead.rotation.z = -0.5 - swingAngle * 0.3;
+    heldBlockMesh.rotation.z = -0.4 - swingAngle * 0.3;
   } else if (swingProgress > 0.3) {
     const fastSwing = (0.7 - swingProgress) / 0.4;
     hand.rotation.x = 0.3 + fastSwing * 2.5;
@@ -2962,6 +3202,7 @@ if (swing > 0) {
     hand.position.z = -0.8 - fastSwing * 0.2;
     toolHandle.rotation.z = -0.5 + fastSwing * 1.8;
     toolHead.rotation.z = -0.5 + fastSwing * 1.8;
+    heldBlockMesh.rotation.z = -0.4 + fastSwing * 1.8;
   } else {
     const returnSwing = swingProgress / 0.3;
     hand.rotation.x = 0.3 + (1 - returnSwing) * 2.5;
@@ -2969,6 +3210,7 @@ if (swing > 0) {
     hand.position.z = -0.8 - (1 - returnSwing) * 0.2;
     toolHandle.rotation.z = -0.5 + (1 - returnSwing) * 1.8;
     toolHead.rotation.z = -0.5 + (1 - returnSwing) * 1.8;
+    heldBlockMesh.rotation.z = -0.4 + (1 - returnSwing) * 1.8;
   }
   if (isThirdPerson) {
     rightArm.rotation.x = -Math.PI / 2 + swingAngle * 1.5;
@@ -2982,6 +3224,7 @@ if (swing > 0) {
   hand.position.z = -0.8;
   toolHandle.rotation.z = -0.5 + idleSway;
   toolHead.rotation.z = -0.5 + idleSway;
+  heldBlockMesh.rotation.z = -0.4 + idleSway;
 }
 
 // Rifle recoil kick (rotation + a short snap backward)
