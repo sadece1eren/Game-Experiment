@@ -545,7 +545,6 @@ kbd {
 
           <!-- GUIDE panel: controls / multiplayer, tabbed -->
           <section class="inv-section inv-section-guide">
-            <div class="inv-section-bar">Guide</div>
             <div class="inv-tabs">
               <button type="button" class="inv-tab active" onclick="showInvTab('controls', this)">Controls</button>
               <button type="button" class="inv-tab" onclick="showInvTab('multiplayer', this)">Multiplayer</button>
@@ -2188,10 +2187,16 @@ function createHorse(x, z) {
   horseGroup.add(headNeck);
 
   // Neck — steeper and tapered (narrower near the head) for a more alert,
-  // natural carriage instead of the previous thick, flat-angled log
+  // natural carriage instead of the previous thick, flat-angled log.
+  // rotation.x must be POSITIVE here: the cylinder's local +Y end (the
+  // narrow, radiusTop end) needs to swing up AND forward (+Y, +Z) to meet
+  // the head at headNeck's local (0, 0.67, 0.7). A negative angle swings
+  // that same end up and BACKWARD instead, leaving the neck pointing away
+  // from the head entirely — which is exactly the detached, snapped-looking
+  // neck seen in-game.
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 0.78, 10), bodyMat);
   neck.position.set(0, 0.17, 0.22);
-  neck.rotation.x = -0.85;
+  neck.rotation.x = 0.85;
   neck.castShadow = true;
   headNeck.add(neck);
 
