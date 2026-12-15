@@ -1470,6 +1470,17 @@ scene.add(ground);
 	
 	// Small cottage
 function createCottage(x, z) {
+  // Floor — walls start at y=1, so without a y=0 slab underneath them
+  // there's a bare 0.5-unit gap between the wall bottoms and the grass,
+  // which is exactly what reads as "floating." Collision only on the
+  // outer ring, same pattern as the main house's foundation, so the
+  // interior stays walkable.
+  for (let cx = x - 3; cx <= x + 3; cx++) {
+    for (let cz = z - 3; cz <= z + 3; cz++) {
+      const onEdge = cx === x - 3 || cx === x + 3 || cz === z - 3 || cz === z + 3;
+      createStoneBlock(cx, 0, cz, (cx + cz) % 2, onEdge);
+    }
+  }
   for (let cx = x - 3; cx <= x + 3; cx++) {
     for (let cz = z - 3; cz <= z + 3; cz++) {
       if (cx === x - 3 || cx === x + 3 || cz === z - 3 || cz === z + 3) {
@@ -2734,12 +2745,26 @@ function checkCollision(newPos) {
       
       if (hits.length > 0 && hits[0].distance < 6) {
         const hit = hits[0];
-        const normal = hit.face.normal;
-        const placePos = hit.point.clone().add(normal.multiplyScalar(0.5));
-        
-        const x = Math.round(placePos.x);
-        const y = Math.round(placePos.y);
-        const z = Math.round(placePos.z);
+        let x, y, z;
+
+        if (hit.object === ground) {
+          // The ground is a thin flat slab, not a 1-unit voxel on the same
+          // grid as everything else — its top face sits at y=0, which is
+          // where a voxel's CENTER would be, not its top. The nudge-by-
+          // normal-then-round trick below assumes the latter, so on the
+          // ground specifically it overshoots by a full unit and leaves
+          // the new block floating half a block above the grass. Snap
+          // straight to y=0 here instead.
+          x = Math.round(hit.point.x);
+          y = 0;
+          z = Math.round(hit.point.z);
+        } else {
+          const normal = hit.face.normal;
+          const placePos = hit.point.clone().add(normal.multiplyScalar(0.5));
+          x = Math.round(placePos.x);
+          y = Math.round(placePos.y);
+          z = Math.round(placePos.z);
+        }
         
         if (y >= 0) {
           let mat, type;
