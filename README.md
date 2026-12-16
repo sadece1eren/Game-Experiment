@@ -109,7 +109,7 @@ The server only relays messages: player updates, door and totem changes, car sta
 
 ## Credits
 
-<p align="center"><img src="bruh_studios.jpg" alt="Bruh Studios" width="160"></p>
+<p align="center"><img src="bruh_studios.png" alt="Bruh Studios" width="160"></p>
 
 **Bruh Studios**
 
