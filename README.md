@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo_berkhan.jpg" alt="Berkhan: The Game" width="640">
+  <img src="logo_berkhan.jpg" alt="Berkhan: The Game" width="640">
 </p>
  
 <p align="center"><b>Stone House · One Night</b><br>
