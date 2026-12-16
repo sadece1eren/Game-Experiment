@@ -1,7 +1,15 @@
+const http = require('http');
 const WebSocket = require('ws');
 const port = process.env.PORT || 8080;
 
-const wss = new WebSocket.Server({ port });
+// A plain HTTP answer on the same port, so opening the server URL in a
+// browser (or Render's health check, or a wake-up ping) gets "OK"
+// instead of an error. WebSocket connections work exactly as before.
+const server = http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/plain' });
+  res.end(`Berkhan: The Game server is running. Players online: ${connections.size}\n`);
+});
+const wss = new WebSocket.Server({ server, maxPayload: 64 * 1024 }); // no giant messages
 
 // Track connections by a unique id (not by player name) so two tabs that
 // happen to pick the same random name, or a slow-closing old connection,
@@ -9,11 +17,17 @@ const wss = new WebSocket.Server({ port });
 const connections = new Map(); // id -> { ws, name, lastData }
 let nextConnectionId = 1;
 
-console.log(`WebSocket server starting on port ${port}...`);
+// World edits (blocks placed or mined, trees chopped) are remembered while
+// anyone is online, so a friend who joins late sees the same world.
+// Everything else (car, gunshots, thunder, story) is live-only: the story and
+// car are in every player's regular update anyway.
+const REMEMBERED = new Set(['place', 'mine', 'chop', undefined]); // undefined = old clients' "mine"
+const MAX_EDITS = 5000;
+let worldEdits = [];
 
-wss.on('listening', () => {
-  console.log(`Server is listening on port ${port}`);
-});
+const DEBUG = process.env.DEBUG === '1'; // logging every message floods Render's logs
+
+server.listen(port, () => console.log(`Server is listening on port ${port}`));
 
 function broadcast(data, exclude) {
   const payload = JSON.stringify(data);
@@ -38,12 +52,10 @@ wss.on('connection', (ws) => {
     try {
       data = JSON.parse(message.toString());
     } catch (err) {
-      console.error('Error parsing message:', err);
-      return;
+      return; // ignore junk
     }
     if (!data || !data.type) return;
-
-    console.log('Received:', data.type, 'from', data.name);
+    if (DEBUG) console.log('Received:', data.type, 'from', data.name);
 
     if (data.type === 'join') {
       connections.set(connectionId, { ws, name: data.name, lastData: data });
@@ -52,32 +64,34 @@ wss.on('connection', (ws) => {
       // Tell everyone else a new player arrived
       broadcast({ type: 'playerJoined', player: data }, ws);
 
-      // Catch the new player up on everyone who was already here instead of
-      // making them wait for each peer's next ~100ms update tick
+      // Catch the new player up on everyone who was already here
       const existingPlayers = [];
       connections.forEach((conn, id) => {
-        if (id !== connectionId && conn.lastData) {
-          existingPlayers.push(conn.lastData);
-        }
+        if (id !== connectionId && conn.lastData) existingPlayers.push(conn.lastData);
       });
       if (existingPlayers.length > 0) {
         ws.send(JSON.stringify({ type: 'playerList', players: existingPlayers }));
       }
+      // ...and on every block and tree that changed before they arrived
+      worldEdits.forEach((edit) => ws.send(JSON.stringify(edit)));
       return;
     }
 
-    // Remember the latest state for this connection (used above for playerList)
-    const conn = connections.get(connectionId);
-    if (conn) conn.lastData = data;
-
     if (data.type === 'update') {
+      // Only real player states are kept for the playerList above
+      // (before, a block edit could be stored here and show up as a ghost player)
+      const conn = connections.get(connectionId);
+      if (conn) conn.lastData = data;
       broadcast({ type: 'playerUpdate', player: data }, ws);
       return;
     }
 
-    if (data.type === 'mineBlock' || data.type === 'secretMode') {
-      // Exclude the sender: they already applied the action locally,
-      // so echoing it back just wastes bandwidth
+    if (data.type === 'mineBlock') {
+      if (REMEMBERED.has(data.action) && data.position) {
+        worldEdits.push(data);
+        if (worldEdits.length > MAX_EDITS) worldEdits = worldEdits.slice(-MAX_EDITS);
+      }
+      // Exclude the sender: they already applied the action locally
       broadcast(data, ws);
     }
   });
@@ -89,10 +103,12 @@ wss.on('connection', (ws) => {
       console.log(`${conn.name} left. Total players: ${connections.size}`);
       broadcast({ type: 'playerLeft', name: conn.name });
     }
+    // Everyone gone: the next session starts with a fresh world
+    if (connections.size === 0) worldEdits = [];
   });
 
   ws.on('error', (error) => {
-    console.error('WebSocket error:', error);
+    console.error('WebSocket error:', error.message);
   });
 });
 
