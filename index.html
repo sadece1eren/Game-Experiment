@@ -10,7 +10,7 @@
   <title>Stone House — Berkhan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Special+Elite&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Special+Elite&family=VT323&display=swap" rel="stylesheet">
   <style>
     :root {
       --ink: #050605;
@@ -47,44 +47,91 @@
     }
     #flash { position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0; background: #e8eeff; }
 
-    /* ---------- HUD ---------- */
+    /* ---------- HUD: footage from a dying camcorder ---------- */
+    :root { --vhs: 'VT323', 'Courier New', monospace; }
+    #scanlines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0.5;
+      background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,0.22) 2px 3px);
+    }
+    #tracking {
+      position: fixed; left: 0; right: 0; height: 18vh; top: -20vh; pointer-events: none; z-index: 5; opacity: 0;
+      background: linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(210,215,230,0.13) 45%, rgba(255,255,255,0.05) 55%, rgba(255,255,255,0) 100%);
+      backdrop-filter: blur(1.5px) saturate(0.2); -webkit-backdrop-filter: blur(1.5px) saturate(0.2);
+    }
+    #tracking.on { opacity: 1; animation: tracking 2.6s linear infinite; }
+    @keyframes tracking { 0% { top: -20vh; } 100% { top: 105vh; } }
+    #blood {
+      position: fixed; inset: -5%; pointer-events: none; z-index: 5; opacity: 0;
+      background:
+        radial-gradient(ellipse 42% 30% at 0% 100%, rgba(95,4,2,0.95), rgba(95,4,2,0) 70%),
+        radial-gradient(ellipse 30% 22% at 100% 0%, rgba(80,3,1,0.85), rgba(80,3,1,0) 70%),
+        radial-gradient(ellipse 22% 40% at 100% 92%, rgba(110,6,3,0.8), rgba(110,6,3,0) 70%),
+        radial-gradient(ellipse 18% 14% at 8% 12%, rgba(90,4,2,0.7), rgba(90,4,2,0) 70%),
+        radial-gradient(circle at 14% 82%, rgba(70,2,1,0.9) 0 1.2%, rgba(0,0,0,0) 1.3%),
+        radial-gradient(circle at 88% 20%, rgba(70,2,1,0.9) 0 0.8%, rgba(0,0,0,0) 0.9%),
+        radial-gradient(circle at 92% 70%, rgba(70,2,1,0.9) 0 0.6%, rgba(0,0,0,0) 0.7%);
+      filter: blur(2px);
+    }
+
     #objective {
-      position: absolute; top: 22px; left: 26px; z-index: 10; max-width: 420px;
+      position: absolute; top: 24px; left: 28px; z-index: 10; max-width: 400px;
       text-shadow: 0 0 6px #000, 0 0 2px #000;
     }
     #objective .chapter {
-      font-family: var(--title); font-size: 15px; letter-spacing: 0.22em; color: var(--ash);
+      font-family: var(--title); font-size: 14px; letter-spacing: 0.24em; color: #b0362a;
+      display: flex; align-items: center; gap: 10px;
     }
-    #objective .task { margin-top: 6px; font-size: 16px; color: var(--bone); line-height: 1.35; }
-    #objective .task.updated { animation: taskIn 1.4s ease-out; }
-    @keyframes taskIn { 0% { color: var(--blood-hot); letter-spacing: 0.08em; } 100% { color: var(--bone); letter-spacing: 0; } }
+    #objective .chapter::after { content: ''; flex: 0 0 46px; height: 1px; background: linear-gradient(90deg, #b0362a, transparent); }
+    #objective .task { margin-top: 7px; font-size: 16px; color: var(--bone); line-height: 1.4; }
+    #objective .task.updated { animation: taskIn 1.6s steps(12) both; }
+    @keyframes taskIn {
+      0% { opacity: 0; transform: translateX(-4px); filter: blur(2px); color: var(--blood-hot); }
+      30% { opacity: 1; transform: translateX(2px); }
+      40% { opacity: 0.3; } 50% { opacity: 1; transform: translateX(0); filter: blur(0); }
+      100% { color: var(--bone); }
+    }
 
+    /* camcorder readout */
     #status {
-      position: absolute; top: 22px; right: 26px; z-index: 10; text-align: right;
-      font-size: 13px; color: var(--ash); line-height: 1.6; text-shadow: 0 0 5px #000;
+      position: absolute; top: 20px; right: 28px; z-index: 10; text-align: right;
+      font-family: var(--vhs); color: #e9e6dc; text-shadow: 1px 0 rgba(255,40,30,0.55), -1px 0 rgba(40,200,255,0.4), 0 0 6px #000;
+      line-height: 1;
     }
-    #status .clock { font-size: 22px; color: var(--bone); letter-spacing: 0.06em; }
+    #status .rec { font-size: 26px; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    #status .rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #ff2a1a; box-shadow: 0 0 10px #ff2a1a; animation: recBlink 1.6s steps(1) infinite; }
+    @keyframes recBlink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+    #status .clock { font-size: 34px; margin-top: 4px; letter-spacing: 0.04em; }
+    #status .tape { font-size: 17px; margin-top: 4px; opacity: 0.75; }
+    #status .net { font-size: 16px; margin-top: 6px; opacity: 0.7; }
+    #status .net span { color: inherit !important; }
 
+    /* pulse monitor + flashlight cells */
     #vitals {
-      position: absolute; left: 26px; bottom: 26px; z-index: 10; width: 230px;
-      text-shadow: 0 0 5px #000;
+      position: absolute; left: 28px; bottom: 26px; z-index: 10; width: 220px;
+      font-family: var(--vhs); color: #e9e6dc; text-shadow: 0 0 6px #000;
     }
-    .bar { height: 6px; background: rgba(255,255,255,0.08); margin-top: 5px; overflow: hidden; }
-    .bar > div { height: 100%; transition: width 0.25s; }
-    #health-fill { background: linear-gradient(90deg, #5c0c08, var(--blood-hot)); width: 100%; }
-    #light-fill { background: linear-gradient(90deg, #6d6548, #e8dcaa); width: 100%; }
-    .vital-label { font-size: 12px; color: var(--ash); display: flex; justify-content: space-between; margin-top: 10px; }
+    .vrow { display: flex; justify-content: space-between; align-items: baseline; font-size: 19px; letter-spacing: 0.06em; }
+    .vrow .vlabel { opacity: 0.7; }
+    .vrow .key { font-size: 14px; opacity: 0.6; margin-left: 4px; }
+    #hud-health { color: #ff4a35; font-size: 24px; }
+    #ekg { display: block; width: 220px; height: 42px; margin: 2px 0 10px; }
+    #cells { display: flex; gap: 3px; }
+    #cells i { width: 16px; height: 10px; border: 1px solid rgba(233,230,220,0.6); display: block; }
+    #cells i.full { background: #e9e6dc; box-shadow: 0 0 6px rgba(233,230,220,0.4); }
+    #cells.low i.full { background: #ff4a35; border-color: #ff4a35; animation: recBlink 0.8s steps(1) infinite; }
+    #cells.off i.full { opacity: 0.35; }
+    .legacy { display: none !important; }
 
     #ammo {
-      position: absolute; right: 26px; bottom: 26px; z-index: 10; text-align: right;
-      font-size: 13px; color: var(--ash); text-shadow: 0 0 5px #000;
+      position: absolute; right: 28px; bottom: 26px; z-index: 10; text-align: right;
+      font-family: var(--vhs); font-size: 18px; color: #e9e6dc; opacity: 0.9; text-shadow: 0 0 6px #000;
     }
-    #ammo strong { display: block; font-size: 30px; color: var(--bone); font-weight: normal; }
+    #ammo strong { display: block; font-size: 48px; font-weight: normal; line-height: 0.9; }
+    #ammo.empty strong { color: #ff4a35; }
 
     #crosshair {
-      position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
-      border-radius: 50%; background: rgba(217, 208, 187, 0.7); z-index: 10; pointer-events: none;
-      box-shadow: 0 0 3px #000;
+      position: absolute; top: 50%; left: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px;
+      background: rgba(233, 230, 220, 0.75); z-index: 10; pointer-events: none; box-shadow: 0 0 3px #000;
     }
 
     #prompt, #subtitle {
@@ -97,8 +144,9 @@
       padding: 0 6px; margin: 0 2px; color: var(--bone);
     }
     #subtitle {
-      bottom: 190px; max-width: 70vw; font-size: 18px; color: var(--bone);
-      opacity: 0; transition: opacity 0.6s;
+      bottom: 150px; max-width: 64vw; font-size: 17px; color: #d8d2c2; font-style: italic;
+      text-shadow: 1px 0 rgba(255,40,30,0.35), -1px 0 rgba(40,200,255,0.25), 0 0 8px #000;
+      opacity: 0; transition: opacity 0.8s;
     }
 
     /* Amajoun warning — the one loud thing on the screen */
@@ -107,32 +155,52 @@
       text-align: center; pointer-events: none; display: none;
     }
     #warning .w-main {
-      font-family: var(--title); font-size: clamp(28px, 4.6vw, 58px); color: var(--blood-hot);
-      letter-spacing: 0.14em; text-shadow: 0 0 18px rgba(224,50,31,0.75), 0 0 3px #000;
+      font-family: var(--title); font-size: clamp(28px, 4.6vw, 58px); color: var(--blood-hot); white-space: nowrap;
+      letter-spacing: 0.14em; text-shadow: 3px 0 rgba(255,0,0,0.6), -3px 0 rgba(0,220,255,0.45), 0 0 22px rgba(224,50,31,0.7);
       animation: warnFlicker 0.9s steps(1) infinite;
     }
-    #warning .w-sub { margin-top: 6px; font-size: 15px; color: var(--bone); letter-spacing: 0.2em; opacity: 0.85; }
+    #warning .w-sub { margin-top: 8px; font-family: var(--vhs); font-size: 22px; color: var(--bone); letter-spacing: 0.25em; opacity: 0.85; }
     @keyframes warnFlicker {
-      0% { opacity: 1; transform: translateX(0); } 12% { opacity: 0.35; transform: translateX(-3px); }
-      16% { opacity: 1; transform: translateX(2px); } 55% { opacity: 0.85; transform: translateX(0); }
-      60% { opacity: 0.2; } 63% { opacity: 1; }
+      0% { opacity: 1; transform: translateX(0) skewX(0); } 12% { opacity: 0.35; transform: translateX(-6px) skewX(-8deg); }
+      16% { opacity: 1; transform: translateX(4px) skewX(4deg); } 55% { opacity: 0.85; transform: translateX(0) skewX(0); }
+      60% { opacity: 0.15; } 63% { opacity: 1; }
+    }
+
+    /* chapter title cards */
+    #chapter-card {
+      position: fixed; inset: 0; z-index: 13; pointer-events: none; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; opacity: 0;
+    }
+    #chapter-card.show { animation: chapterIn 4.6s ease-in-out both; }
+    #chapter-card .cc-num { font-family: var(--title); font-size: clamp(60px, 13vh, 130px); color: #b0362a; line-height: 1; text-shadow: 0 0 30px rgba(176,54,42,0.5); }
+    #chapter-card .cc-name { font-family: var(--title); font-size: clamp(18px, 3.4vh, 30px); letter-spacing: 0.5em; color: var(--bone); margin-top: 10px; text-shadow: 0 0 10px #000; padding-left: 0.5em; }
+    @keyframes chapterIn {
+      0% { opacity: 0; filter: blur(10px); transform: scale(1.06); }
+      20% { opacity: 1; filter: blur(0); transform: scale(1); }
+      75% { opacity: 1; filter: blur(0); }
+      100% { opacity: 0; filter: blur(6px); transform: scale(0.98); }
     }
 
     /* ---------- Hotbar ---------- */
     #hotbar {
       position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 6px; z-index: 10;
+      display: flex; gap: 5px; z-index: 10;
     }
     .hotbar-slot {
       position: relative; width: 52px; height: 52px; cursor: pointer; user-select: none;
-      background: rgba(10, 10, 9, 0.62); border: 1px solid rgba(169,162,148,0.3);
+      background: linear-gradient(160deg, rgba(22,20,18,0.78), rgba(6,6,5,0.85));
+      border: 1px solid rgba(169,162,148,0.22); box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
       display: flex; align-items: center; justify-content: center;
-      transition: border-color 0.15s, transform 0.15s;
+      transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
     }
-    .hotbar-slot.selected { border-color: var(--bone); transform: translateY(-4px); background: rgba(40, 10, 8, 0.7); }
-    .inv-keybind { position: absolute; top: 2px; left: 4px; font-size: 10px; color: var(--ash); }
-    .inv-icon { font-size: 22px; filter: grayscale(0.55) drop-shadow(0 2px 2px #000); }
-    .inv-count { position: absolute; bottom: 2px; right: 4px; font-size: 11px; color: var(--bone); }
+    .hotbar-slot.selected {
+      border-color: rgba(224,50,31,0.85); transform: translateY(-4px);
+      box-shadow: inset 0 0 14px rgba(120,10,6,0.7), 0 0 14px rgba(224,50,31,0.35);
+    }
+    .inv-keybind { position: absolute; top: 1px; left: 4px; font-family: var(--vhs); font-size: 14px; color: var(--ash); }
+    .inv-icon { font-size: 22px; filter: grayscale(0.7) sepia(0.2) drop-shadow(0 2px 2px #000); }
+    .hotbar-slot.selected .inv-icon { filter: grayscale(0.2) drop-shadow(0 2px 2px #000); }
+    .inv-count { position: absolute; bottom: 0; right: 4px; font-family: var(--vhs); font-size: 15px; color: var(--bone); }
 
     /* ---------- Inventory (Q) — a field journal ---------- */
     #inventory-overlay {
@@ -258,11 +326,15 @@
     html.touch #objective .chapter { font-size: 12px; }
     html.touch #objective .task { font-size: 13px; }
     html.touch #status { top: calc(10px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); font-size: 11px; line-height: 1.4; }
-    html.touch #status .clock { font-size: 17px; }
+    html.touch #status .rec { font-size: 18px; } html.touch #status .rec-dot { width: 9px; height: 9px; }
+    html.touch #status .clock { font-size: 22px; } html.touch #status .tape { display: none; } html.touch #status .net { font-size: 13px; }
+    html.touch #ekg { width: 150px; height: 28px; margin-bottom: 4px; } html.touch .vrow { font-size: 15px; } html.touch #hud-health { font-size: 18px; }
+    html.touch #cells i { width: 12px; height: 8px; }
     html.touch #vitals { width: 150px; left: calc(16px + env(safe-area-inset-left)); bottom: auto; top: calc(78px + env(safe-area-inset-top)); }
     html.touch .vital-label { font-size: 10px; margin-top: 6px; }
     html.touch #ammo { right: calc(16px + env(safe-area-inset-right)); bottom: auto; top: calc(66px + env(safe-area-inset-top)); font-size: 11px; }
-    html.touch #ammo strong { font-size: 20px; }
+    html.touch #ammo strong { font-size: 30px; }
+    html.touch #ammo { top: calc(96px + env(safe-area-inset-top)); }
     html.touch #hotbar { bottom: calc(8px + env(safe-area-inset-bottom)); gap: 4px; z-index: 9; }
     html.touch .hotbar-slot { width: 40px; height: 40px; }
     html.touch .inv-icon { font-size: 18px; }
@@ -300,6 +372,9 @@
   <div id="danger"></div>
   <div id="hurt"></div>
   <div id="flash"></div>
+  <div id="blood"></div>
+  <div id="tracking"></div>
+  <div id="scanlines"></div>
 
   <div id="objective">
     <div class="chapter" id="obj-chapter">I · THE STONE HOUSE</div>
@@ -307,19 +382,22 @@
   </div>
 
   <div id="status">
-    <div class="clock" id="clock">23:47</div>
-    <div id="hud-mp-status" style="color:#7f8c6c;">Connecting…</div>
-    <div id="hud-player-count">1 alive</div>
+    <div class="rec"><span class="rec-dot"></span>REC</div>
+    <div class="clock" id="clock">23:47:00</div>
+    <div class="tape">TAPE 03 · SP</div>
+    <div class="net"><span id="hud-mp-status">CONNECTING</span> · <span id="hud-player-count">ALONE</span></div>
   </div>
 
   <div id="vitals">
-    <div class="vital-label"><span>Health</span><span id="hud-health">100</span></div>
-    <div class="bar"><div id="health-fill"></div></div>
-    <div class="vital-label"><span>Flashlight <span id="light-key" class="only-desktop" style="opacity:.6">(F)</span></span><span id="hud-light">—</span></div>
-    <div class="bar"><div id="light-fill" style="width:0%"></div></div>
+    <div class="vrow"><span class="vlabel">PULSE <span id="bpm">72</span></span><span id="hud-health">100</span></div>
+    <canvas id="ekg" width="440" height="84"></canvas>
+    <div class="vrow"><span class="vlabel">LIGHT<span class="key only-desktop">[F]</span></span><span id="cells"><i></i><i></i><i></i><i></i><i></i></span></div>
+    <span class="legacy"><span id="hud-light"></span><span id="health-fill"></span><span id="light-fill"></span></span>
   </div>
 
-  <div id="ammo" style="display:none"><strong id="ammo-count">12</strong>rounds</div>
+  <div id="ammo" style="display:none"><strong id="ammo-count">12</strong>RDS</div>
+
+  <div id="chapter-card"><div class="cc-num" id="cc-num">I</div><div class="cc-name" id="cc-name">THE STONE HOUSE</div></div>
 
   <div id="crosshair"></div>
   <div id="prompt"></div>
@@ -1661,7 +1739,9 @@ function generateCell(cx, cz) {
     const y = groundY(x, z);
     const r = addMesh(rockGeos[big ? 1 : 0], rand() < 0.4 ? mossStoneMat : darkStoneMat, x, y + s * 0.35, z, s, s * 0.75, s * 1.1, rand(), rand(), rand(), big);
     cell.meshes.push(r);
-    if (big) { const b = new THREE.Box3().setFromObject(r); b.max.y = Math.min(b.max.y, y + s); collisionBoxes.push(b); (cell.boxes = cell.boxes || []).push(b); }
+    if (big) { // hitbox hugs the rock (a box around a tumbled rock is much bigger than the rock)
+      const hx = s * 0.72; const b = new THREE.Box3(new THREE.Vector3(x - hx, y - 0.5, z - hx), new THREE.Vector3(x + hx, y + s * 0.9, z + hx));
+      collisionBoxes.push(b); (cell.boxes = cell.boxes || []).push(b); }
   }
   if (rand() < 0.35) {
     const x = x0 + rand() * CELL, z = z0 + rand() * CELL;
@@ -2158,7 +2238,8 @@ carGroup.rotation.order = 'YXZ';
 carGroup.rotation.y = CAR_HOME.h;
 scene.add(carGroup);
 
-const car = { speed: 0, yawRate: 0, heading: CAR_HOME.h };
+const car = { speed: 0, yawRate: 0, heading: CAR_HOME.h, steer: 0, accel: 0, leanP: 0, leanR: 0 };
+let carCamSnap = true; // jump the camera into place the first frame after getting in
 let inCar = false;
 let carSeat = null;          // null | 'driver' | 'passenger'
 let carVersion = 0;          // increases with every authoritative car update
@@ -2172,53 +2253,92 @@ function getRemoteDriver() {
   return driver;
 }
 
-function placeCarOnTerrain() {
+function placeCarOnTerrain(dt = 0.016) {
   const h = car.heading, fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
   const p = carGroup.position;
   const yF = groundY(p.x + fx * 1.4, p.z + fz * 1.4), yB = groundY(p.x - fx * 1.4, p.z - fz * 1.4);
   const yR = groundY(p.x + rx * 1, p.z + rz * 1), yL = groundY(p.x - rx * 1, p.z - rz * 1);
   const targetY = Math.max(WATER_LEVEL - 0.5, (yF + yB + yR + yL) / 4);
   p.y += (targetY - p.y) * 0.5;
-  carGroup.rotation.set(Math.atan2(yB - yF, 2.8) * 0.9, h, Math.atan2(yR - yL, 2) * 0.9);
+  // body leans back when you floor it, dips when you brake, rolls out in turns
+  const k = Math.min(1, dt * 6);
+  car.leanP += (Math.max(-0.06, Math.min(0.06, -car.accel * 0.006)) - car.leanP) * k;
+  car.leanR += (Math.max(-0.07, Math.min(0.07, car.yawRate * car.speed * 0.006)) - car.leanR) * k;
+  carGroup.rotation.set(Math.atan2(yB - yF, 2.8) * 0.9 + car.leanP, h, Math.atan2(yR - yL, 2) * 0.9 + car.leanR);
 }
 
-const carBox = new THREE.Box3();
+/* Collision: the car is a rectangle that turns with it (not a square box
+   around it — that old box grew to 4.3x4.3 at diagonal angles and clipped
+   trees you weren't touching). Separating-axis test against each obstacle. */
+const CAR_HALF_W = 0.92, CAR_HALF_L = 1.98;
+function carRectHitsBox(cx, cz, h, y0, y1, b) {
+  if (b.max.y < y0 || b.min.y > y1) return false;
+  const bx = (b.min.x + b.max.x) / 2, bz = (b.min.z + b.max.z) / 2;
+  const bhx = (b.max.x - b.min.x) / 2, bhz = (b.max.z - b.min.z) / 2;
+  const fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
+  const dx = bx - cx, dz = bz - cz;
+  if (Math.abs(dx) > Math.abs(rx) * CAR_HALF_W + Math.abs(fx) * CAR_HALF_L + bhx) return false;
+  if (Math.abs(dz) > Math.abs(rz) * CAR_HALF_W + Math.abs(fz) * CAR_HALF_L + bhz) return false;
+  if (Math.abs(dx * rx + dz * rz) > CAR_HALF_W + Math.abs(rx) * bhx + Math.abs(rz) * bhz) return false;
+  if (Math.abs(dx * fx + dz * fz) > CAR_HALF_L + Math.abs(fx) * bhx + Math.abs(fz) * bhz) return false;
+  return true;
+}
 function carHits(x, z, h) {
-  const w = Math.abs(Math.cos(h)) * 2 + Math.abs(Math.sin(h)) * 4.1;
-  const d = Math.abs(Math.sin(h)) * 2 + Math.abs(Math.cos(h)) * 4.1;
+  if (Math.abs(x) > PLAY_LIMIT || Math.abs(z) > PLAY_LIMIT) return true;
   const y = groundY(x, z);
-  carBox.min.set(x - w / 2 + 0.25, y + 0.55, z - d / 2 + 0.25);
-  carBox.max.set(x + w / 2 - 0.25, y + 1.9, z + d / 2 - 0.25);
-  for (let i = 0; i < collisionBoxes.length; i++) if (carBox.intersectsBox(collisionBoxes[i])) return true;
-  const fx = x + Math.sin(h) * 2, fz = z + Math.cos(h) * 2;
-  return isDeepWater(fx, fz) || Math.abs(x) > PLAY_LIMIT || Math.abs(z) > PLAY_LIMIT;
+  const y0 = y + 0.45, y1 = y + 1.9;
+  for (let i = 0; i < collisionBoxes.length; i++) {
+    const b = collisionBoxes[i];
+    if (Math.abs(b.min.x - x) > 8 && Math.abs(b.max.x - x) > 8) continue; // quick reject
+    if (Math.abs(b.min.z - z) > 8 && Math.abs(b.max.z - z) > 8) continue;
+    if (carRectHitsBox(x, z, h, y0, y1, b)) return true;
+  }
+  // only the nose can't go into deep water (you'd see the lake there)
+  const sgn = car.speed >= 0 ? 1 : -1;
+  return isDeepWater(x + Math.sin(h) * 2.1 * sgn, z + Math.cos(h) * 2.1 * sgn);
 }
 
 /* Driver: simulate */
+let crashCooldown = 0;
 function driveCar(dt) {
   // Keys, or the thumbstick on phones (up = gas, down = brake/reverse, sideways = steer)
   const jy = joy.active ? -joy.y : 0, jx = joy.active ? joy.x : 0;
   const throttle = keys.KeyW ? 1 : (jy > 0.25 ? 1 : 0), brake = keys.KeyS ? 1 : (jy < -0.25 ? 1 : 0);
-  const steer = Math.max(-1, Math.min(1, (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0) - (Math.abs(jx) > 0.15 ? jx : 0)));
-  if (throttle) car.speed += (car.speed < 0 ? 18 : 8.5) * dt;
-  else if (brake) car.speed -= (car.speed > 0 ? 16 : 6) * dt;
-  else car.speed -= Math.sign(car.speed) * Math.min(Math.abs(car.speed), 4.5 * dt);
+  const steerIn = Math.max(-1, Math.min(1, (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0) - (Math.abs(jx) > 0.15 ? jx : 0)));
+  // the wheel turns in smoothly and settles back when you let go
+  car.steer += (steerIn - car.steer) * Math.min(1, dt * (steerIn ? 5 : 7));
+
+  const before = car.speed;
+  if (throttle) car.speed += (car.speed < 0 ? 18 : 9 - Math.max(0, car.speed - 10) * 0.6) * dt;
+  else if (brake) car.speed -= (car.speed > 0 ? 18 : 6) * dt;
+  else car.speed -= Math.sign(car.speed) * Math.min(Math.abs(car.speed), 3.5 * dt);
   const uphill = -Math.sin(carGroup.rotation.x); // nose up = climbing, which slows you
   car.speed -= uphill * 6 * dt * Math.sign(car.speed || 1);
   car.speed = Math.max(-6, Math.min(17, car.speed));
-  const grip = Math.max(-1, Math.min(1, car.speed / 5));
-  car.yawRate = steer * 1.5 * grip;
+  car.accel = (car.speed - before) / Math.max(dt, 0.001);
+
+  // Steering: needs rolling wheels, gets gentler at high speed
+  const grip = Math.max(-1, Math.min(1, car.speed / 4));
+  car.yawRate = car.steer * (1.65 - Math.min(0.6, Math.abs(car.speed) / 26)) * grip;
   const nh = car.heading + car.yawRate * dt;
   const p = carGroup.position;
-  const nx = p.x + Math.sin(nh) * car.speed * dt, nz = p.z + Math.cos(nh) * car.speed * dt;
+  const step = car.speed * dt;
+  const nx = p.x + Math.sin(nh) * step, nz = p.z + Math.cos(nh) * step;
+  crashCooldown -= dt;
+
   if (!carHits(nx, nz, nh)) {
     p.x = nx; p.z = nz; car.heading = nh;
+  } else if (!carHits(nx, p.z, nh)) {        // scrape along it instead of stopping dead
+    p.x = nx; car.heading = nh; car.speed *= 0.97;
+  } else if (!carHits(p.x, nz, nh)) {
+    p.z = nz; car.heading = nh; car.speed *= 0.97;
   } else {
-    if (Math.abs(car.speed) > 6) { sfxImpact('stone'); camShake = 1; }
-    car.speed *= -0.25;
+    if (Math.abs(car.speed) > 5 && crashCooldown <= 0) { sfxImpact('stone'); camShake = Math.min(1.4, Math.abs(car.speed) / 10); crashCooldown = 0.6; }
+    car.speed *= -0.3;
+    if (!carHits(p.x, p.z, nh)) car.heading = nh; // you can still turn the wheels against a wall
   }
   if (Math.random() < Math.abs(car.speed) * 0.004) sfxFootstep('grass', p, 0.5); // gravel under the tires
-  placeCarOnTerrain();
+  placeCarOnTerrain(dt);
   carVersion++;
 
   carSendTimer -= dt;
@@ -2253,8 +2373,8 @@ function followRemoteCar(dt) {
   const k = err > 8 ? 1 : Math.min(1, dt * 14);
   p.x += (x - p.x) * k; p.z += (z - p.z) * k;
   car.heading = lerpAngle(car.heading, h, k);
-  car.speed = s.spd || 0;
-  placeCarOnTerrain();
+  car.speed = s.spd || 0; car.yawRate = s.yr || 0; car.accel = 0;
+  placeCarOnTerrain(dt);
 }
 
 function spinWheels(dt) { wheels.forEach(w => { w.rotation.x += car.speed * dt * 2.4; }); }
@@ -2262,7 +2382,7 @@ function spinWheels(dt) { wheels.forEach(w => { w.rotation.x += car.speed * dt *
 /* Seats */
 function enterCar(seat) {
   carSeat = seat; inCar = true;
-  carCamYaw = 0; carCamPitch = 0.28;
+  carCamYaw = 0; carCamPitch = 0.28; carCamSnap = true;
   sfxDoor();
   if (seat === 'driver') {
     carSnap = null; carVersion += 1000; // jump ahead so our state wins everywhere
@@ -2285,6 +2405,7 @@ function exitCar() {
   }
   velocityY = 0;
   yaw = car.heading + carCamYaw + Math.PI; pitch = 0;
+  camera.fov = 72; camera.updateProjectionMatrix();
 }
 
 function updateCar(dt) {
@@ -2297,7 +2418,7 @@ function updateCar(dt) {
 
   const someoneDriving = carSeat === 'driver' || getRemoteDriver();
   if (someoneDriving) startEngine(); else stopEngine();
-  updateEngine(car.speed);
+  updateEngine(Math.abs(car.speed) + (carSeat === 'driver' && (keys.KeyW || (joy.active && joy.y < -0.25)) ? 2.5 : 0));
 
   // Run Berkhans over
   if (Math.abs(car.speed) > 6) {
@@ -2310,12 +2431,18 @@ function updateCar(dt) {
     handGroup.visible = false; playerGroup.visible = false;
     playerGroup.position.set(carGroup.position.x, carGroup.position.y + 1.2, carGroup.position.z);
     if (carSeat === 'driver' && Math.abs(car.speed) > 0.5 && Date.now() - lastCarCamInput > 1500) carCamYaw *= 0.94;
-    const a = car.heading + carCamYaw, dist = 8, hz = Math.cos(carCamPitch) * dist;
+    // Chase camera: trails the car a little, pulls back and widens with speed
+    const spd = Math.abs(car.speed);
+    const a = car.heading + carCamYaw, dist = 7.5 + spd * 0.12, hz = Math.cos(carCamPitch) * dist;
     const cp = carGroup.position;
-    camera.position.set(cp.x - Math.sin(a) * hz, cp.y + 1.5 + Math.sin(carCamPitch) * dist, cp.z - Math.cos(a) * hz);
-    const minY = groundY(camera.position.x, camera.position.z) + 0.6;
-    if (camera.position.y < minY) camera.position.y = minY;
+    const want = new THREE.Vector3(cp.x - Math.sin(a) * hz, cp.y + 1.5 + Math.sin(carCamPitch) * dist, cp.z - Math.cos(a) * hz);
+    const minY = groundY(want.x, want.z) + 0.6;
+    if (want.y < minY) want.y = minY;
+    if (carCamSnap) { camera.position.copy(want); carCamSnap = false; }
+    else camera.position.lerp(want, 1 - Math.exp(-dt * 9));
     camera.lookAt(cp.x, cp.y + 1.2, cp.z);
+    const fov = 72 + Math.min(12, spd * 0.7);
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   }
 }
 
@@ -3524,9 +3651,9 @@ function updateStorm(dt) {
 function updateNightClock(dt) {
   if (!storyDone) gameTime = Math.min(gameTime + dt / 360, 24 + 4.95);
   const t = gameTime % 24;
-  const hh = Math.floor(t), mm = Math.floor((t % 1) * 60);
+  const hh = Math.floor(t), mm = Math.floor((t % 1) * 60), ss = Math.floor((t * 3600) % 60);
   const str = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  document.getElementById('clock').textContent = str;
+  document.getElementById('clock').textContent = `${str}:${String(ss).padStart(2, '0')}`;
   document.getElementById('inv-status-time').textContent = str;
 }
 
@@ -3607,7 +3734,7 @@ function toggleInventory() {
 
 function updateMultiplayerUI() {
   const others = otherPlayers.size;
-  document.getElementById('hud-player-count').textContent = others ? `${others + 1} survivors` : 'alone';
+  document.getElementById('hud-player-count').textContent = others ? `${others + 1} SURVIVORS` : 'ALONE';
   document.getElementById('inv-status-players').textContent = others;
   const names = [`${playerName} (you)`, ...Array.from(otherPlayers.keys())];
   document.getElementById('player-list').innerHTML = names.map(n => `· ${n}`).join('<br>');
@@ -3615,7 +3742,7 @@ function updateMultiplayerUI() {
 function setMpStatus(text, color) {
   const full = document.getElementById('mp-status'); full.textContent = text;
   const compact = document.getElementById('hud-mp-status');
-  compact.textContent = text.replace(/^Status:\s*/, ''); compact.style.color = color;
+  compact.textContent = text.replace(/^Status:\s*/, '').replace(/ —.*$/, '').toUpperCase();
 }
 let mpSentCount = 0, mpReceivedCount = 0;
 function trackSent() { mpSentCount++; }
@@ -3688,7 +3815,8 @@ document.getElementById('title').addEventListener('click', () => {
   setTimeout(() => { t.style.display = 'none'; }, 2500);
   lockPointer();
   if (IS_TOUCH) enterMobileFullscreen();
-  setTimeout(() => subtitle('The radio died an hour ago. Something has been walking around the house since.', 6), 1800);
+  setTimeout(() => showChapterCard(0), 2400);
+  setTimeout(() => subtitle('The radio died an hour ago. Something has been walking around the house since.', 6), 7200);
   setTimeout(() => sfxBranchSnap(new THREE.Vector3(6, 1, 8)), 5200);
 });
 
@@ -3817,6 +3945,117 @@ function updateTouchUI(dt) {
   document.getElementById('t-light').classList.toggle('lit', flashlightOn);
   document.getElementById('t-headlights').style.display = carSeat === 'driver' ? 'flex' : 'none';
   document.getElementById('t-headlights').classList.toggle('lit', headlightsOn);
+}
+
+
+/* ---- 10c_hud.js ---- */
+/* ================= HORROR HUD =================
+   Camcorder readout, a live pulse monitor that races when they're close and
+   breaks up when you're hurt, flashlight battery cells, blood that creeps in
+   at low health, VHS tracking glitches, and chapter title cards. */
+const ekgCanvas = document.getElementById('ekg');
+const ekgCtx = ekgCanvas.getContext('2d');
+const EKG_W = ekgCanvas.width, EKG_H = ekgCanvas.height;
+const ekgBuf = new Float32Array(EKG_W);
+let ekgHead = 0, ekgPhase = 0, ekgCarry = 0, bpmTimer = 0;
+let lastHealthSeen = 100, bloodSplash = 0, filterTimer = 0, lastFilter = '';
+let glitchTimer = 25, glitchLeft = 0, lastCardChapter = 0;
+
+// One heartbeat: P wave, the sharp QRS spike, then the T wave
+function beatShape(ph) {
+  if (ph < 0.1) return 0.12 * Math.sin(ph / 0.1 * Math.PI);
+  if (ph < 0.16) return 0;
+  if (ph < 0.18) return -0.15 * (ph - 0.16) / 0.02;
+  if (ph < 0.21) return -0.15 + 1.15 * (ph - 0.18) / 0.03;
+  if (ph < 0.24) return 1 - 1.35 * (ph - 0.21) / 0.03;
+  if (ph < 0.27) return -0.35 + 0.35 * (ph - 0.24) / 0.03;
+  if (ph < 0.45) return 0;
+  if (ph < 0.62) return 0.25 * Math.sin((ph - 0.45) / 0.17 * Math.PI);
+  return 0;
+}
+
+function drawEKG(dt, danger) {
+  const hp = Math.max(0, playerHealth) / 100;
+  const bpm = isDead ? 0 : 62 + danger * 85 + (1 - hp) * 45;
+  bpmTimer -= dt;
+  if (bpmTimer <= 0) { bpmTimer = 0.6; document.getElementById('bpm').textContent = isDead ? '--' : Math.round(bpm); }
+  ekgCarry += dt * 140; // pixels per second of sweep
+  while (ekgCarry >= 1) {
+    ekgCarry -= 1;
+    let v = 0;
+    if (!isDead) {
+      ekgPhase += (bpm / 60) / 140;
+      v = beatShape(ekgPhase % 1) * (0.45 + 0.55 * hp);
+      v += (Math.random() - 0.5) * (0.03 + (1 - hp) * 0.22);            // a shakier line when you're hurt
+      if (hp < 0.3 && Math.random() < 0.01) v += (Math.random() - 0.5) * 1.2; // skipped, wrong beats
+    }
+    ekgBuf[ekgHead] = v;
+    ekgHead = (ekgHead + 1) % EKG_W;
+  }
+  ekgCtx.clearRect(0, 0, EKG_W, EKG_H);
+  ekgCtx.strokeStyle = 'rgba(233,230,220,0.07)'; ekgCtx.lineWidth = 1;
+  for (let x = 0; x < EKG_W; x += 22) { ekgCtx.beginPath(); ekgCtx.moveTo(x, 0); ekgCtx.lineTo(x, EKG_H); ekgCtx.stroke(); }
+  const col = hp > 0.6 ? '#e9e6dc' : hp > 0.3 ? '#ff8a5a' : '#ff3a25';
+  ekgCtx.strokeStyle = col; ekgCtx.lineWidth = 2.4;
+  ekgCtx.shadowColor = col; ekgCtx.shadowBlur = 8;
+  ekgCtx.beginPath();
+  let pen = false;
+  for (let x = 0; x < EKG_W; x++) {
+    const gap = (x - ekgHead + EKG_W) % EKG_W; // a moving blank just ahead of the newest sample
+    if (gap < 16) { pen = false; continue; }
+    const y = EKG_H * 0.62 - ekgBuf[x] * EKG_H * 0.5;
+    if (!pen) { ekgCtx.moveTo(x, y); pen = true; } else ekgCtx.lineTo(x, y);
+  }
+  ekgCtx.stroke();
+  ekgCtx.shadowBlur = 0;
+}
+
+function showChapterCard(ch) {
+  const [num, name] = CHAPTERS[ch].split(' · ');
+  document.getElementById('cc-num').textContent = num;
+  document.getElementById('cc-name').textContent = name;
+  const el = document.getElementById('chapter-card');
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  sfxWarningSting();
+}
+
+function updateHUD(dt, danger) {
+  drawEKG(dt, danger);
+
+  // Flashlight battery as five cells
+  const cells = document.getElementById('cells');
+  const full = hasFlashlight ? Math.ceil(battery / 20) : 0;
+  cells.querySelectorAll('i').forEach((c, i) => c.classList.toggle('full', i < full));
+  cells.classList.toggle('low', hasFlashlight && battery < 20);
+  cells.classList.toggle('off', !flashlightOn);
+
+  // Blood: a splash when you're hit, and it stays at the edges when you're badly hurt
+  if (playerHealth < lastHealthSeen - 0.5) bloodSplash = 1;
+  lastHealthSeen = playerHealth;
+  bloodSplash = Math.max(0, bloodSplash - dt * 0.45);
+  const low = Math.min(1, Math.max(0, (60 - playerHealth) / 60));
+  document.getElementById('blood').style.opacity = Math.max(low * 0.8, bloodSplash).toFixed(2);
+
+  // Colour drains out of the world as you get weaker
+  filterTimer -= dt;
+  if (filterTimer <= 0) {
+    filterTimer = 0.25;
+    const f = `saturate(${(0.72 - low * 0.5).toFixed(2)}) contrast(${(1.12 + low * 0.18).toFixed(2)}) sepia(${(low * 0.3).toFixed(2)})`;
+    if (f !== lastFilter) { renderer.domElement.style.filter = f; lastFilter = f; }
+  }
+
+  // VHS tracking glitches: whenever he's near, when you're dying, and now and then for no reason
+  glitchTimer -= dt;
+  if (glitchTimer <= 0) { glitchTimer = 20 + Math.random() * 30; glitchLeft = 0.7; }
+  glitchLeft -= dt;
+  document.getElementById('tracking').classList.toggle('on', amajounNear() || playerHealth < 25 || glitchLeft > 0);
+
+  document.getElementById('ammo').classList.toggle('empty', ammo <= 0);
+
+  if (gameStarted && !storyDone && storyChapter !== lastCardChapter) {
+    lastCardChapter = storyChapter;
+    showChapterCard(storyChapter);
+  }
 }
 
 
@@ -4361,6 +4600,7 @@ function animate() {
   updateAmbience(dt, danger, indoors);
   updateRainVisual(dt, indoors);
   updateTouchUI(dt);
+  updateHUD(dt, danger);
 
   // Slow healing when nothing has touched you for a while
   regenTimer += dt;
