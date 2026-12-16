@@ -216,6 +216,15 @@
     html.cinema #minimap, html.cinema #lens, html.cinema #glare { display: none !important; }
     html:not(.touch) #cam-tl, html:not(.touch) #cam-tr, html:not(.touch) #vitals, html:not(.touch) #zoom, html:not(.touch) #ammo,
     html:not(.touch) #prompt, html:not(.touch) #subtitle, html:not(.touch) #warning, html:not(.touch) #minimap { zoom: var(--hs, 1); }
+    /* the camera's working readouts: exposure, audio levels, a heading strip */
+    #expo { font: 11px var(--cam); letter-spacing: 1px; opacity: 0.75; margin-top: 4px; }
+    #expo #af.hunt { color: #ff4a2a; }
+    #cam-tr .meter { margin-top: 6px; font: 9px var(--cam); opacity: 0.8; line-height: 9px; }
+    #cam-tr .meter span { display: inline-block; width: 10px; }
+    #cam-tr .meter canvas { width: 96px; height: 6px; vertical-align: middle; }
+    #compass { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); width: 420px; height: 30px; z-index: 10; pointer-events: none; opacity: 0.85; }
+    html:not(.touch) #compass { zoom: var(--hs, 1); }
+    html.touch #compass, html.touch #cam-tr .meter, html.cinema #compass { display: none !important; }
     #inventory-overlay {
       display: none; position: fixed; inset: 0; z-index: 50;
       background: rgba(3, 4, 3, 0.82); align-items: center; justify-content: center;
@@ -570,6 +579,7 @@
   <div id="cam-tl">
     <div class="rec"><span class="rec-dot"></span>REC</div>
     <div class="tc" id="timecode">00:00:00</div>
+    <div id="expo">ISO 800 · F2.8 · 1/50 · <span id="af">AF</span></div>
     <div id="objective">
       <div class="chapter" id="obj-chapter">I · THE STONE HOUSE</div>
       <div class="task" id="obj-task">Find the flashlight.</div>
@@ -581,7 +591,9 @@
     <div class="nvtag">NIGHT VISION</div>
     <div class="clock" id="clock">23:47</div>
     <div class="net"><span id="hud-mp-status">CONNECTING</span> · <span id="hud-player-count">ALONE</span></div>
+    <div class="meter"><span>L</span><canvas id="meterL" width="96" height="6"></canvas><br><span>R</span><canvas id="meterR" width="96" height="6"></canvas></div>
   </div>
+  <canvas id="compass" width="840" height="60"></canvas>
 
   <div id="vitals">
     <div class="vit-top"><span id="vit-state">STABLE</span><span id="tag-bleed" class="vtag">BLEEDING</span><span id="tag-conc" class="vtag">CONCUSSED</span><span class="vit-bpm"><span id="bpm">72</span> BPM</span></div>
@@ -2565,6 +2577,7 @@ const worldCells = new Map();
 function generateCell(cx, cz) {
   const rand = mulberry32(((cx * 73856093) ^ (cz * 19349663) ^ WORLD_SEED) | 0);
   const cell = { trees: [], meshes: [] };
+  const aoSpots = []; // soft contact shadows under trees and rocks
   const ribbonParts = [], ashParts = [], stoneRing = [], woodParts = [], barrelParts = [], dollParts = [], dressParts = [];
   const x0 = cx * CELL, z0 = cz * CELL;
   const forest = fbm((x0 + 20) / 110, (z0 + 20) / 110, 91, 3); // 0 meadow .. 1 deep forest
@@ -2581,7 +2594,7 @@ function generateCell(cx, cz) {
                                : (r < 0.4 ? 'dead' : r < 0.65 ? 'oak' : r < 0.85 ? 'birch' : 'pine');
     const t = createTree(x, z, kind, rand);
     if (t) {
-      cell.trees.push(t);
+      cell.trees.push(t); aoSpots.push([x, z, kind === 'pine' ? 2.2 : 1.8]);
       const pr = rand();
       if (pr < 0.035 && kind !== 'dead') { // a poster nailed to the trunk
         const a = rand() * Math.PI * 2, r = 0.3 * (0.8 + 0.2);
@@ -2716,7 +2729,7 @@ function generateCell(cx, cz) {
     const big = rand() < 0.3, s = big ? 1.1 + rand() * 1.2 : 0.25 + rand() * 0.5;
     const y = groundY(x, z);
     const r = addMesh(rockGeos[big ? 1 : 0], rand() < 0.4 ? mossStoneMat : darkStoneMat, x, y + s * 0.35, z, s, s * 0.75, s * 1.1, rand(), rand(), rand(), big);
-    cell.meshes.push(r);
+    cell.meshes.push(r); aoSpots.push([x, z, s * (big ? 1.5 : 1.2)]);
     if (big) { // hitbox hugs the rock (a box around a tumbled rock is much bigger than the rock)
       const hx = s * 0.72; const b = new THREE.Box3(new THREE.Vector3(x - hx, y - 0.5, z - hx), new THREE.Vector3(x + hx, y + s * 0.9, z + hx));
       collisionBoxes.push(b); (cell.boxes = cell.boxes || []).push(b); }
@@ -2729,7 +2742,27 @@ function generateCell(cx, cz) {
     }
   }
 
+  if (aoSpots.length) { const m = buildAO(aoSpots); scene.add(m); cell.meshes.push(m); }
   worldCells.set(`${cx},${cz}`, cell);
+}
+/* Ambient occlusion, cheaply: a soft dark pool on the ground where trunks and rocks meet it,
+   following the slope. One mesh per patch of world. Subtle on purpose. */
+const aoTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.35, 'rgba(0,0,0,0.65)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const aoMat = new THREE.MeshBasicMaterial({ map: aoTex, color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+function buildAO(spots) {
+  const pos = [], uv = [], idx = [];
+  spots.forEach(([x, z, r]) => {
+    const base = pos.length / 3;
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+      const px = x + (i - 1) * r, pz = z + (j - 1) * r;
+      pos.push(px, Math.max(groundY(px, pz), WATER_LEVEL) + 0.03, pz); uv.push(i / 2, j / 2);
+    }
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const a = base + j * 3 + i; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, aoMat); m.renderOrder = 1; return m;
 }
 
 function unloadCell(key) {
@@ -3556,10 +3589,11 @@ const TOWER_TOP = 22;
     g.fillStyle = 'rgba(120,8,4,0.95)'; g.font = '72px "Special Elite", monospace'; g.save(); g.translate(S / 2, 420); g.rotate(-0.08); g.fillText('TURN BACK', 0, 0); g.restore();
     grime(g, S, 30, true, 0.5);
   }, false);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 }));
-  const sx = -8.5, sz = -33.5, sy = groundY(AX + sx, AZ + sz);
-  sign.position.set(AX + sx, sy + 1.9, AZ + sz); sign.rotation.y = 0.35; sign.scale.y = 0.62;
-  scene.add(sign);
+  // a real board, painted on both faces so it reads the right way round from the road and from the gate
+  const sx = -8.5, sz = -33.5, sy = groundY(AX + sx, AZ + sz), signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 });
+  const board = new THREE.Group(); board.position.set(AX + sx, sy + 1.9, AZ + sz); board.rotation.y = 0.35; scene.add(board);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(2.72, 1.74, 0.09), AM.darkWood); slab.castShadow = true; board.add(slab);
+  [[0.05, Math.PI], [-0.05, 0]].forEach(([z, ry]) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.61), signMat); f.position.z = -z; f.rotation.y = ry; board.add(f); });
   [-1.1, 1.1].forEach(o => { const pst = new THREE.Mesh(sharedBox, AM.darkWood); pst.scale.set(0.14, 2.6, 0.14); pst.position.set(AX + sx + Math.cos(0.35) * o, sy + 1.3, AZ + sz - Math.sin(0.35) * o); scene.add(pst); });
 }
 // Abandoned vehicles out front: an armoured truck and a patrol car
@@ -4216,6 +4250,14 @@ const houseRock = new THREE.Group();
   [-0.22, 0.22].forEach(x => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.02, 4, 16, 1.2), chairM); r.rotation.set(0, Math.PI / 2, Math.PI + 0.6 - Math.PI / 2 - 0.3); r.position.set(x, 0.62, 0); houseRock.add(r); });
   houseRock.position.set(4.4, 0.5, -0.4); houseRock.rotation.y = -Math.PI / 2 - 0.3; scene.add(houseRock);
 }
+// the corners of the room are darker where the floor meets the walls
+{
+  const edgeTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
+  const em = new THREE.MeshBasicMaterial({ map: edgeTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  [[0, -5.5, 0], [0, 5.5, Math.PI], [-5.5, 0, Math.PI / 2], [5.5, 0, -Math.PI / 2]].forEach(([x, z, r]) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(11, 0.7), em); p.rotation.set(-Math.PI / 2, 0, r); p.position.set(x * 0.94, 0.508, z * 0.94); scene.add(p);
+  });
+}
 let rockPhase = 0, dripT = 3;
 function updateHouseDetail(dt) {
   const p = playerGroup.position;
@@ -4227,6 +4269,37 @@ function updateHouseDetail(dt) {
   if (window.houseBulb) { houseBulb.rotation.z = Math.sin(nowSec * 0.4) * 0.05; houseBulb.rotation.x = Math.sin(nowSec * 0.31 + 1) * 0.04; }
   if (window.houseEmber) houseEmber.material.color.setRGB(1, 0.3 + Math.sin(nowSec * 2.3) * 0.08, 0.06);
   if (isIndoorsHouse()) { dripT -= dt; if (dripT <= 0) { dripT = 1.6 + Math.random() * 2.5; sfxDrip(new THREE.Vector3(-2.6, 0.6, -3.2)); } }
+}
+
+/* ================= SMALL PLACES ON THE ROAD =================
+   A bus stop on the asylum road, its lamp still trying, a timetable for a
+   bus that stopped coming in 1971. And an old well in the scarecrow field,
+   boarded over, with something scratched into the boards. */
+{
+  const B = new Builder();
+  const bx = 120, bz = 77.5, by = groundY(bx, bz), rot = Math.atan2(-(80 - 68), 150 - 90); // its long side along the road
+  const c = Math.cos(rot), sn = Math.sin(rot), at = (lx, lz) => [bx + lx * c + lz * sn, bz - lx * sn + lz * c];
+  // shelter: two posts, a back panel, a sloped roof, a bench
+  [[-1.4, 0.9], [1.4, 0.9]].forEach(([lx, lz]) => { const [x, z] = at(lx, lz); B.geo(SM.iron, cylGeo, x, by + 1.2, z, 0.05, 2.4, 0.05); });
+  { const [x, z] = at(0, 1.0); B.box(SM.iron, x, by + 1.1, z, 2.9, 1.8, 0.05, 0, rot, 0); collisionBoxes.push(new THREE.Box3(new THREE.Vector3(x - 1.5, by, z - 1.5), new THREE.Vector3(x + 1.5, by + 0.3, z + 1.5)).expandByScalar(-1.2)); }
+  { const [x, z] = at(0, 0.5); B.box(SM.iron, x, by + 2.42, z, 3.1, 0.06, 1.3, 0.12, rot, 0); }
+  { const [x, z] = at(0, 0.75); B.box(SM.plank, x, by + 0.48, z, 2.4, 0.06, 0.38, 0, rot, 0); }
+  // the pole with the sign and the lamp
+  const [px, pz] = at(2.2, 0.2); B.geo(SM.iron, cylGeo, px, by + 1.6, pz, 0.04, 3.2, 0.04);
+  B.bake();
+  const signT = canvasTex(256, g => { g.fillStyle = '#c9b98a'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#1a1510'; g.font = 'bold 44px Arial'; g.textAlign = 'center'; g.fillText('ROUTE 9', 128, 70); g.font = '24px Arial'; g.fillText('SAINT VERITY', 128, 120); g.fillText('LAST BUS 23:47', 128, 160); g.fillStyle = 'rgba(120,10,6,0.85)'; g.font = '30px "Special Elite", monospace'; g.fillText('NO MORE', 128, 220); grime(g, 256, 20, true, 0.6); }, false);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.03), new THREE.MeshStandardMaterial({ map: signT, roughness: 0.8 }));
+  sign.position.set(px, by + 2.5, pz); sign.rotation.y = rot; scene.add(sign);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd090 })); bulb.position.set(px, by + 3.25, pz); scene.add(bulb);
+  fixtures.push({ x: px, y: by + 3.1, z: pz, kind: 'custom', color: 0xffc070, dist: 14, decay: 1.6, active: () => true,
+    power: t => { const n = valueNoise(t * 3, 4.2, 77); const on = n > 0.35; bulb.material.color.setHex(on ? 0xffd090 : 0x2a2010); return on ? 9 + Math.random() * 2 : 0.3; } });
+  // the well
+  const W = new Builder(), wx = 52, wz = 104, wy = groundY(wx, wz);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; W.geo(SM.stone, rockGeos[0], wx + Math.cos(a) * 0.9, wy + 0.4, wz + Math.sin(a) * 0.9, 0.32, 0.45, 0.32, a, a * 2, 0); }
+  W.span(SM.plank, wx - 0.95, wy + 0.82, wz - 0.6, wx + 0.95, wy + 0.88, wz + 0.6);
+  [-0.9, 0.9].forEach(o => W.geo(SM.beam, cylGeo, wx + o, wy + 1.2, wz, 0.06, 2.4, 0.06)); W.geo(SM.beam, cylGeo, wx, wy + 2.35, wz, 0.05, 2, 0.05, 0, 0, Math.PI / 2);
+  W.bake(); collisionBoxes.push(new THREE.Box3(new THREE.Vector3(wx - 1.1, wy, wz - 1.1), new THREE.Vector3(wx + 1.1, wy + 1.0, wz + 1.1)));
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.3, 4), new THREE.MeshStandardMaterial({ color: 0x5a4a32 })); rope.position.set(wx, wy + 1.65, wz); scene.add(rope);
 }
 
 
@@ -5390,26 +5463,37 @@ bodyRoot.add(steeringWheel);
 const wheelHands = [-1, 1].map(s => {
   const arm = buildRealArm(s); handGroup.remove(arm.rig); steeringWheel.add(arm.rig);
   arm.rig.visible = false; setGrip(arm, 0.92, 0.1);
-  arm.base = s > 0 ? Math.PI * 0.98 : 0.02; // angles on the rim: one hand at nine, one at three
+  arm.base = s > 0 ? Math.PI * 0.97 : 0.03; // right hand at the driver's three o'clock, left at nine (see poseWheelHands)
   return arm;
 });
 const _whS = new THREE.Vector3(), _whX = new THREE.Vector3(), _whY = new THREE.Vector3(), _whZ = new THREE.Vector3(), _whM = new THREE.Matrix4(), _whInv = new THREE.Matrix4();
+/* Hands on the wheel, the way people drive: up to about a quarter turn both hands go with the rim.
+   Past that, the hand on the outside of the turn keeps hold and goes round with the wheel, the other
+   lets go (fingers opening) and waits near its side of the rim, ready to take over. Wheel angles:
+   0 = three o'clock on the car's +X side (the driver's LEFT), PI = the driver's right. */
+const HAND_GRIP_LIMIT = 1.25;
 function poseWheelHands(rot) {
   steeringWheel.updateMatrix(); _whInv.copy(steeringWheel.matrix).invert();
   wheelHands.forEach(arm => {
     if (!arm.rig.visible) return;
-    const left = arm.base > 1;
-    // the rim slides through your hands beyond ~60 degrees: hands stay near nine and three
-    const a = arm.base + Math.max(-1.05, Math.min(1.05, rot)) + Math.sin(nowSec * 1.3 + arm.base) * 0.01;
-    const rx = Math.cos(a) * 0.19, ry = Math.sin(a) * 0.19;
-    _whS.set(DRV_X + (left ? -0.2 : 0.2) * -1, 1.8, -0.4).applyMatrix4(_whInv); // shoulders, in the wheel's own space
-    _whZ.set(_whS.x - rx, _whS.y - ry, _whS.z).normalize();          // forearm points back at the shoulder
-    _whX.set(-Math.sin(a), Math.cos(a), 0);                                            // knuckles along the rim
+    const onLeft = Math.cos(arm.base) > 0;              // which side of the rim this hand lives on
+    // the hand that's "pushing up" keeps hold all the way; the other hand lets go past the limit
+    const keeps = onLeft ? rot < 0 : rot > 0;
+    let a, grip = 0.92;
+    if (Math.abs(rot) <= HAND_GRIP_LIMIT || keeps) a = arm.base + rot;
+    else { a = arm.base + Math.sign(rot) * HAND_GRIP_LIMIT * 0.55; grip = 0.25; } // off the rim a little, fingers open
+    a += Math.sin(nowSec * 1.3 + arm.base) * 0.008;
+    arm.gripNow = (arm.gripNow ?? grip) + (grip - (arm.gripNow ?? grip)) * 0.25; setGrip(arm, arm.gripNow, grip < 0.5 ? 0.6 : 0.1);
+    const rr = grip < 0.5 ? 0.215 : 0.19, rx = Math.cos(a) * rr, ry = Math.sin(a) * rr;
+    // the shoulder on the same side as the hand, in the wheel's own space
+    _whS.set(DRV_X + (onLeft ? 0.2 : -0.2), 1.82, -0.42).applyMatrix4(_whInv);
+    _whZ.set(_whS.x - rx, _whS.y - ry, _whS.z).normalize();             // forearm runs back toward the shoulder
+    _whX.set(-Math.sin(a), Math.cos(a), 0);                               // knuckles along the rim
     _whY.crossVectors(_whZ, _whX).normalize(); _whX.crossVectors(_whY, _whZ).normalize();
     _whM.makeBasis(_whX, _whY, _whZ);
     arm.rig.quaternion.setFromRotationMatrix(_whM);
-    // the palm sits on the rim, fingers wrapped round the front of it
-    arm.rig.position.set(rx, ry, 0).addScaledVector(_whZ, 0.05).addScaledVector(_whY, 0.028);
+    // palm wrapped over the rim: the rim sits under the knuckles, slightly toward the driver
+    arm.rig.position.set(rx, ry, 0).addScaledVector(_whZ, 0.055).addScaledVector(_whY, 0.026);
   });
 }
 
@@ -5460,16 +5544,26 @@ radioGlow.position.set(0, 1.39, 0.272); radioGlow.rotation.y = Math.PI; bodyRoot
 
 /* ---------- Wipers: long arms with rubber blades, and rain on the glass that they really clear ---------- */
 const WIPER_LEN = 0.8, WIPER_PARK = 1.52, WIPER_SWEEP = 1.62;
+const wiperArmMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.42, metalness: 0.55 }), wiperRubberMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.85 });
 const wsUp = (v) => new THREE.Vector3(0, WS_BOT + Math.cos(WS_TILT) * v, WS_ZB + Math.sin(WS_TILT) * v);
 const wipers = [0.72, -0.04].map(x => {
   const pv = new THREE.Group();
   const base = new THREE.Group(); base.position.copy(wsUp(0.035)).setX(x); base.position.z += 0.045; base.rotation.x = WS_TILT;
   base.add(pv); bodyRoot.add(base);
-  carBox(0.022, WIPER_LEN, 0.016, carTrimMat, 0, WIPER_LEN / 2, 0.012, 0, pv);                       // the arm
-  carBox(0.012, 0.012, 0.05, carTrimMat, 0, WIPER_LEN * 0.55, 0.022, 0, pv);
-  carBox(0.018, WIPER_LEN * 0.9, 0.03, new THREE.MeshStandardMaterial({ color: 0x080808, roughness: 0.35 }), 0.006, WIPER_LEN * 0.52, 0.026, 0, pv); // the blade
-  for (let k = 0; k < 4; k++) carBox(0.01, 0.012, 0.02, carSteelMat, 0.006, WIPER_LEN * (0.15 + k * 0.24), 0.04, 0, pv); // blade clips
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.04, 10), carTrimMat); hub.rotation.x = Math.PI / 2; pv.add(hub);
+  // a proper wiper: a cap nut on the spindle, a spring housing, a tapered steel arm with a J-hook,
+  // and a blade on a frame of little yokes with a rubber edge that sits on the glass
+  const armM = wiperArmMat, rubM = wiperRubberMat;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.045, 14), armM); cap.rotation.x = Math.PI / 2; cap.position.z = 0.02; pv.add(cap);
+  const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 6), carChromeMat); nut.rotation.x = Math.PI / 2; nut.position.z = 0.045; pv.add(nut);
+  carBox(0.05, 0.16, 0.028, armM, 0, 0.09, 0.03, 0, pv);                                             // spring housing
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, WIPER_LEN - 0.12, 6), armM); arm.position.set(0, 0.17 + (WIPER_LEN - 0.12) / 2, 0.034); pv.add(arm);
+  carBox(0.016, 0.05, 0.02, armM, 0, WIPER_LEN * 0.56, 0.042, 0, pv);                                // J-hook
+  const BL = WIPER_LEN * 0.92, by = WIPER_LEN * 0.56;
+  carBox(0.014, BL * 0.5, 0.018, armM, 0.012, by, 0.046, 0, pv);                                      // main bridge
+  [-1, 1].forEach(sd => { carBox(0.012, BL * 0.26, 0.012, armM, 0.012, by + sd * BL * 0.25, 0.036, 0, pv); // yokes
+    [-1, 1].forEach(e => carBox(0.01, 0.014, 0.022, armM, 0.012, by + sd * BL * 0.25 + e * BL * 0.12, 0.028, 0, pv)); });
+  carBox(0.012, BL, 0.014, rubM, 0.012, by, 0.018, 0, pv);                                            // rubber strip on the glass
+  carBox(0.004, BL, 0.006, rubM, 0.012, by, 0.009, 0, pv);
   pv.rotation.z = WIPER_PARK;
   return { pv, x };
 });
@@ -5539,6 +5633,45 @@ function updateWindscreenRain(dt, wiperAngles) {
     g.fillStyle = `rgba(225,232,240,${glint})`; g.beginPath(); g.arc(px - r * 0.3, py - r * 0.35, r * 0.42, 0, 7); g.fill(); // the highlight
   }
   windRainTex.needsUpdate = true;
+}
+
+/* ---------- Rain on the side and back windows: beads that run down, and stream back when you're moving ---------- */
+const SW_W = IS_TOUCH ? 192 : 320, SW_H = IS_TOUCH ? 96 : 160;
+const swCanvas = document.createElement('canvas'); swCanvas.width = SW_W; swCanvas.height = SW_H;
+const swTex = new THREE.CanvasTexture(swCanvas);
+const swMat = new THREE.MeshBasicMaterial({ map: swTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+const sideRain = [];
+[[0.875, 0.02, 1.05, 0.86, Math.PI / 2], [-0.875, 0.02, 1.05, 0.86, Math.PI / 2], [0.875, -1.2, 1.36, 0.86, Math.PI / 2], [-0.875, -1.2, 1.36, 0.86, Math.PI / 2]].forEach(([x, z, w, h, ry]) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), swMat); m.position.set(x, 1.93, z); m.rotation.y = ry; m.visible = false; bodyRoot.add(m); sideRain.push(m);
+});
+{ const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.78), swMat); m.position.set(0, 1.86, -1.985); m.visible = false; bodyRoot.add(m); sideRain.push(m); }
+const swDrops = []; let swTimer = 0;
+function updateSideRain(dt, show) {
+  sideRain.forEach(m => { m.visible = show; });
+  if (!show) return;
+  const spd = Math.abs(car.speed), rain = rainLevel;
+  let n = rain * dt * (60 + spd * 3) * (IS_TOUCH ? 0.5 : 1);
+  while (n > 0) { if (Math.random() < n) swDrops.push({ u: Math.random(), v: Math.random(), r: 0.6 + Math.random() * 1.8, run: 0 }); n -= 1; }
+  if (swDrops.length > (IS_TOUCH ? 150 : 320)) swDrops.splice(0, swDrops.length - (IS_TOUCH ? 150 : 320));
+  for (let i = swDrops.length - 1; i >= 0; i--) {
+    const d = swDrops[i];
+    d.r = Math.min(3.2, d.r + dt * 0.25 * rain);
+    const fall = d.r > 2.3 ? 0.06 + d.r * 0.02 : 0;                   // heavy ones run down
+    d.v += fall * dt; d.u += dt * spd * 0.018;                        // the wind pulls them back along the glass
+    if (fall || spd > 3) d.run = Math.min(1, d.run + dt);
+    if (d.v > 1.05 || d.u > 1.05) swDrops.splice(i, 1);
+  }
+  swTimer -= dt; if (swTimer > 0) return; swTimer = IS_TOUCH ? 1 / 12 : 1 / 24;
+  const g = swCanvas.getContext('2d'); g.clearRect(0, 0, SW_W, SW_H);
+  g.fillStyle = `rgba(120,130,140,${0.06 * rain})`; g.fillRect(0, 0, SW_W, SW_H); // a thin film of water
+  const glint = 0.5 + (typeof moonFlash !== 'undefined' ? moonFlash * 0.5 : 0);
+  for (const d of swDrops) {
+    const x = d.u * SW_W, y = d.v * SW_H, r = d.r * SW_W / 320;
+    if (d.run > 0) { g.strokeStyle = 'rgba(190,200,210,0.16)'; g.lineWidth = r * 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x - spd * 1.2 * d.run * SW_W / 320, y - 10 * d.run * (spd > 3 ? 0.2 : 1)); g.stroke(); }
+    g.fillStyle = 'rgba(12,15,18,0.45)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.fillStyle = `rgba(225,232,240,${glint})`; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.4, 0, 7); g.fill();
+  }
+  swTex.needsUpdate = true;
 }
 
 /* ---------- Wheels: knobbly mud tyres on steel rims; the front pair steers, all four ride on springs ---------- */
@@ -6101,7 +6234,7 @@ function updateCar(dt) {
     });
   }
 
-  if (!inCar) { if (!cutsceneActive) windRain.visible = false; return; }
+  if (!inCar) { if (!cutsceneActive) { windRain.visible = false; updateSideRain(dt, false); } return; }
   handGroup.visible = false;
   // your own body sits in the seat (hidden when you're looking out of its eyes)
   seatBody(me, carSeat);
@@ -6110,6 +6243,7 @@ function updateCar(dt) {
   wheelHands.forEach(h => { h.rig.visible = carCockpit && carSeat === 'driver'; });
   windRain.visible = carCockpit && (rainLevel > 0.1 || drops.length > 0);
   if (windRain.visible) updateWindscreenRain(dt, wiperAngles);
+  updateSideRain(dt, carCockpit && (rainLevel > 0.1 || swDrops.length > 0));
   if (carSeat === 'driver' && Math.abs(car.speed) > 0.5 && Date.now() - lastCarCamInput > 1500) carCamYaw *= 0.94;
   const spd = Math.abs(car.speed);
 
@@ -8023,6 +8157,7 @@ function updateCutscene(dt) {
   wheelHands.forEach(hd => { hd.rig.visible = t >= 21 && inside; });
   windRain.visible = inside;
   if (inside) updateWindscreenRain(dt, wiperAngles);
+  updateSideRain(dt, inside);
 }
 // skip
 document.addEventListener('keydown', e => { if (cutsceneActive && cineT > 1) endCutscene(); });
@@ -8906,6 +9041,10 @@ function meterScene() {
 }
 function updateCamcorder(dt, indoors) {
   updateLens(dt, indoors);
+  updateReadouts(dt);
+  // the focus box breathes with your pulse and widens when you're afraid
+  const beat = Math.pow(Math.max(0, Math.sin(nowSec * Math.PI * 2 * heartRate / 60)), 8);
+  setDom('crosshair', 'transform', `scale(${(1 + beat * 0.6 + fearShake * 0.8).toFixed(2)})`);
   // lightning blows the picture out for an instant; the iris catches up a beat later
   const flash = typeof moonFlash !== 'undefined' ? moonFlash : 0;
   if (flash > 0.5) irisTarget = Math.min(irisTarget, 0.8);
@@ -8997,6 +9136,8 @@ function updateMinimap(dt) {
       g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.fill(); g.restore(); }
     else { g.beginPath(); g.arc(x, y, 5 + pulse * 3, 0, 7); g.fill(); g.strokeStyle = `rgba(210,30,18,${0.4 * pulse})`; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 12 + pulse * 6, 0, 7); g.stroke(); }
   }
+  // what your light is pointed at: a faint wedge
+  if (!inCar) { g.fillStyle = `rgba(245,240,220,${flashPower > 0.05 ? 0.12 : 0.05})`; g.beginPath(); g.moveTo(R, R); g.arc(R, R, R * 0.55, -Math.PI / 2 - 0.45, -Math.PI / 2 + 0.45); g.closePath(); g.fill(); }
   // you
   g.fillStyle = '#f2efe6'; g.beginPath(); g.moveTo(R, R - 10); g.lineTo(R - 7, R + 8); g.lineTo(R, R + 4); g.lineTo(R + 7, R + 8); g.fill();
   // camcorder screen: scanlines, static, and it goes bad when he's near
@@ -9004,11 +9145,80 @@ function updateMinimap(dt) {
   const bad = amajounNear() ? 0.6 : fearShake > 0.6 ? 0.25 : 0;
   for (let i = 0; i < 40 + bad * 400; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * (0.06 + bad * 0.3)})`; g.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
   if (bad && Math.random() < bad * 0.5) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, Math.random() * S, S, 6 + Math.random() * 30); }
+  // how far to the objective
+  if (t) { g.fillStyle = 'rgba(230,60,40,0.9)'; g.font = `bold ${Math.round(S / 13)}px monospace`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(Math.round(Math.hypot(t.x - me.x, t.z - me.z)) + ' m', R, S - S * 0.09); }
   // north
   const [nx0, ny0] = toMap(me.x, me.z - 1000), na = Math.atan2(ny0 - R, nx0 - R), nx = R + Math.cos(na) * (R - 14), ny = R + Math.sin(na) * (R - 14);
-  g.fillStyle = 'rgba(205,195,170,0.85)'; g.font = `bold ${Math.round(S / 14)}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny);
+  g.fillStyle = 'rgba(205,195,170,0.85)'; g.font = `bold ${Math.round(S / 14)}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(settings.lang === 'tr' ? 'K' : 'N', nx, ny);
   g.restore();
   g.strokeStyle = 'rgba(205,195,170,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(R, R, R - 2, 0, 7); g.stroke();
+}
+
+/* ---------- The camera's working readouts ----------
+   Exposure that follows the iris (ISO climbs in the dark, the stop opens up),
+   an AF light that blinks while focus hunts, stereo audio meters that really
+   listen to the mix (screams peg them red), and a heading strip with the
+   objective on it. The focus box breathes with your pulse. */
+const meterAnalyser = actx.createAnalyser(); meterAnalyser.fftSize = 512; masterGain.connect(meterAnalyser);
+{ const sink = actx.createGain(); sink.gain.value = 0; meterAnalyser.connect(sink); sink.connect(actx.destination); } // keeps the meter's tap running
+const meterBuf8 = new Uint8Array(meterAnalyser.fftSize);
+let readoutT = 0, meterL = 0, meterR = 0, peakL = 0, peakR = 0;
+const ISOS = [400, 800, 1600, 3200, 6400, 12800];
+const _cf = new THREE.Vector3();
+function drawMeter(id, level, peak) {
+  const c = document.getElementById(id); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    const on = i / n < level, hot = i >= n - 3, warm = i >= n - 6;
+    g.fillStyle = on ? (hot ? '#ff3a1e' : warm ? '#e8c45a' : '#e9e6dc') : 'rgba(233,230,220,0.12)';
+    g.fillRect(i * (W / n) + 1, 0, W / n - 2, H);
+  }
+  g.fillStyle = '#ff3a1e'; g.fillRect(Math.min(W - 3, peak * W), 0, 2, H);
+}
+function updateReadouts(dt) {
+  if (IS_TOUCH || !gameStarted || cutsceneActive) return;
+  readoutT -= dt; if (readoutT > 0) return; readoutT = 1 / 20;
+  // audio levels
+  meterAnalyser.getByteTimeDomainData(meterBuf8);
+  let sum = 0; for (let i = 0; i < meterBuf8.length; i++) { const v = (meterBuf8[i] - 128) / 128; sum += v * v; }
+  const rms = Math.min(1, Math.sqrt(sum / meterBuf8.length) * 4.5);
+  const wob = Math.sin(nowSec * 7.3) * 0.05;
+  meterL += (rms * (1 + wob) - meterL) * 0.5; meterR += (rms * (1 - wob) - meterR) * 0.5;
+  peakL = Math.max(meterL, peakL - 0.02); peakR = Math.max(meterR, peakR - 0.02);
+  drawMeter('meterL', meterL, peakL); drawMeter('meterR', meterR, peakR);
+  // exposure
+  const iso = ISOS[Math.max(0, Math.min(5, Math.round(1 + camGain * 4 + (nightVision ? 2 : 0))))];
+  const fstop = camIris > 1.12 ? '1.8' : camIris > 1.0 ? '2.8' : camIris > 0.88 ? '4.0' : '5.6';
+  setDom('expo', 'html', `ISO ${iso} · F${fstop} · 1/${focusHunt > 0 ? 30 : 50} · <span id="af" class="${focusHunt > 0 && Math.sin(nowSec * 30) > 0 ? 'hunt' : ''}">AF</span>`);
+  drawCompass();
+}
+function drawCompass() {
+  const c = document.getElementById('compass'); if (!c) return;
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  camera.getWorldDirection(_cf);
+  const head = Math.atan2(_cf.x, -_cf.z) * 180 / Math.PI;           // 0 = north (-z), 90 = east
+  const span = 120, ppd = W / span, jitter = fearShake > 0.5 ? (Math.random() - 0.5) * 6 * fearShake : 0;
+  g.font = 'bold 22px monospace'; g.textAlign = 'center'; g.textBaseline = 'top';
+  const L = settings.lang === 'tr' ? { 0: 'K', 45: 'KD', 90: 'D', 135: 'GD', 180: 'G', 225: 'GB', 270: 'B', 315: 'KB' } : { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+  for (let d = Math.floor((head - span / 2) / 5) * 5; d <= head + span / 2; d += 5) {
+    const x = W / 2 + (d - head) * ppd + jitter, dd = ((d % 360) + 360) % 360;
+    const fade = 1 - Math.abs(d - head) / (span / 2);
+    g.fillStyle = `rgba(242,242,238,${0.15 + fade * 0.7})`;
+    if (dd % 45 === 0) { g.fillText(L[dd], x, 26); g.fillRect(x - 1, 0, 2, 20); }
+    else g.fillRect(x - 1, 0, 2, dd % 15 === 0 ? 14 : 7);
+  }
+  // where to go: a red notch on the strip (or an arrow at the edge)
+  const t = objectiveTarget();
+  if (t) {
+    const me = inCar ? carGroup.position : playerGroup.position;
+    let b = Math.atan2(t.x - me.x, -(t.z - me.z)) * 180 / Math.PI - head; b = ((b + 540) % 360) - 180;
+    const x = W / 2 + Math.max(-span / 2, Math.min(span / 2, b)) * ppd;
+    g.fillStyle = `rgba(230,40,20,${0.6 + Math.sin(nowSec * 4) * 0.3})`;
+    g.beginPath(); g.moveTo(x, 22); g.lineTo(x - 9, 8); g.lineTo(x + 9, 8); g.fill();
+  }
+  g.fillStyle = 'rgba(242,242,238,0.9)'; g.fillRect(W / 2 - 1, 0, 3, 24);  // the centre mark
 }
 
 
