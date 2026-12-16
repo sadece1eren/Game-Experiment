@@ -25,6 +25,7 @@ const REMEMBERED = new Set(['place', 'mine', 'chop', undefined]); // undefined =
 const MAX_EDITS = 5000;
 let worldEdits = [];
 
+const MAX_PLAYERS = 4;
 const DEBUG = process.env.DEBUG === '1'; // logging every message floods Render's logs
 
 server.listen(port, () => console.log(`Server is listening on port ${port}`));
@@ -58,6 +59,12 @@ wss.on('connection', (ws) => {
     if (DEBUG) console.log('Received:', data.type, 'from', data.name);
 
     if (data.type === 'join') {
+      // The night holds four. A fifth player is told so and plays alone.
+      if (!connections.has(connectionId) && connections.size >= MAX_PLAYERS) {
+        ws.send(JSON.stringify({ type: 'full', max: MAX_PLAYERS }));
+        ws.close(1000, 'full');
+        return;
+      }
       connections.set(connectionId, { ws, name: data.name, lastData: data });
       console.log(`${data.name} joined. Total players: ${connections.size}`);
 
