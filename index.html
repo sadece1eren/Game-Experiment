@@ -293,6 +293,13 @@
     #jumpscare.on { display: block; animation: shake 0.08s steps(2) infinite; }
     @keyframes shake { 0% { transform: translate(-14px, 8px) scale(1.15); } 100% { transform: translate(12px, -10px) scale(1.22); } }
 
+    /* Overlays that fade every frame stay on the GPU compositor */
+    #danger, #hurt, #flash, #blood, #tracking { will-change: opacity; }
+    /* Phones: skip the effects that cost the most to composite over the 3D view */
+    html.touch #grain { mix-blend-mode: normal; opacity: 0.035; }
+    html.touch #tracking { backdrop-filter: none; -webkit-backdrop-filter: none; }
+    html.touch #blood { filter: none; }
+
     /* ---------- Phone & tablet controls ---------- */
     .only-touch { display: none; }
     html.touch .only-touch { display: inline; }
@@ -408,7 +415,7 @@
     <div class="vrow"><span class="vlabel">PULSE <span id="bpm">72</span></span><span id="hud-health">100</span></div>
     <canvas id="ekg" width="440" height="84"></canvas>
     <div class="vrow"><span class="vlabel">LIGHT<span class="key only-desktop">[F]</span></span><span id="cells"><i></i><i></i><i></i><i></i><i></i></span></div>
-    <span class="legacy"><span id="hud-light"></span><span id="health-fill"></span><span id="light-fill"></span></span>
+    <span class="legacy"><span id="health-fill"></span></span>
   </div>
 
   <div id="ammo" style="display:none"><strong id="ammo-count">12</strong>RDS</div>
@@ -541,6 +548,19 @@ function lockPointer() {
   if (IS_TOUCH || !document.body.requestPointerLock) return;
   try { const r = document.body.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
 }
+// Only touch the page when a value actually changes. Rewriting the same text
+// or style every frame still makes the browser redo style/layout work.
+const _domPrev = new Map(), _domEls = new Map();
+function setDom(id, key, value) {
+  const k = id + '|' + key;
+  if (_domPrev.get(k) === value) return;
+  _domPrev.set(k, value);
+  let el = _domEls.get(id);
+  if (!el) { el = document.getElementById(id); _domEls.set(id, el); }
+  if (key === 'text') el.textContent = value;
+  else if (key === 'html') el.innerHTML = value;
+  else el.style[key] = value;
+}
 function unlockPointer() { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
 
 const scene = new THREE.Scene();
@@ -557,7 +577,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.35;
-renderer.domElement.style.filter = 'saturate(0.72) contrast(1.12)';
+// A CSS filter on the 3D canvas is re-applied every frame; fine on desktop GPUs, too costly on phones
+renderer.domElement.style.filter = IS_TOUCH ? 'none' : 'saturate(0.72) contrast(1.12)';
 document.body.appendChild(renderer.domElement);
 scene.add(camera);
 
@@ -1584,13 +1605,40 @@ const coneGeo = new THREE.ConeGeometry(1, 1, 7);
 const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 7);
 const icoGeo = new THREE.IcosahedronGeometry(1, 0);
 
-/* Merge many transformed copies of geometry into one mesh (no addons needed) */
+/* Merge many transformed copies of geometry into one mesh (no addons needed).
+   Each source shape is flattened once and cached; every copy is then written
+   straight into one big buffer, with no per-copy clones for the garbage
+   collector to clean up in the middle of play. */
+const _flatCache = new Map();
+function flatOf(geo) {
+  let f = _flatCache.get(geo);
+  if (!f) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    f = { pos: g.attributes.position.array, nor: g.attributes.normal.array };
+    _flatCache.set(geo, f);
+  }
+  return f;
+}
+const _nm = new THREE.Matrix3();
 function mergeParts(parts) {
   let count = 0;
-  const flat = parts.map(({ geo, matrix }) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(matrix); count += g.attributes.position.count; return g; });
-  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+  for (const p of parts) count += flatOf(p.geo).pos.length;
+  const pos = new Float32Array(count), nor = new Float32Array(count);
   let o = 0;
-  flat.forEach(g => { pos.set(g.attributes.position.array, o); nor.set(g.attributes.normal.array, o); o += g.attributes.position.array.length; g.dispose(); });
+  for (const { geo, matrix } of parts) {
+    const f = flatOf(geo), e = matrix.elements;
+    _nm.getNormalMatrix(matrix); const n = _nm.elements;
+    for (let i = 0; i < f.pos.length; i += 3, o += 3) {
+      const x = f.pos[i], y = f.pos[i + 1], z = f.pos[i + 2];
+      pos[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      pos[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      pos[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const nx = f.nor[i], ny = f.nor[i + 1], nz = f.nor[i + 2];
+      let ax = n[0] * nx + n[3] * ny + n[6] * nz, ay = n[1] * nx + n[4] * ny + n[7] * nz, az = n[2] * nx + n[5] * ny + n[8] * nz;
+      const l = Math.hypot(ax, ay, az) || 1;
+      nor[o] = ax / l; nor[o + 1] = ay / l; nor[o + 2] = az / l;
+    }
+  }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -2021,8 +2069,6 @@ function updateFlashlight(dt, fear) {
   const flick = (battery < 18 || fear > 0.55 || nowSec < flickerUntil);
   if (flashlightOn && flick && Math.random() < (fear > 0.55 ? 0.22 : 0.08)) intensity *= Math.random() < 0.5 ? 0.05 : 0.4;
   flashlight.intensity = intensity;
-  document.getElementById('light-fill').style.width = (hasFlashlight ? battery : 0) + '%';
-  document.getElementById('hud-light').textContent = hasFlashlight ? (flashlightOn ? 'on' : 'off') : '—';
 }
 
 /* ---------- Movement ---------- */
@@ -2478,6 +2524,16 @@ const deerPaleMat = new THREE.MeshStandardMaterial({ color: 0x9c8a70, roughness:
 const antlerMat = new THREE.MeshStandardMaterial({ color: 0x8f8470, roughness: 0.8 });
 const darkEyeMat = new THREE.MeshStandardMaterial({ color: 0x050505, emissive: 0x220000, emissiveIntensity: 0.4 });
 
+const fur = new THREE.MeshStandardMaterial({ color: 0x6d655a, roughness: 1, flatShading: true });
+const rabbitTailMat = new THREE.MeshStandardMaterial({ color: 0xbdb5a5 });
+
+// Free a creature's own shapes from graphics memory when it leaves for good.
+// (Materials are all shared, so only geometry is per-creature.)
+function disposeCreature(group) {
+  scene.remove(group);
+  group.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+}
+
 function legPivot(parent, geo, mat, x, y, z, len) {
   const p = new THREE.Group(); p.position.set(x, y, z);
   const m = new THREE.Mesh(geo, mat); m.position.y = -len / 2; m.castShadow = true;
@@ -2511,11 +2567,10 @@ function createDeer(x, z) {
 
 function createRabbit(x, z) {
   const g = new THREE.Group();
-  const fur = new THREE.MeshStandardMaterial({ color: 0x6d655a, roughness: 1, flatShading: true });
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 6), fur); body.scale.set(1, 0.9, 1.3); body.position.y = 0.17;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 7, 6), fur); head.position.set(0, 0.3, 0.17);
   const ears = [-1, 1].map(s => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.06), fur); e.position.set(s * 0.04, 0.45, 0.14); e.rotation.z = -s * 0.15; return e; });
-  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: 0xbdb5a5 })); tail.position.set(0, 0.2, -0.22);
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), rabbitTailMat); tail.position.set(0, 0.2, -0.22);
   g.add(body, head, ...ears, tail);
   g.position.set(x, groundY(x, z), z);
   scene.add(g);
@@ -2563,7 +2618,7 @@ function updateAnimals(dt) {
     const a = animals[i];
     const p = a.group.position;
     const dPlayer = Math.hypot(p.x - focus.x, p.z - focus.z);
-    if (dPlayer > 150) { scene.remove(a.group); animals.splice(i, 1); continue; }
+    if (dPlayer > 150) { disposeCreature(a.group); animals.splice(i, 1); continue; }
     if (dPlayer > 110) continue; // too far to bother animating
     const cfg = ANIMAL_CFG[a.type];
 
@@ -2774,6 +2829,7 @@ const horseBodyMats = [
   new THREE.MeshStandardMaterial({ color: 0x6b3410, roughness: 0.8 }), // dark bay variant
   new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.8 })  // near-black variant
 ];
+const muzzleMat = new THREE.MeshStandardMaterial({ color: 0x4a2e15, roughness: 0.75 });
 const horseManeMat = new THREE.MeshStandardMaterial({ color: 0x2b1d10, roughness: 0.7 });
 const horseHoofMat = new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 0.6 });
 const horseEyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.2, emissive: 0x1a1512, emissiveIntensity: 0.8 });
@@ -2782,7 +2838,6 @@ const horseNostrilMat = new THREE.MeshStandardMaterial({ color: 0x2a1c10, roughn
 function createHorse(x, z) {
   const horseGroup = new THREE.Group();
   const bodyMat = horseBodyMats[Math.floor(Math.random() * horseBodyMats.length)];
-  const muzzleMat = new THREE.MeshStandardMaterial({ color: 0x4a2e15, roughness: 0.75 });
 
   // Torso — one smooth capsule instead of a box with separate shoulder/hip
   // spheres stitched on. The old sphere-on-box construction left visible
@@ -2945,6 +3000,7 @@ const eyeGlowTex = (() => {
 })();
 const eyeGlowMat = new THREE.SpriteMaterial({ map: eyeGlowTex, color: 0xffffff, blending: THREE.AdditiveBlending, fog: false, depthWrite: false });
 
+const berkhanFaceMat = faceMat(berkhanMonsterTex); // one material shared by every Berkhan
 function boxMesh(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; return m; }
 function faceMat(tex) { return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }); }
 
@@ -2968,7 +3024,7 @@ function buildBerkhan() {
   // Head: his face (corrupted) on the front, modeled hair on top
   const head = new THREE.Group(); head.position.y = 1.58; torso.add(head);
   head.add(boxMesh(0.46, 0.54, 0.44, paleSkinMat, 0, 0, 0));
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.54), faceMat(berkhanMonsterTex)); face.position.z = 0.222; head.add(face);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.54), berkhanFaceMat); face.position.z = 0.222; head.add(face);
   head.add(boxMesh(0.5, 0.14, 0.48, berkhanHairMat, 0, 0.3, -0.01));          // top
   const sweep = boxMesh(0.32, 0.1, 0.2, berkhanHairMat, 0.06, 0.33, 0.15); sweep.rotation.z = -0.18; head.add(sweep); // side-parted swoop
   head.add(boxMesh(0.5, 0.36, 0.08, berkhanHairMat, 0, 0.1, -0.22));          // back
@@ -3080,12 +3136,12 @@ function updateMonsters(dt) {
       g.rotation.x = Math.min(1.4, m.deathT * 2.2);
       p.y -= dt * 0.9;
       g.scale.setScalar(Math.max(0.01, 1 - m.deathT * 0.35));
-      if (m.deathT > 2.2) { scene.remove(g); monsters.splice(i, 1); }
+      if (m.deathT > 2.2) { disposeCreature(g); monsters.splice(i, 1); }
       continue;
     }
     const dx = target.x - p.x, dz = target.z - p.z;
     const dist = Math.hypot(dx, dz);
-    if (dist > 120) { scene.remove(g); monsters.splice(i, 1); continue; }
+    if (dist > 120) { disposeCreature(g); monsters.splice(i, 1); continue; }
 
     // Is it being watched? In view, and either lit by the flashlight or very close
     const v = viewInfo(new THREE.Vector3(p.x, p.y + 1.8, p.z));
@@ -3367,7 +3423,7 @@ function subtitle(text, seconds = 4) {
   subtitleTimer = setTimeout(() => { el.style.opacity = '0'; }, seconds * 1000);
 }
 function refreshObjective() {
-  document.getElementById('inv-status-totems').textContent = `${totemsDown.filter(Boolean).length} / 3`;
+  setDom('inv-status-totems', 'text', `${totemsDown.filter(Boolean).length} / 3`);
   if (storyDone) return setObjective('Dawn.');
   if (storyChapter === 0) return setObjective('Find the flashlight.');
   if (storyChapter === 1) return setObjective('Read the note by the door.');
@@ -3560,8 +3616,8 @@ function updatePrompt() {
     const d = getRemoteDriver();
     html = d ? `<kbd>E</kbd> ride with ${d}` : '<kbd>E</kbd> drive';
   }
-  el.innerHTML = html;
-  el.style.display = html ? 'block' : 'none';
+  setDom('prompt', 'html', html);
+  setDom('prompt', 'display', html ? 'block' : 'none');
 }
 
 function onEnterCarStory() { refreshObjective(); }
@@ -3595,7 +3651,7 @@ function resetStoryLocal(epoch) {
   });
   hasFlashlight = false; flashlightOn = false; battery = 100;
   gameTime = 23 + 47 / 60;
-  monsters.forEach(m => { scene.remove(m.group); }); monsters.length = 0;
+  monsters.forEach(m => disposeCreature(m.group)); monsters.length = 0;
   amajoun.group.visible = amajoun.visible = false; amajoun.state = 'hidden'; amajoun.cooldown = 9999;
   setDoor(false);
   if (inCar) exitCar();
@@ -3663,7 +3719,7 @@ function updateStorm(dt) {
     flash = (t < 0.08 ? 1 : t < 0.16 ? 0.15 : t < 0.26 ? 0.75 : Math.max(0, 0.75 - (t - 0.26) * 3));
     if (t > 0.6) lightningT = -1;
   }
-  document.getElementById('flash').style.opacity = (flash * 0.22).toFixed(3);
+  setDom('flash', 'opacity', (flash * 0.22).toFixed(2));
   hemiLight.intensity = 1.0 + flash * 5;
   moon.intensity = 0.9 + flash * 4;
 }
@@ -3673,8 +3729,8 @@ function updateNightClock(dt) {
   const t = gameTime % 24;
   const hh = Math.floor(t), mm = Math.floor((t % 1) * 60), ss = Math.floor((t * 3600) % 60);
   const str = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  document.getElementById('clock').textContent = `${str}:${String(ss).padStart(2, '0')}`;
-  document.getElementById('inv-status-time').textContent = str;
+  setDom('clock', 'text', `${str}:${String(ss).padStart(2, '0')}`);
+  setDom('inv-status-time', 'text', str);
 }
 
 /* ---------- Rain you can see: streaks in a box that travels with the camera ---------- */
@@ -3982,7 +4038,7 @@ const EKG_W = ekgCanvas.width, EKG_H = ekgCanvas.height;
 const ekgBuf = new Float32Array(EKG_W);
 let ekgHead = 0, ekgPhase = 0, ekgCarry = 0, bpmTimer = 0;
 let lastHealthSeen = 100, bloodSplash = 0, filterTimer = 0, lastFilter = '';
-let glitchTimer = 25, glitchLeft = 0, lastCardChapter = 0;
+let glitchTimer = 25, glitchLeft = 0, lastCardChapter = 0, lastCellState = '';
 
 // One heartbeat: P wave, the sharp QRS spike, then the T wave
 function beatShape(ph) {
@@ -4018,9 +4074,7 @@ function drawEKG(dt, danger) {
   ekgCtx.clearRect(0, 0, EKG_W, EKG_H);
   ekgCtx.strokeStyle = 'rgba(233,230,220,0.07)'; ekgCtx.lineWidth = 1;
   for (let x = 0; x < EKG_W; x += 22) { ekgCtx.beginPath(); ekgCtx.moveTo(x, 0); ekgCtx.lineTo(x, EKG_H); ekgCtx.stroke(); }
-  const col = hp > 0.6 ? '#e9e6dc' : hp > 0.3 ? '#ff8a5a' : '#ff3a25';
-  ekgCtx.strokeStyle = col; ekgCtx.lineWidth = 2.4;
-  ekgCtx.shadowColor = col; ekgCtx.shadowBlur = 8;
+  const col = hp > 0.6 ? '233,230,220' : hp > 0.3 ? '255,138,90' : '255,58,37';
   ekgCtx.beginPath();
   let pen = false;
   for (let x = 0; x < EKG_W; x++) {
@@ -4029,8 +4083,9 @@ function drawEKG(dt, danger) {
     const y = EKG_H * 0.62 - ekgBuf[x] * EKG_H * 0.5;
     if (!pen) { ekgCtx.moveTo(x, y); pen = true; } else ekgCtx.lineTo(x, y);
   }
-  ekgCtx.stroke();
-  ekgCtx.shadowBlur = 0;
+  // glow = a wide faint stroke under a thin bright one (canvas shadow blur is slow)
+  ekgCtx.strokeStyle = `rgba(${col},0.22)`; ekgCtx.lineWidth = 7; ekgCtx.stroke();
+  ekgCtx.strokeStyle = `rgb(${col})`; ekgCtx.lineWidth = 2.4; ekgCtx.stroke();
 }
 
 function showChapterCard(ch) {
@@ -4046,22 +4101,26 @@ function updateHUD(dt, danger) {
   drawEKG(dt, danger);
 
   // Flashlight battery as five cells
-  const cells = document.getElementById('cells');
   const full = hasFlashlight ? Math.ceil(battery / 20) : 0;
-  cells.querySelectorAll('i').forEach((c, i) => c.classList.toggle('full', i < full));
-  cells.classList.toggle('low', hasFlashlight && battery < 20);
-  cells.classList.toggle('off', !flashlightOn);
+  const cellState = `${full}|${hasFlashlight && battery < 20}|${flashlightOn}`;
+  if (cellState !== lastCellState) { // only when something actually changed
+    lastCellState = cellState;
+    const cells = document.getElementById('cells');
+    cells.querySelectorAll('i').forEach((c, i) => c.classList.toggle('full', i < full));
+    cells.classList.toggle('low', hasFlashlight && battery < 20);
+    cells.classList.toggle('off', !flashlightOn);
+  }
 
   // Blood: a splash when you're hit, and it stays at the edges when you're badly hurt
   if (playerHealth < lastHealthSeen - 0.5) bloodSplash = 1;
   lastHealthSeen = playerHealth;
   bloodSplash = Math.max(0, bloodSplash - dt * 0.45);
   const low = Math.min(1, Math.max(0, (60 - playerHealth) / 60));
-  document.getElementById('blood').style.opacity = Math.max(low * 0.8, bloodSplash).toFixed(2);
+  setDom('blood', 'opacity', Math.max(low * 0.8, bloodSplash).toFixed(2));
 
   // Colour drains out of the world as you get weaker
   filterTimer -= dt;
-  if (filterTimer <= 0) {
+  if (filterTimer <= 0 && !IS_TOUCH) {
     filterTimer = 0.25;
     const f = `saturate(${(0.72 - low * 0.5).toFixed(2)}) contrast(${(1.12 + low * 0.18).toFixed(2)}) sepia(${(low * 0.3).toFixed(2)})`;
     if (f !== lastFilter) { renderer.domElement.style.filter = f; lastFilter = f; }
@@ -4372,7 +4431,8 @@ setInterval(() => {
 }, 100);
 
 /* ---------- Other survivors ---------- */
-const remoteSpotPool = [0, 1, 2].map(() => {
+// Phones skip these: every light, even switched off, costs every pixel on every frame
+const remoteSpotPool = (IS_TOUCH ? [] : [0, 1, 2]).map(() => {
   const s = new THREE.SpotLight(0xfff0d0, 0, 40, 0.42, 0.5, 1.6);
   scene.add(s); scene.add(s.target); return { light: s, used: false };
 });
@@ -4613,10 +4673,10 @@ function animate() {
   }
 
   // Fear on screen and in the mix
-  document.getElementById('danger').style.opacity = (danger * 0.9).toFixed(2);
+  setDom('danger', 'opacity', (danger * 0.9).toFixed(2));
   const warn = amajounNear();
-  document.getElementById('warning').style.display = warn ? 'block' : 'none';
-  if (warn) document.getElementById('warning-sub').textContent = amajoun.state === 'calling' ? 'HE IS CALLING THEM' : 'DON’T LOOK AWAY FROM HIM';
+  setDom('warning', 'display', warn ? 'block' : 'none');
+  if (warn) setDom('warning-sub', 'text', amajoun.state === 'calling' ? 'HE IS CALLING THEM' : 'DON’T LOOK AWAY FROM HIM');
   const p = playerGroup.position;
   const indoors = !inCar && Math.abs(p.x) < 6 && Math.abs(p.z) < 6 && p.y < 5;
   updateListener();
