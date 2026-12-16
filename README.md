@@ -103,10 +103,6 @@ The server only relays messages: player updates, door and totem changes, car sta
 - Seeded procedural terrain and world generation, so every player sees the same world
 - Node.js + [`ws`](https://github.com/websockets/ws) for the multiplayer relay
 
-## Known limitations
-
-- Berkhans, Amajoun and the animals are simulated separately for each player.
-
 ## Credits
 
 <p align="center"><img src="bruh_studios.png" alt="Bruh Studios" width="160"></p>
