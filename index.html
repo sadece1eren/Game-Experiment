@@ -2307,13 +2307,32 @@ const doorLeft = doorLeaves[0].pivot, doorRight = doorLeaves[1].pivot;
 doorGroup.add(doorLeft, doorRight);
 scene.add(doorGroup);
 const DOOR_OPEN = 2.72; // nearly flat against the wall
-function setDoor(open) { doorOpen = open; }
+// Closed, it's solid: for you, your friends, and anything outside that wants in
+const doorBox = new THREE.Box3(new THREE.Vector3(-1.02, 0.5, -5.52), new THREE.Vector3(1.02, 2.62, -5.16));
+let doorToggledAt = -99, doorShake = 0;
+function setDoor(open, fromNet = false) {
+  if (open === doorOpen) return;
+  doorOpen = open; doorToggledAt = nowSec;
+  if (!fromNet && typeof sendWorldEdit === 'function') sendWorldEdit({ action: 'door', open: open ? 1 : 0 }); // everyone's door moves together
+}
 function updateDoor(dt) {
+  let maxA = 0;
+  doorShake = Math.max(0, doorShake - dt * 3);
   doorLeaves.forEach((d, i) => {
     const want = doorOpen ? DOOR_OPEN : 0;
     d.angle += (want - d.angle) * Math.min(1, dt * (doorOpen ? 2.2 : 3.5));
-    d.pivot.rotation.y = d.side < 0 ? -d.angle : d.angle;
+    const shake = doorShake > 0 && !doorOpen ? Math.sin(nowSec * 60 + i * 2) * 0.05 * doorShake : 0; // something is hitting it
+    d.pivot.rotation.y = (d.side < 0 ? -d.angle : d.angle) + shake;
+    maxA = Math.max(maxA, d.angle);
   });
+  const shut = maxA < 0.35, bi = collisionBoxes.indexOf(doorBox);
+  if (shut && bi === -1) {
+    collisionBoxes.push(doorBox);
+    // don't trap anyone in the door as it closes: step them to whichever side they were on
+    const p = playerGroup.position;
+    if (!inCar && Math.abs(p.x) < 1.35 && p.z > -5.9 && p.z < -4.8 && p.y < 2.6) p.z = p.z > -5.34 ? -4.75 : -5.95;
+  }
+  if (!shut && bi !== -1) collisionBoxes.splice(bi, 1);
 }
 
 // Furniture: a stripped bed, a toppled bookshelf, the table with the flashlight
@@ -6189,7 +6208,7 @@ function placeSeated(group, seat) {
 }
 
 /* Car horn (H) and putting the car back on the road when it's stuck (R) */
-function honk() { sfxHorn(carGroup.position.clone()); sendWorldEdit({ action: 'horn' }); }
+function honk() { sfxHorn(carGroup.position.clone()); noiseAt(carGroup.position, 90); sendWorldEdit({ action: 'horn' }); }
 function resetCar() {
   if (carSeat !== 'driver') return;
   let best = null, bd = Infinity;
@@ -6969,8 +6988,15 @@ function updateMonsters(dt) {
     for (const t of players) { const d = Math.hypot(t.pos.x - p.x, t.pos.z - p.z) + Math.abs(t.pos.y - p.y) * 2; if (d < best) { best = d; T = t; } }
     if (!T) continue;
     const target = T.pos;
-    const dx = target.x - p.x, dz = target.z - p.z;
+    let dx = target.x - p.x, dz = target.z - p.z;
     const dist = Math.hypot(dx, dz);
+    // you're in the stone house: he comes to the door. If it's shut, he beats on it until it gives.
+    const atDoor = houseInside(target) && !houseInside(p);
+    if (atDoor) {
+      const lined = Math.abs(p.x) < 1.1 && p.z < -5.4 && p.z > -9.8;      // standing in front of the door
+      dx = 0 - p.x; dz = (lined ? -4.2 : -8.6) - p.z;                     // round to the front, then in
+      if (lined && !doorOpen && p.z > -7.4) { berkhanAtDoor(m, dt); continue; }
+    }
     if (dist > 120) { disposeCreature(g); monsters.splice(i, 1); continue; }
 
     // Is it being watched? In view, and either lit by the flashlight or very close
@@ -6978,7 +7004,7 @@ function updateMonsters(dt) {
     const lit = flashlightOn && flashlight.intensity > 10 && v.angle < 0.42 && v.dist < 42;
     const seenNV = nightVision && v.angle < 0.5 && v.dist < 30;
     const observed = (!inCar && !isDead && v.angle < 0.55 && (lit || seenNV || v.dist < 9)) || remoteObserved(m.id); // anyone's light holds him
-    m.observedTime = observed ? m.observedTime + dt : 0;
+    m.observedTime = observed ? m.observedTime + dt : Math.max(0, m.observedTime - dt * 2); // a flicker of your torch doesn't reset it
 
     if (!m.screamed && v.angle < 0.6 && v.dist < 28) { m.screamed = true; sfxScream(p.clone().setY(p.y + 2), m.pitch); flickerUntil = nowSec + 1.2; }
 
@@ -6987,11 +7013,19 @@ function updateMonsters(dt) {
     const chase = RUN * (indoors ? 0.84 : 0.7 + Math.min(storyChapter, 3) * 0.06); // always just slower than you can run
     let speed = observed ? (lit ? (m.chaser ? 2.2 : 0.35) : seenNV ? 1.0 : 1.4) : chase;
     if (m.stagger > 0) { m.stagger -= dt; speed = -2.5; }
+    // sometimes, out of your light, he drops onto all fours and comes at you low and fast
+    m.crawlCd = (m.crawlCd ?? 6) - dt;
+    if (m.crawlT > 0) { m.crawlT -= dt; if (!observed) speed = chase * 1.2; else speed = 0.15; }
+    else if (!observed && dist > 8 && dist < 34 && m.crawlCd <= 0 && !indoors) { m.crawlCd = 8 + Math.random() * 10; if (Math.random() < 0.45) { m.crawlT = 2.5 + Math.random() * 3; sfxGrowl(p.clone().setY(p.y + 0.6), m.pitch * 1.3); } }
+    m.crawling = m.crawlT > 0;
     if (T.inCar && Math.abs(car.speed) > 4) speed = chase * 0.85;
+    const brain = berkhanBrain(m, T, dist, dx, dz, observed, lit, indoors, dt, chase);
+    if (atDoor) { brain.ang = brain.face = Math.atan2(dx, dz); brain.speed = observed ? undefined : chase * 0.8; } // you're inside: straight for the door
+    if (brain.speed !== undefined && !(m.stagger > 0) && !(m.crawlT > 0 && !observed)) speed = brain.speed;
 
     // Unwatched and far: blink closer
     m.blinkTimer -= dt;
-    if (!observed && dist > 22 && m.blinkTimer <= 0 && !indoors && !inAsylumNow) {
+    if (!observed && dist > 22 && m.blinkTimer <= 0 && !indoors && !inAsylumNow && m.ai && m.ai.aware > 0.5) {
       m.blinkTimer = 5 + Math.random() * 5;
       if (Math.random() < 0.45) {
         const nx = p.x + (dx / dist) * 9, nz = p.z + (dz / dist) * 9;
@@ -6999,16 +7033,16 @@ function updateMonsters(dt) {
       }
     }
 
-    if (dist > 1.4) {
+    if (dist > 1.4 && speed !== 0) {
       const step = speed * dt;
-      let ang = Math.atan2(dx, dz);
+      let ang = brain.ang;
       let moved = false;
       for (const off of [0, 0.7, -0.7, 1.4, -1.4]) {
         const nx = p.x + Math.sin(ang + off) * step, nz = p.z + Math.cos(ang + off) * step;
         if (!berkhanBlocked(nx, nz)) { p.x = nx; p.z = nz; moved = true; ang += off; break; }
       }
-      g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 6));
-      const sprint = speed > 3; m.sprint = sprint;
+      g.rotation.y = lerpAngle(g.rotation.y, brain.face, Math.min(1, dt * 6));
+      const sprint = speed > 3 && !m.crawling; m.sprint = sprint;
       m.walk += dt * (sprint ? 13 : 4) * (moved ? 1 : 0.2);
       const sw = Math.sin(m.walk) * (sprint ? 0.75 : 0.35);
       m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw;
@@ -7024,6 +7058,7 @@ function updateMonsters(dt) {
       }
     }
     p.y = groundY(p.x, p.z);
+    crawlPose(m, dt);
 
     // Twitching head: wrong, sudden angles
     m.twitch -= dt;
@@ -7040,7 +7075,7 @@ function updateMonsters(dt) {
       if (m.crackT <= 0) { m.crackT = 0.7 + Math.random() * 1.2; sfxBranchSnap(p.clone().setY(p.y + 2.1)); }
     } else m.crank = Math.max(0, (m.crank || 0) - dt);
     // running at you: head thrown back, then it snaps forward when he's close
-    if (speed > 3) m.head.rotation.x = dist > 5 ? -0.9 : 0.35;
+    if (speed > 3 && !m.crawling) m.head.rotation.x = dist > 5 ? -0.9 : 0.35;
     // unwatched and near, he doesn't move smoothly: the picture stutters around him
     if (!observed && dist < 16 && Math.random() < 0.08) { g.position.x += (Math.random() - 0.5) * 0.25; g.position.z += (Math.random() - 0.5) * 0.25; }
     m.eyes.forEach(e => { e.material.opacity = (0.75 + Math.random() * 0.25) * (Math.random() < 0.03 ? 0.1 : 1); });
@@ -7149,7 +7184,7 @@ const AMAJOUN_COOLDOWN = [9999, 75, 50, 30, 45, 28];
 function showAmajoun(pos, scripted = false) {
   amajoun.group.position.copy(pos);
   amajoun.group.visible = amajoun.visible = true;
-  amajoun.state = 'watching'; amajoun.timer = 0; amajoun.stare = 0; amajoun.scripted = scripted;
+  amajoun.state = 'watching'; amajoun.timer = 0; amajoun.stare = 0; amajoun.scripted = scripted; amajoun.jumps = 0; amajoun.unseenT = 0;
   amajoun.arms.forEach(a => { a.rotation.x = 0; a.rotation.z = 0; });
   sfxWarningSting();
   flickerUntil = nowSec + 2;
@@ -7195,7 +7230,15 @@ function updateAmajoun(dt) {
   }
   // Stare him down and he leaves; walk right up and he screams and goes
   const v = viewInfo(p.clone().setY(p.y + 1.7));
-  if ((v.angle < 0.22 && v.dist < 45) || remoteStaringAtAmajoun()) A.stare += dt; else A.stare = Math.max(0, A.stare - dt * 0.5);
+  const staredAt = (v.angle < 0.22 && v.dist < 45) || remoteStaringAtAmajoun();
+  if (staredAt) A.stare += dt; else A.stare = Math.max(0, A.stare - dt * 0.5);
+  // look away from him and he's closer when you look back. Never seen moving.
+  const anyoneLooking = (v.angle < 0.6 && v.dist < 60) || remoteStaringAtAmajoun();
+  A.unseenT = anyoneLooking ? 0 : (A.unseenT || 0) + dt;
+  if (A.state === 'watching' && A.unseenT > 2.2 && dist > 11 && (A.jumps || 0) < 3) {
+    const k = 0.35, nx = p.x + dx * k, nz = p.z + dz * k;
+    if (groundY(nx, nz) > WATER_LEVEL && !(Math.abs(nx) < 7 && Math.abs(nz) < 7)) { p.set(nx, groundY(nx, nz), nz); A.jumps = (A.jumps || 0) + 1; A.unseenT = 0; A.timer = Math.min(A.timer, 2.5); sfxWhisper(undefined, 0.45); }
+  }
   if (dist < 6 || nearestOtherTo(p) < 6) { if (dist < 6) amajounScare(); hideAmajoun(true); return; }
   if (A.stare > 1.6 && A.state === 'watching') { hideAmajoun(false); return; }
 
@@ -7224,6 +7267,261 @@ function amajounNear() {
   if (!amajoun.visible || amajoun.state === 'vanishing') return false;
   const focus = inCar ? carGroup.position : playerGroup.position;
   return amajoun.group.position.distanceTo(focus) < 48;
+}
+
+
+/* ---- 08b_scares.js ---- */
+/* ================= THINGS THAT MAKE YOU SHIVER =================
+   - The house door: if you shut yourself in, a Berkhan comes to it. He knocks
+     like someone you know. He asks to be let in, in a voice that is almost
+     right. Then he beats on it until it bursts open. Everyone hears it.
+   - Crawling: out of your light he can drop onto all fours and skitter at you,
+     low and fast. Lit, he freezes like that, face turned up at you.
+   - Up close and unseen, he whispers for you to turn around.
+   - Inside the house: something walks across the roof. Something presses its
+     face to the window. Something breathes on the other side of the door. */
+function houseInside(q) { return Math.abs(q.x) < 5.4 && Math.abs(q.z) < 5.4 && q.y < 5; }
+
+/* a voice that's almost a person's (the browser's speech, pitched down to nothing) */
+const VOICE_LINES = {
+  letmein: ['Let me in.', 'İçeri al beni.'], itsme: ["It's me. Open the door.", 'Benim. Kapıyı aç.'],
+  turn: ['Turn around.', 'Arkana dön.'], behind: ["I'm right behind you.", 'Tam arkandayım.'], help: ['Help me.', 'Yardım et.'],
+};
+let lastVoice = -99;
+function creepyVoice(key, force = false) {
+  if (!('speechSynthesis' in window) || (!force && nowSec - lastVoice < 20)) return;
+  lastVoice = nowSec;
+  try {
+    const tr = settings.lang === 'tr', u = new SpeechSynthesisUtterance(VOICE_LINES[key][tr ? 1 : 0]);
+    u.lang = tr ? 'tr-TR' : 'en-US'; u.pitch = 0.05; u.rate = 0.62; u.volume = Math.min(1, 0.55 * settings.vol);
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith(tr ? 'tr' : 'en')); if (v) u.voice = v;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    sfxWhisper(undefined, 0.7);
+  } catch (e) {}
+}
+
+/* ---------- The door ---------- */
+const DOOR_POS = new THREE.Vector3(0, 1.6, -5.6);
+function doorBang(k = 1, fromNet = false) {
+  if (!fromNet) sendWorldEdit({ action: 'bang', k });
+  if (k >= 3) { // it gives
+    sfxSlam(DOOR_POS, 1.6); burstFx(_dbp.set(0, 1.4, -5.3), 30, FX_DUST, 3, 2, 1.2, 0.3);
+    if (houseInside(playerGroup.position)) { camShake = 1.4; flickerUntil = nowSec + 1.5; sfxScream(DOOR_POS.clone(), 0.75, 1); }
+    return;
+  }
+  sfxKnock(DOOR_POS, k > 1 ? 4 : 2); if (k > 1) sfxMetalBang(DOOR_POS);
+  doorShake = 1; burstFx(_dbp.set((Math.random() - 0.5) * 1.6, 2.4, -5.25), 6, FX_DUST, 0.8, 0.2, 1.4, 0.2);
+  if (houseInside(playerGroup.position)) { camShake = Math.max(camShake, 0.25 * k); flickerUntil = nowSec + 0.3; }
+  if (k === 1 && Math.random() < 0.6) creepyVoice(Math.random() < 0.5 ? 'letmein' : 'itsme');
+}
+const _dbp = new THREE.Vector3();
+// the host's Berkhan, at the shut door
+function berkhanAtDoor(m, dt) {
+  const g = m.group, p = g.position;
+  g.rotation.y = lerpAngle(g.rotation.y, 0, Math.min(1, dt * 6));          // facing the door
+  m.legs[0].rotation.x *= 0.8; m.legs[1].rotation.x *= 0.8;
+  m.doorT = (m.doorT || 0) + dt; m.bangT = (m.bangT ?? 1.2) - dt;
+  // arms up, hammering
+  m.arms.forEach((a, k) => { a.p.rotation.x = -2.2 + Math.max(0, Math.sin(m.doorT * 9 + k * Math.PI)) * 0.6; a.elbow.rotation.x = -0.5; });
+  m.head.rotation.x = 0.25; m.head.rotation.z = Math.sin(m.doorT * 1.3) * 0.4;
+  if (m.bangT <= 0) {
+    const phase = m.doorT < 3 ? 1 : 2;                                     // a few knocks, then it gets violent
+    m.bangT = phase === 1 ? 1.4 + Math.random() : 0.45 + Math.random() * 0.35;
+    doorBang(phase);
+  }
+  if (m.doorT > 7.5 + (m.pitch - 0.85) * 6) { m.doorT = 0; m.bangT = 1.2; doorBang(3); setDoor(true); }
+}
+
+/* ---------- Crawling ---------- */
+function crawlPose(m, dt) {
+  const g = m.group, k = Math.min(1, dt * 6);
+  m.crawlK = (m.crawlK || 0) + ((m.crawling ? 1 : 0) - (m.crawlK || 0)) * k;
+  const c = m.crawlK; if (c < 0.01 && !m.dead) { if (Math.abs(g.rotation.x) < 0.02) g.rotation.x = 0; return; }
+  if (m.dead) return;
+  g.rotation.x = 1.15 * c;                                                  // pitched forward onto hands and knees
+  m.head.rotation.x = -1.25 * c;                                            // face turned up, looking at you
+  const w = Math.sin(m.walk * 1.6);
+  m.arms.forEach((a, i) => { a.p.rotation.x = -1.35 * c + (i ? w : -w) * 0.55 * c; a.elbow.rotation.x = -0.2; });
+  m.legs[0].rotation.x = (-0.6 + w * 0.5) * c; m.legs[1].rotation.x = (-0.6 - w * 0.5) * c;
+  if (m.crawling && (m.scuttle = (m.scuttle || 0) - dt) <= 0) { m.scuttle = 0.1 + Math.random() * 0.06; sfxFootstep('gravel', g.position.clone(), 0.7); }
+}
+
+/* ---------- Close, unseen ---------- */
+let whisperCd = 30;
+function updateCloseScares(dt) {
+  whisperCd -= dt;
+  if (whisperCd > 0 || isDead || inCar) return;
+  for (const m of monsters) {
+    if (m.dead) continue;
+    const p = m.group.position, d = p.distanceTo(playerGroup.position);
+    if (d < 5.5 && d > 1.8) {
+      const v = viewInfo(_dbp.set(p.x, p.y + 1.8, p.z));
+      if (v.angle > 1.9) { whisperCd = 45 + Math.random() * 40; creepyVoice(Math.random() < 0.6 ? 'turn' : 'behind', true); sfxBreath(1); return; }
+    }
+  }
+}
+
+/* ---------- Inside the house, alone with it ---------- */
+const windowFace = buildBerkhan(); windowFace.group.visible = false; scene.add(windowFace.group);
+windowFace.arms.forEach(a => { a.p.rotation.x = -2.5; a.elbow.rotation.x = -0.3; });            // palms on the glass
+let houseScareT = 70 + Math.random() * 60, faceT = 0, roofSteps = 0, roofT = 0, roofX = 0;
+function updateHouseScares(dt) {
+  const inside = houseInside(playerGroup.position) && !inCar && gameStarted && !cutsceneActive && storyChapter >= 1 && !storyDone && !isDead;
+  // the face at the window: there until you've really looked at it, then a hand slaps the glass and it's gone
+  if (windowFace.group.visible) {
+    faceT += dt;
+    const v = viewInfo(_dbp.set(6.85, 1.9, 0));
+    windowFace.head.rotation.z = Math.sin(faceT * 0.8) * 0.3;
+    if ((v.angle < 0.3 && faceT > 0.6) || faceT > 9 || !inside) {
+      windowFace.group.visible = false;
+      if (inside && v.angle < 0.5) { sfxMetalBang(new THREE.Vector3(6.6, 2, 0)); camShake = 0.6; flickerUntil = nowSec + 0.5; }
+    }
+  }
+  // footsteps crossing the roof, slow and heavy, dust sifting down
+  if (roofSteps > 0) {
+    roofT -= dt;
+    if (roofT <= 0) {
+      roofT = 0.62 + Math.random() * 0.25; roofSteps--; roofX += 1.4;
+      const at = new THREE.Vector3(-5 + roofX, 6.2, Math.sin(roofX) * 1.5);
+      sfxFootstep('wood', at, 1.8); burstFx(_dbp.set(at.x, 5.4, at.z), 5, FX_DUST, 0.3, -0.2, 2, 0.15);
+      if (roofSteps === 0) sfxGrowl(at, 0.7);
+    }
+  }
+  if (!inside) return;
+  houseScareT -= dt;
+  if (houseScareT > 0) return;
+  houseScareT = 90 + Math.random() * 120;
+  const r = Math.random();
+  if (r < 0.45) { // the window
+    const v = viewInfo(_dbp.set(6.85, 1.9, 0)); if (v.angle < 0.9) { houseScareT = 8; return; } // only when you're not facing it
+    windowFace.group.position.set(6.95, 0.35, 0.2); windowFace.group.rotation.y = -Math.PI / 2; windowFace.group.visible = true; faceT = 0;
+  } else if (r < 0.8) { roofSteps = 7; roofT = 0.3; roofX = 0; } // the roof
+  else if (!doorOpen) { sfxBreath(1); setTimeout(() => sfxKnock(DOOR_POS, 1), 1600); setTimeout(() => creepyVoice('help', true), 2400); } // the door, softly
+}
+
+
+/* ---- 08c_ai.js ---- */
+/* ================= HOW THEY HUNT =================
+   Berkhans don't just walk at you any more. Each one has a mind:
+   - PERCEPTION. They notice you inside a range that grows with what you
+     give them: your torch (they see it through the fog from far off),
+     running, an engine, a gunshot (heard across half the map). Torch off and
+     walking, you can sometimes slip past one. The asylum is theirs: in there
+     they always know.
+   - THE PACK. The first one to find you lets out a call, and every Berkhan
+     within earshot knows where you are.
+   - HUNTING. They don't come in a line. Each one swings wide to its own
+     side, and some of them go for your back while you're lighting another.
+     Far off they move from tree to tree, stopping behind trunks to watch.
+   - HELD IN YOUR LIGHT too long, one backs away into the dark, still facing
+     you... and comes back from the other side.
+   - SEARCHING. Lose them and they go to where you were last, stand there
+     turning their heads, then prowl in your direction.
+   - They don't get stuck on trees: a blocked one picks a way round. */
+const noises = []; // { x, z, r, t }
+function noiseAt(pos, r) { noises.push({ x: pos.x, z: pos.z, r, t: nowSec }); if (noises.length > 12) noises.shift(); }
+function noiseNear(p) { for (let i = noises.length - 1; i >= 0; i--) { const n = noises[i]; if (nowSec - n.t > 6) continue; if (Math.hypot(n.x - p.x, n.z - p.z) < n.r) return n; } return null; }
+function detectRange(T) {
+  let r = 20 + Math.min(storyChapter, 5) * 2;
+  if (T.light) r += 22;
+  if (T.running) r += 12;
+  if (T.inCar) r += 35;
+  if (inAsylumInterior(T.pos.x, T.pos.z)) r = 60;
+  return r;
+}
+const _aiv = new THREE.Vector3(), _aif = new THREE.Vector3();
+function aiFacing(T) { // which way that player is looking (flat)
+  if (T.local) { camera.getWorldDirection(_aif); _aif.y = 0; return _aif.normalize(); }
+  const p = otherPlayers.get(T.name); const yw = p ? p.model.rotation.y : 0;
+  return _aif.set(-Math.sin(yw), 0, -Math.cos(yw));
+}
+function findCover(p, target, toT) {
+  if (typeof trees === 'undefined') return null;
+  let best = null, bs = Infinity;
+  const dT = Math.hypot(target.x - p.x, target.z - p.z);
+  for (const t of trees) {
+    const tp = t.position, dm = Math.hypot(tp.x - p.x, tp.z - p.z);
+    if (dm < 4 || dm > 14) continue;
+    const dtT = Math.hypot(tp.x - target.x, tp.z - target.z);
+    if (dtT > dT - 4 || dtT < 9) continue;                                  // closer to you, but not too close
+    let da = Math.atan2(tp.x - p.x, tp.z - p.z) - toT; da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (Math.abs(da) > 0.7) continue;
+    const s = dm + Math.abs(da) * 6;
+    if (s < bs) { bs = s; best = tp; }
+  }
+  if (!best) return null;
+  const ox = best.x - target.x, oz = best.z - target.z, l = Math.hypot(ox, oz) || 1;
+  return new THREE.Vector3(best.x + ox / l * 0.9, 0, best.z + oz / l * 0.9);  // the side of the trunk away from you
+}
+function berkhanBrain(m, T, dist, dx, dz, observed, lit, indoors, dt, chase) {
+  const p = m.group.position, toT = Math.atan2(dx, dz);
+  if (!m.ai) m.ai = { aware: m.chaser ? 1 : 0.45, last: T.pos.clone(), flank: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6), backstab: Math.random() < 0.4,
+    detour: 0, detourT: 0, progT: 0, lastP: p.clone(), cover: null, coverT: 0, searchT: 0, retreatT: 0, alerted: false };
+  const ai = m.ai, out = { ang: toT, face: toT, speed: undefined };
+  // --- perception: does it know where you are?
+  const sees = m.chaser || dist < detectRange(T) || indoors;
+  const heard = noiseNear(p);
+  if (sees) { ai.aware = 1; ai.last.copy(T.pos); }
+  else if (heard) { ai.aware = Math.max(ai.aware, 0.9); ai.last.set(heard.x, 0, heard.z); }
+  else ai.aware = Math.max(0, ai.aware - dt * 0.07);
+  if (sees && !ai.alerted) { // found you: it calls the others
+    ai.alerted = true;
+    sfxScream(p.clone().setY(p.y + 2.2), m.pitch * 0.62, 0.75);
+    monsters.forEach(o => { if (o !== m && !o.dead && o.ai && o.group.position.distanceTo(p) < 45) { o.ai.aware = Math.max(o.ai.aware, 0.85); o.ai.last.copy(T.pos); } });
+  }
+  if (!sees && ai.aware < 0.3) ai.alerted = false;
+  // --- unstick: blocked for a while, pick a way round
+  ai.progT += dt;
+  if (ai.progT > 1.2) { if (p.distanceTo(ai.lastP) < 0.4 && !observed) { ai.detour = (Math.random() < 0.5 ? -1 : 1) * (1.1 + Math.random() * 0.6); ai.detourT = 1.5; ai.cover = null; } ai.lastP.copy(p); ai.progT = 0; }
+  if (ai.detourT > 0) ai.detourT -= dt;
+  const detour = ai.detourT > 0 ? ai.detour : 0;
+  m.head.rotation.y *= 0.9;
+  // --- held in the light too long: back away into the dark, still facing you; come back from the other side
+  if (observed && lit && m.observedTime > 2.5 && dist > 5 && !m.chaser) {
+    if (ai.retreatT <= 0) ai.flank = -ai.flank;
+    ai.retreatT = 2.5; out.speed = -0.75; out.face = toT; out.ang = toT; ai.cover = null; return out;
+  }
+  if (!observed && ai.retreatT > 0) ai.retreatT -= dt;
+  if (observed) return out; // frozen in the light (speed comes from the caller)
+  // --- hunting
+  if (ai.aware > 0.5) {
+    let ang = toT + ai.flank * Math.max(0, Math.min(1, (dist - 8) / 18));      // swing wide to its own side
+    // some go for your back while you're busy with another one
+    if (ai.backstab && dist > 5 && dist < 26) {
+      const f = aiFacing(T), gx = T.pos.x - f.x * 5 - p.x, gz = T.pos.z - f.z * 5 - p.z;
+      if (Math.hypot(gx, gz) > 2) ang = Math.atan2(gx, gz);
+    }
+    // far off and outside: from tree to tree, stopping to watch you from behind the trunks
+    if (dist > 18 && !indoors && !T.inCar) {
+      if (ai.coverT > 0) {
+        ai.coverT -= dt; out.speed = 0; out.face = toT;
+        m.torso.rotation.z = lerpAngle(m.torso.rotation.z, ai.flank > 0 ? 0.28 : -0.28, dt * 4);   // leaning out to look
+        return out;
+      }
+      if (!ai.cover && Math.random() < dt * 0.8) ai.cover = findCover(p, T.pos, toT);
+      if (ai.cover) {
+        const cx = ai.cover.x - p.x, cz = ai.cover.z - p.z;
+        if (Math.hypot(cx, cz) < 0.7) { ai.cover = null; ai.coverT = 1 + Math.random() * 2; }
+        else ang = Math.atan2(cx, cz);
+      }
+    } else ai.cover = null;
+    m.torso.rotation.z *= 0.9;
+    out.ang = ang + detour; out.face = dist < 12 ? toT : out.ang;
+    return out;
+  }
+  // --- lost you: go where you were, look around, then prowl your way
+  m.torso.rotation.z *= 0.9;
+  const lx = ai.last.x - p.x, lz = ai.last.z - p.z, ld = Math.hypot(lx, lz);
+  if (ld > 2 && ai.searchT <= 0) { out.ang = Math.atan2(lx, lz) + detour; out.face = out.ang; out.speed = chase * 0.55; return out; }
+  if (ai.searchT <= 0 && ld <= 2) ai.searchT = 3 + Math.random() * 2;
+  if (ai.searchT > 0) {
+    ai.searchT -= dt; out.speed = 0;
+    m.head.rotation.y = Math.sin(nowSec * 1.6 + m.pitch * 9) * 0.9;            // head turning, listening
+    if (ai.searchT <= 0) ai.last.set(p.x + Math.sin(toT) * 12, 0, p.z + Math.cos(toT) * 12); // then drift your way
+    out.face = m.group.rotation.y; return out;
+  }
+  out.ang = toT + Math.sin(nowSec * 0.3 + m.pitch * 20) * 0.9 + detour; out.face = out.ang; out.speed = chase * 0.35;
+  return out;
 }
 
 
@@ -9272,7 +9570,7 @@ function drawTracer(from, to) {
 function shootRifle() {
   if (ammo <= 0) { sfxImpact('stone'); subtitle('Empty. Find rounds in the old cottages.', 2.5); return; }
   ammo--; updateInventoryDisplay();
-  sfxGun(null);
+  sfxGun(null); noiseAt(camera.position, 70); // every Berkhan for miles heard that
   gunRecoil = 1; gunKickZ = 1; camShake = Math.max(camShake, 0.8);
   muzzleFlash.rotation.z = Math.random() * Math.PI;
   muzzleFlash.scale.setScalar(0.85 + Math.random() * 0.4);
@@ -9392,7 +9690,7 @@ function buildStatePayload(type) {
     gameTime,
     weather: Math.round(rainTarget * 100) / 100,
     story: storyState(),
-    rk: myRank, obs: myObs, sA: staringAtAmajoun ? 1 : 0,
+    rk: myRank, obs: myObs, sA: staringAtAmajoun ? 1 : 0, dr: doorOpen ? 1 : 0,
   };
 }
 
@@ -9407,11 +9705,13 @@ function scheduleReconnect() {
 function applyWorldEdit(msg) {
   switch (msg.action) {
     case 'car': receiveCarState(msg.state); break;
-    case 'shot': if (msg.from && msg.to) showRemoteShot(msg.from, msg.to); break;
+    case 'shot': if (msg.from && msg.to) { showRemoteShot(msg.from, msg.to); noiseAt(msg.from, 70); } break;
     case 'story': receiveStory(msg.state); break;
     case 'thunder': strikeLightning(msg.dist || 80, msg.ang, msg.seed, true); break;
-    case 'horn': sfxHorn(carGroup.position.clone()); break;
+    case 'horn': sfxHorn(carGroup.position.clone()); noiseAt(carGroup.position, 90); break;
     case 'ents': receiveEnts(msg); break;
+    case 'door': setDoor(!!msg.open, true); sfxDoor(); break;
+    case 'bang': doorBang(msg.k || 1, true); break;
     case 'hitM': receiveHitM(msg); break;
     case 'hurt': receiveHurt(msg); break;
   }
@@ -9510,6 +9810,7 @@ function updateOtherPlayer(data, live = true) {
   p.held = data.held || 'stone';
   p.inCar = !!data.inCar; p.carSeat = data.carSeat || null;
   p.flashlight = !!data.flashlight; p.dead = !!data.dead;
+  if (data.name === getHostName() && data.dr !== undefined && !!data.dr !== doorOpen && nowSec - doorToggledAt > 3) setDoor(!!data.dr, true); // joined late: the door is how the host has it
   if (data.rk !== undefined) p.rank = data.rk; p.obs = data.obs || null; p.sA = !!data.sA;
   if (data.act !== undefined && data.act > p.lastAct) { p.swing = 1; p.lastAct = data.act; }
   p.lastUpdate = Date.now();
@@ -9536,6 +9837,7 @@ function updateRemotePlayers(dt) {
     p.model.position.lerp(p.targetPos, Math.min(1, dt * 12));
     p.model.rotation.y = lerpAngle(p.model.rotation.y, p.targetYaw, Math.min(1, dt * 12));
     const moved = Math.hypot(p.model.position.x - prevX, p.model.position.z - prevZ) / Math.max(dt, 0.001);
+    p.moveSpeed = (p.moveSpeed || 0) + (moved - (p.moveSpeed || 0)) * Math.min(1, dt * 3);
     // In the car: sit them in their seat so you can see who's driving
     if (p.inCar && p.carSeat && !p.dead) { seatBody(p, p.carSeat); placeSeated(p.model, p.carSeat); p.model.visible = true; p.seated = true; p.beam.visible = false; p.nameTag.lookAt(camera.position); return; }
     if (p.seated) { seatBody(p, null); p.seated = false; p.model.rotation.y = p.targetYaw; }
@@ -9622,9 +9924,9 @@ function isAuthority() { return !isConnected || otherPlayers.size === 0 || getHo
 /* ---------- Who's out there (for the host's Berkhans) ---------- */
 function huntTargets() {
   const out = [];
-  if (!isDead && !cutsceneActive) out.push({ local: true, name: playerName, inCar, pos: inCar ? carGroup.position : playerGroup.position });
+  if (!isDead && !cutsceneActive) out.push({ local: true, name: playerName, inCar, pos: inCar ? carGroup.position : playerGroup.position, light: hasFlashlight && flashlightOn, running: smFwd > WALK + 0.4 });
   const now = Date.now();
-  otherPlayers.forEach((p, name) => { if (!p.dead && now - p.lastUpdate < 3000) out.push({ local: false, name, inCar: p.inCar, pos: p.inCar ? carGroup.position : p.model.position }); });
+  otherPlayers.forEach((p, name) => { if (!p.dead && now - p.lastUpdate < 3000) out.push({ local: false, name, inCar: p.inCar, pos: p.inCar ? carGroup.position : p.model.position, light: !!p.flashlight, running: (p.moveSpeed || 0) > WALK + 0.4 }); });
   return out;
 }
 function nearestOther(pos) {
@@ -9664,7 +9966,7 @@ function updateSync(dt) {
   const msg = { action: 'ents' };
   if (auth) {
     msg.m = monsters.filter(m => !m.proxy).map(m => { const p = m.group.position;
-      return [m.id, r2(p.x), r2(p.y), r2(p.z), r2(m.group.rotation.y), (m.sprint ? 1 : 0) | (m.dead ? 2 : 0) | (m.chaser ? 4 : 0), r2(m.head.rotation.x), r2(m.head.rotation.z), r2(m.torso.rotation.x), Math.round(m.health), r2(m.arms[0].p.rotation.x)]; });
+      return [m.id, r2(p.x), r2(p.y), r2(p.z), r2(m.group.rotation.y), (m.sprint ? 1 : 0) | (m.dead ? 2 : 0) | (m.chaser ? 4 : 0) | (m.crawling ? 16 : 0), r2(m.head.rotation.x), r2(m.head.rotation.z), r2(m.torso.rotation.x), Math.round(m.health), r2(m.arms[0].p.rotation.x)]; });
     const A = amajoun, p = A.group.position;
     msg.a = A.scripted ? null : [A.visible ? 1 : 0, AMA_STATES.indexOf(A.state), r2(p.x), r2(p.y), r2(p.z), r2(A.timer), r2(A.stare), r2(A.head.rotation.z), r2(A.head.position.y), r2(A.group.rotation.y)];
   }
@@ -9714,7 +10016,7 @@ function receiveEnts(msg) {
         m = Object.assign(b, { id, proxy: true, dead: false, deathT: 0, walk: Math.random() * 6, pitch: 0.85 + Math.random() * 0.3, screamed: false, growlTimer: 3 + Math.random() * 4, stepTimer: 0, stagger: 0, health: 100, chaser: !!(fl & 4) });
         monsters.push(m);
       }
-      m.net = { x, y, z, ry, hx, hz, tx, ax, t: nowSec }; m.sprint = !!(fl & 1); m.health = hp; m.chaser = !!(fl & 4);
+      m.net = { x, y, z, ry, hx, hz, tx, ax, t: nowSec }; m.sprint = !!(fl & 1); m.crawling = !!(fl & 16); m.health = hp; m.chaser = !!(fl & 4);
       if ((fl & 2) && !m.dead) { m.dead = true; m.deathT = 0; sfxScream(m.group.position.clone(), m.pitch * 0.7, 1.1); }
     });
     for (let i = monsters.length - 1; i >= 0; i--) { const m = monsters[i]; if (m.proxy && !live.has(m.id) && !m.dead) { disposeCreature(m.group); monsters.splice(i, 1); } }
@@ -9748,6 +10050,7 @@ function updateMonsterProxies(dt) {
     m.torso.rotation.x += (n.tx - m.torso.rotation.x) * k; m.head.rotation.x = n.hx; m.head.rotation.z = n.hz;
     m.arms.forEach((a, j) => { a.p.rotation.x = m.sprint ? n.ax + Math.sin(m.walk + j * Math.PI) * 0.25 : n.ax; a.elbow.rotation.x = m.sprint ? -0.4 : -0.1; });
     m.eyes.forEach(e => { e.material.opacity = (0.75 + Math.random() * 0.25) * (Math.random() < 0.03 ? 0.1 : 1); });
+    crawlPose(m, dt);
     // sounds are made where you are
     const v = viewInfo(_sv.set(p.x, p.y + 1.8, p.z));
     if (!m.screamed && v.angle < 0.6 && v.dist < 28) { m.screamed = true; sfxScream(p.clone().setY(p.y + 2), m.pitch); flickerUntil = nowSec + 1.2; }
@@ -9770,7 +10073,8 @@ function updateAmajounProxy(dt) {
     if (d < 7) { amajounScare(); sfxScream(A.group.position.clone().setY(1.8), 0.6, 0.9); } else sfxWhisper(undefined, 0.8);
   }
   A.visible = !!vis; A.state = state; A.timer = timer; A.stare = stare;
-  A.group.position.lerp(_sv.set(x, y, z), Math.min(1, dt * 10));
+  if (A.group.position.distanceTo(_sv.set(x, y, z)) > 3) { A.group.position.copy(_sv); if (vis) sfxWhisper(undefined, 0.45); } // he doesn't walk; he's just closer
+  else A.group.position.lerp(_sv, Math.min(1, dt * 10));
   A.group.rotation.y = ry; A.head.rotation.z = hz; A.head.position.y = hy;
   A.group.visible = vis && (state !== 'vanishing' || Math.random() < 0.5);
   if (state === 'calling') { const k = Math.min(1, timer / 2.5); A.arms.forEach((a, i) => { a.rotation.x = -2.6 * k; a.rotation.z = (i ? -1 : 1) * 0.35 * k; }); A.head.rotation.x = -0.4 * k; }
@@ -9949,6 +10253,8 @@ function tick(dt) {
   updateFlashlight(dt, danger);
   updateMonsters(dt);
   updateAmajoun(dt);
+  updateCloseScares(dt);
+  updateHouseScares(dt);
   updateGlimpse(dt);
   updateAnimals(dt);
   updateCrows(dt, nowSec);
