@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#000000">
   <title>Stone House — Berkhan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +22,8 @@
       --type: 'Special Elite', 'Courier New', monospace;
       --title: 'IM Fell English SC', Georgia, serif;
     }
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+    html.touch, html.touch body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; position: fixed; inset: 0; }
     body { font-family: var(--type); color: var(--bone); }
     canvas { display: block; }
 
@@ -202,6 +208,90 @@
     }
     #jumpscare.on { display: block; animation: shake 0.08s steps(2) infinite; }
     @keyframes shake { 0% { transform: translate(-14px, 8px) scale(1.15); } 100% { transform: translate(12px, -10px) scale(1.22); } }
+
+    /* ---------- Phone & tablet controls ---------- */
+    .only-touch { display: none; }
+    html.touch .only-touch { display: inline; }
+    html.touch .only-desktop { display: none; }
+    #touch-ui { display: none; position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+    #touch-ui.hidden { visibility: hidden; }
+    #touch-zone { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+    #joy-base {
+      position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%;
+      border: 1px solid rgba(217,208,187,0.35); background: rgba(10,10,9,0.25);
+      opacity: 0; transition: opacity 0.15s; pointer-events: none;
+    }
+    #joy-base.on { opacity: 1; }
+    #joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%;
+      background: rgba(217,208,187,0.4); transform: translate(-50%, -50%);
+    }
+    .tbtn {
+      position: absolute; pointer-events: auto; touch-action: none;
+      width: 58px; height: 58px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(10,10,9,0.45); border: 1px solid rgba(217,208,187,0.4);
+      color: var(--bone); font-family: var(--type); font-size: 22px; padding: 0;
+      -webkit-appearance: none; appearance: none;
+    }
+    .tbtn.pressed { background: rgba(110, 18, 9, 0.6); border-color: var(--bone); }
+    .tbtn.lit { border-color: #e8dcaa; box-shadow: 0 0 12px rgba(232,220,170,0.35); }
+    /* right-thumb cluster, clear of the iPhone home bar and notch */
+    #t-attack { width: 78px; height: 78px; font-size: 30px; right: calc(26px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); }
+    #t-place { right: calc(116px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); }
+    #t-jump { right: calc(30px + env(safe-area-inset-right)); bottom: calc(124px + env(safe-area-inset-bottom)); }
+    #t-light { right: calc(104px + env(safe-area-inset-right)); bottom: calc(102px + env(safe-area-inset-bottom)); }
+    #t-headlights { right: calc(30px + env(safe-area-inset-right)); bottom: calc(124px + env(safe-area-inset-bottom)); }
+    #t-use {
+      width: auto; height: 44px; border-radius: 22px; padding: 0 18px; gap: 8px; font-size: 14px;
+      right: calc(26px + env(safe-area-inset-right)); bottom: calc(196px + env(safe-area-inset-bottom));
+      border-color: var(--bone); background: rgba(40,10,8,0.6);
+    }
+    #t-use b { font-size: 18px; font-weight: normal; }
+    #t-journal, #t-view { width: 40px; height: 40px; font-size: 18px; top: calc(14px + env(safe-area-inset-top)); }
+    #t-journal { left: calc(50% + 4px); }
+    #t-view { left: calc(50% - 44px); }
+
+    /* HUD rearranged around the thumbs on touch screens */
+    html.touch #objective, html.touch #status, html.touch #vitals, html.touch #ammo, html.touch #subtitle { pointer-events: none; }
+    html.touch #objective { top: calc(12px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); max-width: 42vw; }
+    html.touch #objective .chapter { font-size: 12px; }
+    html.touch #objective .task { font-size: 13px; }
+    html.touch #status { top: calc(10px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); font-size: 11px; line-height: 1.4; }
+    html.touch #status .clock { font-size: 17px; }
+    html.touch #vitals { width: 150px; left: calc(16px + env(safe-area-inset-left)); bottom: auto; top: calc(78px + env(safe-area-inset-top)); }
+    html.touch .vital-label { font-size: 10px; margin-top: 6px; }
+    html.touch #ammo { right: calc(16px + env(safe-area-inset-right)); bottom: auto; top: calc(66px + env(safe-area-inset-top)); font-size: 11px; }
+    html.touch #ammo strong { font-size: 20px; }
+    html.touch #hotbar { bottom: calc(8px + env(safe-area-inset-bottom)); gap: 4px; z-index: 9; }
+    html.touch .hotbar-slot { width: 40px; height: 40px; }
+    html.touch .inv-icon { font-size: 18px; }
+    html.touch #prompt { display: none !important; }
+    html.touch #subtitle { bottom: calc(64px + env(safe-area-inset-bottom)); font-size: 14px; max-width: 54vw; }
+    html.touch #warning { top: 22%; }
+    html.touch .card .big { font-size: clamp(34px, 11vh, 80px); }
+    html.touch .card .sub { font-size: 13px; margin-top: 10px; }
+    html.touch .card .act { margin-top: 18px; }
+    html.touch #inventory-panel { max-height: 88vh; padding: 18px 20px; }
+    html.touch .inv-cols { grid-template-columns: 1.2fr 1fr; gap: 16px; margin-top: 10px; }
+    html.touch .controls { display: none; }
+    #journal-close {
+      display: none; position: absolute; top: 12px; right: 14px; font-family: var(--type); font-size: 14px;
+      background: none; border: 1px solid rgba(42,33,24,0.6); color: #2a2118; padding: 6px 12px;
+    }
+    html.touch #journal-close { display: block; }
+
+    /* Phones held upright get asked to turn sideways */
+    #rotate { display: none; }
+    @media (orientation: portrait) {
+      html.touch #rotate {
+        display: flex; position: fixed; inset: 0; z-index: 100; background: #000; color: var(--bone);
+        flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px;
+        font-family: var(--type); font-size: 16px; padding: 30px;
+      }
+      #rotate .phone { width: 44px; height: 76px; border: 2px solid var(--bone); border-radius: 8px; animation: turn 2.4s ease-in-out infinite; }
+      @keyframes turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+    }
   </style>
 </head>
 <body>
@@ -225,7 +315,7 @@
   <div id="vitals">
     <div class="vital-label"><span>Health</span><span id="hud-health">100</span></div>
     <div class="bar"><div id="health-fill"></div></div>
-    <div class="vital-label"><span>Flashlight <span id="light-key" style="opacity:.6">(F)</span></span><span id="hud-light">—</span></div>
+    <div class="vital-label"><span>Flashlight <span id="light-key" class="only-desktop" style="opacity:.6">(F)</span></span><span id="hud-light">—</span></div>
     <div class="bar"><div id="light-fill" style="width:0%"></div></div>
   </div>
 
@@ -249,6 +339,7 @@
 
   <div id="inventory-overlay" onclick="if(event.target===this) toggleInventory();">
     <div id="inventory-panel">
+      <button type="button" id="journal-close" onclick="toggleInventory()">Close ✕</button>
       <div class="inv-title">Field Journal</div>
       <div class="inv-hint">Q or Esc to close</div>
       <div class="inv-cols">
@@ -293,15 +384,30 @@
   <div id="note-overlay" onclick="closeNote()">
     <div id="note-paper">
       <div id="note-text"></div>
-      <div class="close">click or press E to put it down</div>
+      <div class="close"><span class="only-desktop">click or press E</span><span class="only-touch">tap</span> to put it down</div>
     </div>
   </div>
+
+  <div id="touch-ui">
+    <div id="touch-zone"></div>
+    <div id="joy-base"><div id="joy-knob"></div></div>
+    <button class="tbtn" id="t-attack" aria-label="Hit or shoot">✊</button>
+    <button class="tbtn" id="t-place" aria-label="Place block">▣</button>
+    <button class="tbtn" id="t-jump" aria-label="Jump">⤒</button>
+    <button class="tbtn" id="t-light" aria-label="Flashlight">🔦</button>
+    <button class="tbtn" id="t-headlights" aria-label="Headlights">💡</button>
+    <button class="tbtn" id="t-use" aria-label="Use"><b>✋</b><span></span></button>
+    <button class="tbtn" id="t-journal" aria-label="Journal">📓</button>
+    <button class="tbtn" id="t-view" aria-label="Switch view">👁</button>
+  </div>
+
+  <div id="rotate"><div class="phone"></div>Turn your phone sideways.<br>It's worse in landscape.</div>
 
   <div class="card" id="title">
     <div class="big">STONE <span>HOUSE</span></div>
     <div class="sub">One night. A house in the woods. Something wearing Berkhan's face is walking around outside, and Amajoun is calling more of them.</div>
-    <div class="act">CLICK TO WAKE UP</div>
-    <div class="sub" style="font-size:12px;margin-top:40px;opacity:.6">Headphones recommended · Q for journal and controls</div>
+    <div class="act"><span class="only-desktop">CLICK</span><span class="only-touch">TAP</span> TO WAKE UP</div>
+    <div class="sub" style="font-size:12px;margin-top:40px;opacity:.6">Headphones recommended · <span class="only-desktop">Q for journal and controls</span><span class="only-touch">left thumb to move, right thumb to look</span></div>
   </div>
 
   <div class="card" id="death">
@@ -326,16 +432,29 @@ const FACE_DATA = {
 };
 /* ---- 01_core.js ---- */
 /* ================= CORE: renderer, night sky, shared randomness, input ================= */
+// Phones and tablets (iPhone, iPad, Android): touch controls + lighter graphics
+const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
+  /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS pretends to be a Mac
+if (IS_TOUCH) document.documentElement.classList.add('touch');
+
+// Mouse lock only exists on computers (iOS Safari doesn't have it at all)
+function lockPointer() {
+  if (IS_TOUCH || !document.body.requestPointerLock) return;
+  try { const r = document.body.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+}
+function unlockPointer() { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
+
 const scene = new THREE.Scene();
 const NIGHT_SKY = 0x0b0e13;
 scene.background = new THREE.Color(NIGHT_SKY);
 scene.fog = new THREE.FogExp2(0x0c0f13, 0.03);
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 900);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !IS_TOUCH, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(IS_TOUCH ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 1.75));
+renderer.shadowMap.enabled = !IS_TOUCH; // shadows are the heaviest thing on a phone GPU
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -446,6 +565,8 @@ let nowSec = 0; // seconds since load, advanced in the loop
 /* ---------- Input ---------- */
 let yaw = Math.PI, pitch = 0;
 const keys = {};
+// Virtual thumbstick on phones: x right, y down, each -1..1
+const joy = { x: 0, y: 0, active: false };
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -1073,8 +1194,8 @@ const cottageCenters = []; // [x, z, baseY]
 Math.random = nativeRandom;
 
 /* ---------- The road out: a dirt track from the house to the radio tower ---------- */
-// Starts at the front door, swings past the house and the field, ends at the tower
-const ROAD = [[0, -14], [14, -14], [30, 20], [40, 50], [90, 68], [190, 90], [215, 160], [228, 222]];
+// Starts where the car is parked, passes the front door, swings past the field, ends at the tower
+const ROAD = [[-14, -16], [-10, -16], [0, -15], [14, -14], [30, 20], [40, 50], [90, 68], [190, 90], [215, 160], [228, 222]];
 function distToRoad(x, z) {
   let best = Infinity;
   for (let i = 0; i < ROAD.length - 1; i++) {
@@ -1828,12 +1949,15 @@ function updatePlayerMovement(dt) {
     if (keys.KeyS) { mx -= _fwd.x; mz -= _fwd.z; }
     if (keys.KeyD) { mx += _right.x; mz += _right.z; }
     if (keys.KeyA) { mx -= _right.x; mz -= _right.z; }
+    if (joy.active) { mx += _fwd.x * -joy.y + _right.x * joy.x; mz += _fwd.z * -joy.y + _right.z * joy.x; }
   }
   const len = Math.hypot(mx, mz);
+  const stick = joy.active ? Math.min(1, Math.hypot(joy.x, joy.y)) : 1;
   const moving = len > 0.01;
   const p = playerGroup.position;
   const wading = groundY(p.x, p.z) < WATER_LEVEL - 0.05;
-  let speed = (keys.ShiftLeft || keys.ShiftRight) ? RUN : WALK;
+  // Keyboard: Shift to run. Thumbstick: push it all the way to run, a little to creep.
+  let speed = (keys.ShiftLeft || keys.ShiftRight || (joy.active && stick > 0.92)) ? RUN : WALK * Math.max(0.35, stick);
   if (wading) speed *= 0.55;
 
   if (moving) {
@@ -2028,7 +2152,7 @@ function setHeadlights(on) {
   headlightMat.emissive.setHex(on ? 0xfff2c0 : 0x000000);
 }
 
-const CAR_HOME = { x: -10, z: -16, h: Math.PI * 0.75 };
+const CAR_HOME = { x: -10, z: -16, h: Math.PI / 2 }; // parked facing down the road
 carGroup.position.set(CAR_HOME.x, groundY(CAR_HOME.x, CAR_HOME.z), CAR_HOME.z);
 carGroup.rotation.order = 'YXZ';
 carGroup.rotation.y = CAR_HOME.h;
@@ -2072,8 +2196,10 @@ function carHits(x, z, h) {
 
 /* Driver: simulate */
 function driveCar(dt) {
-  const throttle = keys.KeyW ? 1 : 0, brake = keys.KeyS ? 1 : 0;
-  const steer = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
+  // Keys, or the thumbstick on phones (up = gas, down = brake/reverse, sideways = steer)
+  const jy = joy.active ? -joy.y : 0, jx = joy.active ? joy.x : 0;
+  const throttle = keys.KeyW ? 1 : (jy > 0.25 ? 1 : 0), brake = keys.KeyS ? 1 : (jy < -0.25 ? 1 : 0);
+  const steer = Math.max(-1, Math.min(1, (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0) - (Math.abs(jx) > 0.15 ? jx : 0)));
   if (throttle) car.speed += (car.speed < 0 ? 18 : 8.5) * dt;
   else if (brake) car.speed -= (car.speed > 0 ? 16 : 6) * dt;
   else car.speed -= Math.sign(car.speed) * Math.min(Math.abs(car.speed), 4.5 * dt);
@@ -3134,7 +3260,7 @@ function openNote(html) {
   noteOpen = true;
   document.getElementById('note-text').innerHTML = html;
   document.getElementById('note-overlay').style.display = 'flex';
-  if (document.pointerLockElement) document.exitPointerLock();
+  unlockPointer();
   sfxPaper();
 }
 function closeNote() {
@@ -3142,7 +3268,7 @@ function closeNote() {
   noteOpen = false;
   document.getElementById('note-overlay').style.display = 'none';
   sfxPaper();
-  renderer.domElement.requestPointerLock && document.body.requestPointerLock();
+  lockPointer();
   if (storyChapter === 1) advanceStory(() => { storyChapter = 2; });
 }
 
@@ -3308,7 +3434,7 @@ function showEnding() {
   const card = document.getElementById('ending');
   card.style.display = 'flex'; card.style.opacity = '0'; card.style.transition = 'opacity 3s';
   requestAnimationFrame(() => { card.style.opacity = '1'; });
-  if (document.pointerLockElement) document.exitPointerLock();
+  unlockPointer();
   monsters.forEach(m => damageMonster(m, 999));
   hideAmajoun(false);
   sfxBell();
@@ -3333,7 +3459,7 @@ function resetStoryLocal(epoch) {
 function restartStory() {
   resetStoryLocal(storyEpoch + 1);
   sendWorldEdit({ action: 'story', state: storyState() });
-  document.body.requestPointerLock();
+  lockPointer();
 }
 
 function updateTotems(dt) {
@@ -3405,7 +3531,7 @@ function updateNightClock(dt) {
 }
 
 /* ---------- Rain you can see: streaks in a box that travels with the camera ---------- */
-const RAIN_COUNT = 1400;
+const RAIN_COUNT = IS_TOUCH ? 600 : 1400;
 const rainGeo = new THREE.BufferGeometry();
 const rainPos = new Float32Array(RAIN_COUNT * 6);
 const rainSeed = new Float32Array(RAIN_COUNT * 3);
@@ -3476,8 +3602,7 @@ function requestEquipSwitch() {
 function toggleInventory() {
   inventoryOpen = !inventoryOpen;
   document.getElementById('inventory-overlay').style.display = inventoryOpen ? 'flex' : 'none';
-  if (inventoryOpen) { if (document.pointerLockElement) document.exitPointerLock(); }
-  else document.body.requestPointerLock();
+  if (inventoryOpen) unlockPointer(); else lockPointer();
 }
 
 function updateMultiplayerUI() {
@@ -3505,6 +3630,16 @@ function updateHealthDisplay() {
   document.getElementById('inv-status-health').textContent = Math.ceil(playerHealth);
 }
 
+/* The "use" action (E key, or the hand button on phones) */
+function useAction() {
+  if (noteOpen) { closeNote(); return; }
+  if (inventoryOpen || isDead) return;
+  const it = currentInteractable();
+  if (it) it.use();
+  else if (carSeat) exitCar();
+  else if (playerGroup.position.distanceTo(carGroup.position) < 3.6) enterCar(getRemoteDriver() ? 'passenger' : 'driver');
+}
+
 /* ---------- Keys ---------- */
 document.addEventListener('keydown', e => {
   if (!gameStarted) return;
@@ -3518,12 +3653,7 @@ document.addEventListener('keydown', e => {
 
   if (e.code === 'KeyT') isThirdPerson = !isThirdPerson;
   if (e.code === 'KeyF') setFlashlight(!flashlightOn);
-  if (e.code === 'KeyE') {
-    const it = currentInteractable();
-    if (it) it.use();
-    else if (carSeat) exitCar();
-    else if (playerGroup.position.distanceTo(carGroup.position) < 3.6) enterCar(getRemoteDriver() ? 'passenger' : 'driver');
-  }
+  if (e.code === 'KeyE') useAction();
   if (e.code === 'KeyL' && carSeat === 'driver') { setHeadlights(!headlightsOn); carVersion++; }
   if (e.code === 'Digit1') selectItem('stone');
   if (e.code === 'Digit2') selectItem('wood');
@@ -3544,7 +3674,7 @@ document.addEventListener('mousemove', e => {
   pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022));
 });
 document.body.addEventListener('click', () => {
-  if (gameStarted && !inventoryOpen && !noteOpen && !isDead && !storyDone) document.body.requestPointerLock();
+  if (gameStarted && !inventoryOpen && !noteOpen && !isDead && !storyDone) lockPointer();
 });
 
 /* ---------- Title screen: the first click also unlocks audio ---------- */
@@ -3556,10 +3686,138 @@ document.getElementById('title').addEventListener('click', () => {
   const t = document.getElementById('title');
   t.style.transition = 'opacity 2.5s'; t.style.opacity = '0';
   setTimeout(() => { t.style.display = 'none'; }, 2500);
-  document.body.requestPointerLock();
+  lockPointer();
+  if (IS_TOUCH) enterMobileFullscreen();
   setTimeout(() => subtitle('The radio died an hour ago. Something has been walking around the house since.', 6), 1800);
   setTimeout(() => sfxBranchSnap(new THREE.Vector3(6, 1, 8)), 5200);
 });
+
+
+/* ---- 10b_touch.js ---- */
+/* ================= PHONE & TABLET CONTROLS =================
+   Left thumb: a floating thumbstick wherever you put it down (push it all
+   the way to run; in the car it's gas, brake and steering).
+   Right thumb: drag anywhere to look around (or orbit the car camera).
+   Buttons: hit/shoot, place block, jump, flashlight, use, headlights. */
+const touchUI = document.getElementById('touch-ui');
+const joyBase = document.getElementById('joy-base');
+const joyKnob = document.getElementById('joy-knob');
+const JOY_RADIUS = 58;
+const LOOK_SPEED = 0.0055;
+let joyPointer = null, joyOrigin = { x: 0, y: 0 };
+let lookPointer = null, lookLast = { x: 0, y: 0 };
+
+function enterMobileFullscreen() {
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return; // iPhone Safari: no fullscreen API; the page still fills the screen
+  try {
+    const r = req.call(el, { navigationUI: 'hide' });
+    const lock = () => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); };
+    if (r && r.then) r.then(lock).catch(() => {}); else lock();
+  } catch (e) {}
+}
+
+if (IS_TOUCH) {
+  touchUI.style.display = 'block';
+
+  // Stop the browser from scrolling, zooming or pulling-to-refresh while you play
+  document.addEventListener('touchmove', e => { if (gameStarted && !inventoryOpen && !noteOpen) e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault());
+
+  const zone = document.getElementById('touch-zone');
+  zone.addEventListener('pointerdown', e => {
+    if (!gameStarted) return;
+    const leftSide = e.clientX < window.innerWidth * 0.42;
+    if (leftSide && joyPointer === null) {
+      joyPointer = e.pointerId;
+      joyOrigin = { x: e.clientX, y: e.clientY };
+      joyBase.style.left = e.clientX + 'px'; joyBase.style.top = e.clientY + 'px';
+      joyBase.classList.add('on');
+      joyKnob.style.transform = 'translate(-50%, -50%)';
+      joy.active = true; joy.x = 0; joy.y = 0;
+    } else if (!leftSide && lookPointer === null) {
+      lookPointer = e.pointerId;
+      lookLast = { x: e.clientX, y: e.clientY };
+    }
+    try { zone.setPointerCapture(e.pointerId); } catch (err) {} // keeps tracking a thumb that slides over a button
+    e.preventDefault();
+  });
+  zone.addEventListener('pointermove', e => {
+    if (e.pointerId === joyPointer) {
+      let dx = e.clientX - joyOrigin.x, dy = e.clientY - joyOrigin.y;
+      const d = Math.hypot(dx, dy);
+      if (d > JOY_RADIUS) { dx *= JOY_RADIUS / d; dy *= JOY_RADIUS / d; }
+      joy.x = dx / JOY_RADIUS; joy.y = dy / JOY_RADIUS;
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    } else if (e.pointerId === lookPointer) {
+      const dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
+      lookLast = { x: e.clientX, y: e.clientY };
+      if (inventoryOpen || noteOpen || isDead) return;
+      if (carSeat) {
+        carCamYaw -= dx * LOOK_SPEED;
+        carCamPitch = Math.max(-0.1, Math.min(1.1, carCamPitch - dy * LOOK_SPEED));
+        lastCarCamInput = Date.now();
+      } else {
+        yaw -= dx * LOOK_SPEED;
+        pitch = Math.max(-1.5, Math.min(1.5, pitch - dy * LOOK_SPEED));
+      }
+    }
+  });
+  const release = e => {
+    if (e.pointerId === joyPointer) {
+      joyPointer = null; joy.active = false; joy.x = 0; joy.y = 0;
+      joyBase.classList.remove('on');
+    }
+    if (e.pointerId === lookPointer) lookPointer = null;
+  };
+  zone.addEventListener('pointerup', release);
+  zone.addEventListener('pointercancel', release);
+
+  // Buttons fire on touch-down (no 300ms click delay), and never start a look-drag
+  const bind = (id, fn) => {
+    const b = document.getElementById(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('pressed'); fn(); });
+    const up = () => b.classList.remove('pressed');
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+  };
+  bind('t-attack', primaryAction);
+  bind('t-place', secondaryAction);
+  bind('t-jump', () => { keys.Space = true; setTimeout(() => { keys.Space = false; }, 120); });
+  bind('t-light', () => setFlashlight(!flashlightOn));
+  bind('t-use', useAction);
+  bind('t-headlights', () => { if (carSeat === 'driver') { setHeadlights(!headlightsOn); carVersion++; } });
+  bind('t-journal', toggleInventory);
+  bind('t-view', () => { isThirdPerson = !isThirdPerson; });
+}
+
+// Keep the buttons matching what you can actually do right now
+let touchRefresh = 0;
+function updateTouchUI(dt) {
+  if (!IS_TOUCH) return;
+  touchRefresh -= dt;
+  if (touchRefresh > 0) return;
+  touchRefresh = 0.12;
+  const playing = gameStarted && !isDead && !storyDone;
+  touchUI.classList.toggle('hidden', !playing || inventoryOpen || noteOpen);
+  const useBtn = document.getElementById('t-use');
+  let label = '';
+  const it = currentInteractable();
+  if (it) label = it.label;
+  else if (carSeat) label = 'Get out';
+  else if (playerGroup.position.distanceTo(carGroup.position) < 3.6) label = getRemoteDriver() ? `Ride with ${getRemoteDriver()}` : 'Drive';
+  useBtn.style.display = label ? 'flex' : 'none';
+  useBtn.querySelector('span').textContent = label;
+  document.getElementById('t-attack').textContent = rifleEquipped ? '🔫' : '✊';
+  document.getElementById('t-attack').style.display = carSeat ? 'none' : 'flex';
+  document.getElementById('t-place').style.display = carSeat || rifleEquipped ? 'none' : 'flex';
+  document.getElementById('t-jump').style.display = carSeat ? 'none' : 'flex';
+  document.getElementById('t-light').style.display = hasFlashlight && !carSeat ? 'flex' : 'none';
+  document.getElementById('t-light').classList.toggle('lit', flashlightOn);
+  document.getElementById('t-headlights').style.display = carSeat === 'driver' ? 'flex' : 'none';
+  document.getElementById('t-headlights').classList.toggle('lit', headlightsOn);
+}
 
 
 /* ---- 11_combat.js ---- */
@@ -3724,13 +3982,21 @@ function updateCombatFx(dt) {
   if (remoteMuzzleT > 0) { remoteMuzzleT -= dt; if (remoteMuzzleT <= 0) remoteMuzzleLight.intensity = 0; }
 }
 
-window.addEventListener('mousedown', e => {
-  if (!gameStarted || inventoryOpen || noteOpen || carSeat || isDead || storyDone) return;
-  if (document.pointerLockElement !== document.body) return;
-  actionCount++;
-  if (e.button === 2) { placeBlock(); return; }
-  swing = 1;
+function canAct() { return gameStarted && !inventoryOpen && !noteOpen && !carSeat && !isDead && !storyDone; }
+// Left click / attack button: hit, mine, chop, or fire
+function primaryAction() {
+  if (!canAct()) return;
+  actionCount++; swing = 1;
   if (rifleEquipped) shootRifle(); else meleeAttack();
+}
+// Right click / block button: place the selected block
+function secondaryAction() {
+  if (!canAct()) return;
+  actionCount++; placeBlock();
+}
+window.addEventListener('mousedown', e => {
+  if (IS_TOUCH || document.pointerLockElement !== document.body) return;
+  if (e.button === 2) secondaryAction(); else primaryAction();
 });
 
 
@@ -4094,6 +4360,7 @@ function animate() {
   updateListener();
   updateAmbience(dt, danger, indoors);
   updateRainVisual(dt, indoors);
+  updateTouchUI(dt);
 
   // Slow healing when nothing has touched you for a while
   regenTimer += dt;
