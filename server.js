@@ -66,6 +66,8 @@ wss.on('connection', (ws) => {
         return;
       }
       connections.set(connectionId, { ws, name: data.name, lastData: data });
+      // its number in this session: the oldest player hosts the monsters
+      ws.send(JSON.stringify({ type: 'welcome', rank: connectionId }));
       console.log(`${data.name} joined. Total players: ${connections.size}`);
 
       // Tell everyone else a new player arrived
