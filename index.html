@@ -9616,11 +9616,13 @@ function closeNote() {
   sfxPaper();
   lockPointer();
   if (storyChapter === CH.NOTE && chStep === 0) advanceStory(() => { chStep = 1; });
+  if (pendingStep) { const f = pendingStep; pendingStep = null; advanceStory(f); }
 }
 // read a document: open it, file it in the journal, and (optionally) move the story on
+let pendingStep = null;
 function readDoc(id, title, text, step) {
   openNote(text, id); collectDocument(id, title, text);
-  if (step) advanceStory(step);
+  if (step) pendingStep = step; // happens when the page is closed
 }
 
 /* ---------- Totems ---------- */
@@ -10516,6 +10518,9 @@ document.addEventListener('keyup', () => { skipHeld = false; });
 const cineEl = document.getElementById('cine');
 cineEl.addEventListener('pointerdown', e => { e.preventDefault(); if (cutsceneActive) skipHeld = true; });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => cineEl.addEventListener(ev, () => { skipHeld = false; }));
+// with the mouse captured, clicks go to the page, not the film's overlay: hold the mouse button anywhere
+document.addEventListener('mousedown', () => { if (cutsceneActive) skipHeld = true; });
+document.addEventListener('mouseup', () => { if (cutsceneActive) skipHeld = false; });
 function updateSkipHold(dt) {
   skipHold = skipHeld ? skipHold + dt : Math.max(0, skipHold - dt * 2);
   setDom('cine-hold-fill', 'width', (Math.min(1, skipHold / 3) * 100).toFixed(1) + '%');
@@ -11039,7 +11044,7 @@ function playChapterCut(ch, prev) {
   document.getElementById('cine').style.display = 'block';
   setDom('cine-black', 'opacity', '0');
   setDom('cine-skip', 'text', IS_TOUCH ? 'HOLD TO SKIP' : 'HOLD ANY KEY TO SKIP'); skipHeld = false; skipHold = 0;
-  unlockPointer();
+  // (the mouse stays captured: a film is not a pause, and you shouldn't have to click back in)
   playerGroup.visible = false; handGroup.visible = false;
   sfxChapter();
 }
@@ -11077,7 +11082,7 @@ function endChapterCut(silent = false) {
   if (C.door0 !== undefined) setDoor(C.door0, true);
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   playerGroup.visible = isThirdPerson;
-  if (!silent) lockPointer();
+  if (!silent && !document.pointerLockElement && !inventoryOpen && !noteOpen) lockPointer();
   finishCutEffects(C.ch, C.prev);
 }
 // whatever the chapter needs once its film is over (or if it was skipped, or never played)
@@ -11180,6 +11185,7 @@ document.addEventListener('keydown', e => {
   if (!gameStarted) return;
   keys[e.code] = true;
   if (e.repeat) return;
+  if (cutsceneActive) { if (e.code === 'Tab') e.preventDefault(); return; } // in a film, keys only count toward skipping
 
   if (noteOpen) { if (e.code === 'KeyE' || e.code === 'Escape') closeNote(); return; }
   if (e.code === 'Tab') e.preventDefault();
@@ -11203,7 +11209,7 @@ document.addEventListener('keydown', e => {
 /* ---------- Mouse ---------- */
 document.addEventListener('wheel', e => { if (gameStarted && !inventoryOpen && !carSeat && document.pointerLockElement) selectItem(rifleEquipped ? 'hands' : 'rifle'); }, { passive: true });
 document.addEventListener('mousemove', e => {
-  if (document.pointerLockElement !== document.body) return;
+  if (document.pointerLockElement !== document.body || cutsceneActive) return; // the film has the camera
   lookInput(e.movementX * 0.0022, e.movementY * 0.0022);
 });
 // Mouse and touch both end up here (dx, dy in radians at sensitivity 1)
@@ -12106,7 +12112,7 @@ function primaryAction() {
 }
 // Right mouse: hold to zoom the camcorder
 window.addEventListener('mousedown', e => {
-  if (IS_TOUCH || document.pointerLockElement !== document.body) return;
+  if (IS_TOUCH || document.pointerLockElement !== document.body || cutsceneActive) return; // in a film, a click only counts toward skipping
   if (e.button === 2) { if (canAct()) zoomed = true; } else primaryAction();
 });
 window.addEventListener('mouseup', e => { if (e.button === 2) zoomed = false; });
@@ -12708,7 +12714,7 @@ function animate() {
   updateGrain(dt);
   if (!gameStarted) return;
   // Alone and the mouse got released (Esc, alt-tab): really pause. With friends the night goes on.
-  const paused = hadPointerLock && !IS_TOUCH && !document.pointerLockElement && !inventoryOpen && !noteOpen && !isDead && !storyDone;
+  const paused = hadPointerLock && !IS_TOUCH && !document.pointerLockElement && !inventoryOpen && !noteOpen && !isDead && !storyDone && !cutsceneActive;
   setDom('paused', 'display', paused ? 'flex' : 'none');
   if (paused && otherPlayers.size === 0) { setDom('paused-sub', 'text', 'PAUSED · CLICK TO KEEP RECORDING'); renderer.render(scene, camera); return; }
   if (paused) setDom('paused-sub', 'text', 'NOT PAUSED · OTHERS ARE STILL OUT THERE · CLICK');
