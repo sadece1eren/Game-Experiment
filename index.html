@@ -862,6 +862,11 @@
       color: #f3dfae; background: rgba(0,0,0,0.38); border-left: 3px solid #c8402a; }
     #voice-note b { display: block; margin-bottom: 3px; letter-spacing: 0.08em; }
     #m-pane-set #voice-note { color: #2a1510 !important; background: rgba(141,26,18,0.09); border-left-color: #8d1a12; }
+
+    /* open dropdown lists on the paper: paper-coloured with dark ink (not the dark theme's black with dark text) */
+    .settings select, #m-pane-set select, #creator select { color-scheme: light; }
+    .settings select option, #m-pane-set select option, #creator select option { background: #e4dbc3; color: #17120c; }
+    .settings select option:checked, #m-pane-set select option:checked { background: #8d1a12; color: #f3ead2; }
 </style>
 </head>
 <body>
