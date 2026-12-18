@@ -846,6 +846,7 @@
             <label>Crosshair <select id="set-xhair"><option value="1">On</option><option value="0">Off</option></select><span></span></label>
             <label>Map <select id="set-map"><option value="1">On</option><option value="0">Off</option></select><span></span></label>
             <label>Language <select id="set-lang"><option value="en">English</option><option value="tr">Türkçe</option></select><span></span></label>
+            <div id="voice-note" style="display:none;font-size:11px;line-height:1.5;color:#e0b040;margin:2px 0 6px"></div>
           </div>
         </div>
         <div>
@@ -1606,6 +1607,7 @@ function applyLanguage() {
   // things already on screen: refresh them in the new language
   if (typeof WRITINGS !== 'undefined') { (tr ? WRITINGS_TR : WRITINGS_EN).forEach((w, i) => { WRITINGS[i] = w; }); if (typeof drawAtlas === 'function') { drawAtlas(); atlasTex.needsUpdate = true; } }
   if (typeof _domPrev !== 'undefined') _domPrev.clear();
+  if (typeof updateVoiceNote === 'function') updateVoiceNote();
   if (typeof refreshObjective === 'function' && gameStarted) { const el = document.getElementById('obj-task'); if (el) el.textContent = ''; refreshObjective(); }
   if (typeof updateInventoryDisplay === 'function') updateInventoryDisplay();
   if (typeof renderMpStatus === 'function') renderMpStatus();           // the connection line and player count, redrawn whole
@@ -11134,14 +11136,21 @@ const VOICES = {
   mimic: { pitch: 1.0, rate: 0.97, vol: 0.9 },
 };
 // the best voice this browser has: neural / "Natural" / online voices first, a man's voice for the men
+// the browser fills its voice list late (and Chrome only after 'voiceschanged'): keep our own copy, always current
+let voicesCache = [];
+function loadVoices() { try { voicesCache = speechSynthesis.getVoices() || []; } catch (e) { voicesCache = []; } if (typeof updateVoiceNote === 'function') updateVoiceNote(); }
+if ('speechSynthesis' in window) { loadVoices(); try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (e) { speechSynthesis.onvoiceschanged = loadVoices; } setTimeout(loadVoices, 1500); }
+const voiceLang = v => (v.lang || '').toLowerCase().replace('_', '-');
+function hasVoiceFor(tr) { if (!voicesCache.length) loadVoices(); return voicesCache.some(v => voiceLang(v).startsWith(tr ? 'tr' : 'en')); }
 function bestVoice(tr, male) {
-  const all = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith(tr ? 'tr' : 'en'));
+  if (!voicesCache.length) loadVoices();
+  const all = voicesCache.filter(v => voiceLang(v).startsWith(tr ? 'tr' : 'en'));
   if (!all.length) return null;
   const score = v => { const n = v.name; let s = 0;
     if (/natural|neural|online|premium|enhanced|wavenet|siri/i.test(n)) s += 10;
     if (/google/i.test(n)) s += 4;
-    if (male && /\b(male|guy|david|daniel|george|ryan|eric|christopher|brian|davis|thomas|tony|ahmet|james|mark|alex|aaron|andrew)\b/i.test(n) && !/female/i.test(n)) s += 6;
-    if (!male && /female|jenny|aria|emel|sonia|libby|samantha|zira|susan|emma/i.test(n)) s += 3;
+    if (male && /\b(male|guy|david|daniel|george|ryan|eric|christopher|brian|davis|thomas|tony|ahmet|tolga|james|mark|alex|aaron|andrew)\b/i.test(n) && !/female/i.test(n)) s += 6;
+    if (!male && /female|jenny|aria|emel|filiz|seda|yelda|sonia|libby|samantha|zira|susan|emma/i.test(n)) s += 3;
     if (/en-us|en_us/i.test(v.lang)) s += 1; return s; };
   return all.slice().sort((a, b) => score(b) - score(a))[0];
 }
@@ -11239,11 +11248,15 @@ function speakLine(cat, idx, who, name, pos) {
   if (who === 'berkhan' && Math.random() < 0.35) sfxGrowl(pos && Number.isFinite(pos.y) ? pos : camera.position.clone(), 0.3);
   else if (who === 'amajoun') sfxWhisper(undefined, 0.35 * near);
   if (!('speechSynthesis' in window)) return;
+  // never read Turkish in an English voice: with no Turkish voice on this device, the creature sound carries it
+  // and the words go on screen instead
+  const bv = bestVoice(tr, who !== 'mimic');
+  if (!bv && tr) { if (typeof subtitle === 'function') subtitle('"' + text + '"', Math.min(5, dur + 1)); return; }
   try {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = tr ? 'tr-TR' : 'en-US'; u.pitch = V.pitch + Math.random() * 0.04; u.rate = V.rate * (0.95 + Math.random() * 0.1);
     u.volume = Math.min(1, V.vol * Math.max(0.6, near) * Math.max(0.5, settings.vol) * 1.25);
-    const bv = bestVoice(tr, who !== 'mimic'); if (bv) u.voice = bv;
+    if (bv) u.voice = bv;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
     lastVoice = nowSec;
   } catch (e) {}
@@ -12064,7 +12077,7 @@ function playStationTape() {
   sfxRadio(1.5, false);
   BERKHAN_TAPE.forEach(([t, line, who]) => tapeTimers.push(setTimeout(() => {
     subtitle(line, who === 'amajoun' ? 6 : 6.5);
-    if ('speechSynthesis' in window && stationParts.tv.distanceTo(camera.position) < 30) { try { const u = new SpeechSynthesisUtterance(T(line).replace(/^(TAPE|KASET): /, '').replace(/\[.*?\]/g, '')); const V = STORY_SPEECH[who]; u.pitch = V.pitch; u.rate = V.rate; u.lang = settings.lang === 'tr' ? 'tr-TR' : 'en-US'; u.volume = Math.min(1, settings.vol); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+    if ('speechSynthesis' in window && stationParts.tv.distanceTo(camera.position) < 30) { try { const trv = settings.lang === 'tr', vv = bestVoice(trv, true); if (trv && !vv) throw 0; /* no Turkish voice: the tape's words are already on screen */ const u = new SpeechSynthesisUtterance(T(line).replace(/^(TAPE|KASET): /, '').replace(/\[.*?\]/g, '')); if (vv) u.voice = vv; const V = STORY_SPEECH[who]; u.pitch = V.pitch; u.rate = V.rate; u.lang = settings.lang === 'tr' ? 'tr-TR' : 'en-US'; u.volume = Math.min(1, settings.vol); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
     if (who === 'amajoun') { flickerUntil = nowSec + 3; sfxAmajounArrive(stationParts.tv); }
   }, t * 1000)));
   tapeTimers.push(setTimeout(() => { // and then they come for the tape
@@ -13947,6 +13960,15 @@ document.querySelector('.studio-mini').src = document.getElementById('studio-log
   st.addEventListener('click', hide);
   setTimeout(() => st.classList.add('gone'), 4800);
 }
+
+// Turkish chosen but this device has no Turkish voice: say so, and how to get one (the lines show as subtitles meanwhile)
+function updateVoiceNote() {
+  const el = document.getElementById('voice-note'); if (!el || typeof hasVoiceFor !== 'function') return;
+  const missing = settings.lang === 'tr' && voicesCache.length > 0 && !hasVoiceFor(true);
+  el.style.display = missing ? 'block' : 'none';
+  if (missing) el.textContent = 'Bu cihazda Türkçe konuşma sesi yok, bu yüzden sesler altyazı olarak gösteriliyor. Türkçe ses için: Windows Ayarlar › Saat ve dil › Konuşma › Ses ekle › Türkçe (sonra oyunu yeniden yükleyin), ya da oyunu Microsoft Edge ile açın.';
+}
+updateVoiceNote();
 
 
 /* ---- 10b_touch.js ---- */
