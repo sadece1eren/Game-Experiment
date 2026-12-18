@@ -10,7 +10,7 @@
   <title>Berkhan: The Game</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Special+Elite&family=VT323&family=Barlow+Condensed:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Reenie+Beanie&family=Special+Elite&family=VT323&family=Barlow+Condensed:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <style>
     :root {
       --ink: #050605;
@@ -345,8 +345,6 @@
     #creator .cr-sw i.on { box-shadow: 0 0 0 2px #e8e2d2; }
     #creator .act { margin-top: 26px; cursor: pointer; border: 1px solid rgba(200,64,42,0.7); padding: 10px 34px; animation: none; opacity: 1; }
     #creator .act:hover { background: rgba(122,26,16,0.5); }
-    #t-char { margin-top: 14px; font-family: var(--vhs); font-size: 13px; letter-spacing: 0.25em; color: var(--bone); opacity: 0.55; cursor: pointer; }
-    #t-char:hover { opacity: 1; }
     html.touch #creator .cr-row { gap: 14px; } html.touch #cr-prev { width: 120px; height: 192px; } html.touch #creator .cr-form { gap: 7px 10px; font-size: 11px; }
     html.touch #creator input { width: 150px; font-size: 15px; } html.touch #creator .cr-sw i { width: 22px; height: 22px; } html.touch #creator .cr-title { font-size: 17px; margin-bottom: 10px; } html.touch #creator .act { margin-top: 12px; }
     #ama-veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 4;
@@ -753,6 +751,97 @@
     html.touch #title .m-nav { bottom: 12vh; } html.touch #title .m-item b { font-size: 24px; } html.touch #title .m-item small { display: none; }
     html.touch #title .m-pane { right: 50%; transform: translate(calc(50% + 30px), -50%); } html.touch #title .m-pane.open { transform: translate(50%, -50%); }
     @media (max-width: 900px) { #title .m-pane { right: 50%; transform: translate(calc(50% + 30px), -50%); } #title .m-pane.open { transform: translate(50%, -50%); } #title.paned .m-nav { opacity: 0; } }
+
+    /* ================= CASE FILES: the menu panels and the character file =================
+       aged paper, a typewriter, rubber stamps and tape, lit by one lamp; the key art stays behind */
+    #title .m-pane, #creator .cr-card {
+      background: var(--paper, #9c9179) center / 420px repeat; color: #1d1812;
+      border: 0; border-left: 0; border-radius: 1px; backdrop-filter: none;
+      box-shadow: 0 1px 0 rgba(255,240,200,0.15) inset, 0 0 90px rgba(40,24,10,0.75) inset, 0 3px 0 rgba(0,0,0,0.35), 0 40px 90px rgba(0,0,0,0.9);
+      font-family: 'Special Elite', 'Courier New', monospace; padding: 34px 38px 28px;
+    }
+    #title .m-pane::before, #creator .cr-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 30% 20%, rgba(255,230,180,0.12), transparent 55%), radial-gradient(ellipse at 50% 120%, rgba(0,0,0,0.45), transparent 60%); }
+    #title .m-pane::after { content: ''; position: absolute; top: -12px; left: 42%; width: 110px; height: 30px; background: rgba(214,204,168,0.55); transform: rotate(-3deg); box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+    #title .m-pane.open { transform: translate(0, -50%) rotate(-0.7deg); }
+    #title .m-pane.wide.open { transform: translate(0, -50%) rotate(0.45deg); }
+    #title .m-pane header { border-bottom: 1px solid rgba(29,24,18,0.35); padding-bottom: 12px; margin-bottom: 14px; position: relative; }
+    #title .m-pane header em { order: 2; margin-left: auto; font-family: 'Special Elite', monospace; font-size: 12px; letter-spacing: 0.25em; color: #8d1a12; border: 2px solid #8d1a12; padding: 3px 8px 2px; transform: rotate(-5deg); opacity: 0.85; -webkit-mask-image: var(--stampmask); mask-image: var(--stampmask); }
+    #title .m-pane h2 { font-family: 'IM Fell English SC', Georgia, serif; font-weight: 400; font-size: 32px; letter-spacing: 0.06em; text-transform: none; color: #17120c; }
+    #title .m-pane label { font-family: 'Special Elite', monospace; font-size: 11px; letter-spacing: 0.22em; color: #4a3f30; margin: 18px 0 4px; }
+    #title .m-pane input { background: transparent; border: 0; border-bottom: 1px dashed rgba(29,24,18,0.6); color: #120e09; font: 22px 'Special Elite', monospace; letter-spacing: 0.06em; padding: 4px 2px; box-shadow: none; }
+    #title .m-pane input:focus { border-bottom: 1px solid #8d1a12; box-shadow: none; }
+    #title .m-pane input::placeholder { color: rgba(29,24,18,0.3); }
+    #m-code { letter-spacing: 0.5em !important; font-size: 26px !important; font-family: 'Special Elite', monospace !important; }
+    #title .m-seg button, #title .m-btn, #title .m-icon { background: transparent; border: 1px solid rgba(29,24,18,0.55); color: #1d1812; font: 14px 'Special Elite', monospace; letter-spacing: 0.14em; text-transform: uppercase; box-shadow: none; text-shadow: none; }
+    #title .m-seg button.on { background: #1d1812; color: #c9bea2; border-color: #1d1812; box-shadow: none; }
+    #title .m-btn:hover, #title .m-seg button:hover, #title .m-icon:hover { background: rgba(29,24,18,0.1); color: #000; border-color: #1d1812; }
+    #title .m-btn.go { background: transparent; color: #8d1a12; border: 3px double #8d1a12; font-size: 16px; letter-spacing: 0.24em; transform: rotate(-1.2deg); text-shadow: none; -webkit-mask-image: var(--stampmask); mask-image: var(--stampmask); }
+    #title .m-btn.go:hover { background: rgba(141,26,18,0.12); box-shadow: none; transform: rotate(-1.2deg) scale(1.02); }
+    #title .m-btn { white-space: nowrap; } #title .m-btn.go { font-size: 15px; letter-spacing: 0.16em; padding-left: 10px; padding-right: 10px; }
+    #title .m-btn:disabled { opacity: 0.3; }
+    #title .m-msg { font-family: 'Special Elite', monospace; color: #5a4a30; font-size: 13px; } #title .m-msg.bad { color: #8d1a12; } #title .m-msg.ok { color: #2f4a22; }
+    #title .m-list { border-top: 0; background: repeating-linear-gradient(180deg, transparent 0 43px, rgba(70,90,130,0.28) 43px 44px); min-height: 132px; }
+    #title .m-room { border-bottom: 0; padding: 9px 4px; min-height: 26px; } #title .m-room:hover { background: rgba(29,24,18,0.07); }
+    #title .m-room b { font-family: 'Special Elite', monospace; font-weight: 400; font-size: 19px; color: #120e09; }
+    #title .m-room span { font-family: 'Special Elite', monospace; color: #5a4d3a; font-size: 12px; }
+    #title .m-tag { font-family: 'Special Elite', monospace; border-width: 2px; transform: rotate(-3deg); display: inline-block; } #title .m-tag.lobby { color: #2f3f26; border-color: #2f3f26; } #title .m-tag.live { color: #8d1a12; border-color: #8d1a12; }
+    #title .m-dots i { border: 1px solid #1d1812; transform: none; width: 9px; height: 9px; } #title .m-dots i.f { background: #1d1812; box-shadow: none; }
+    #title .m-empty { font-family: 'Special Elite', monospace; color: #5a4d3a; font-size: 14px; letter-spacing: 0.04em; padding: 30px 10px; }
+    #title .m-code-big { background: transparent; border: 0; padding: 6px 0 2px; }
+    #title .m-code-big span { color: #4a3f30; font-family: 'Special Elite', monospace; }
+    #title .m-code-big b { font-family: 'Special Elite', monospace; font-size: 40px; letter-spacing: 0.35em; color: #8d1a12; text-shadow: none; flex: 0 0 auto; border: 3px solid #8d1a12; padding: 0 6px 0 16px; transform: rotate(-2deg); -webkit-mask-image: var(--stampmask); mask-image: var(--stampmask); }
+    #title .m-code-big .m-icon { margin-left: auto; }
+    #title .m-vis { color: #5a4d3a; font-family: 'Special Elite', monospace; font-size: 12px; }
+    #title .m-slot { background: transparent; border: 0; border-bottom: 1px solid rgba(70,90,130,0.3); font-family: 'Special Elite', monospace; font-size: 19px; color: #120e09; padding: 7px 2px; margin: 0; counter-increment: slot; }
+    #title .m-slots { counter-reset: slot; }
+    #title .m-slot i { display: none; } #title .m-slot::before { content: counter(slot) '.'; width: 26px; color: #5a4d3a; font-size: 15px; }
+    #title .m-slot.empty { color: rgba(29,24,18,0.3); font-size: 13px; }
+    #title .m-slot small { color: #8d1a12; border: 2px solid #8d1a12; padding: 1px 6px; transform: rotate(-4deg); font-family: 'Special Elite', monospace; }
+    #title .m-slot.me { border-color: rgba(70,90,130,0.3); font-weight: 700; }
+    #m-pane-set .settings label { color: #1d1812; font-family: 'Special Elite', monospace; font-size: 12px; letter-spacing: 0.06em; }
+    #m-pane-set select { background: transparent; color: #120e09; border: 1px solid rgba(29,24,18,0.5); font-family: 'Special Elite', monospace; }
+    #m-pane-set input[type=range] { accent-color: #8d1a12; }
+    #m-pane-set .settings span { color: #3a3024; }
+    #m-pane-set #voice-note { color: #8d1a12 !important; }
+    /* the main list: bone-white type, a VCR play cursor, a red pen line under the one you're on */
+    #title .m-kick { font-family: 'Special Elite', monospace; color: #a39a86; text-shadow: none; letter-spacing: 0.3em; }
+    #title .m-item b { font-family: 'Barlow Condensed', sans-serif; color: #cdc4ae; text-shadow: 0 1px 0 rgba(0,0,0,0.8); }
+    #title .m-item em { font-family: 'VT323', monospace; font-size: 18px; color: rgba(205,196,174,0.35); }
+    #title .m-item small { font-family: 'Special Elite', monospace; color: rgba(205,196,174,0.6); font-size: 13px; letter-spacing: 0.02em; }
+    #title .m-item::before { content: '▶'; font-family: 'VT323', monospace; font-size: 22px; width: auto; height: auto; left: -30px; top: 6px; background: none; box-shadow: none; color: #c23526; opacity: 0; transition: opacity .12s; }
+    #title .m-item:hover::before, #title .m-item.sel::before { width: auto; opacity: 1; animation: vmblink 1s steps(2) infinite; }
+    #title .m-item:hover b, #title .m-item:focus-visible b, #title .m-item.sel b { color: #f2ead6; letter-spacing: 0.17em; text-shadow: 0 1px 0 rgba(0,0,0,0.8), 0 0 18px rgba(255,220,180,0.12); background: linear-gradient(transparent 82%, rgba(170,30,20,0.85) 82%, rgba(170,30,20,0.85) 90%, transparent 90%) no-repeat 0 0 / 100% 100%; }
+    #title .m-item:hover em, #title .m-item.sel em { color: #c23526; }
+    #title .m-srv { font-family: 'VT323', monospace; font-size: 18px; letter-spacing: 0.12em; } #title .m-rec { font-family: 'VT323', monospace; font-size: 20px; letter-spacing: 0.12em; }
+    #title .m-foot { font-family: 'Special Elite', monospace; letter-spacing: 0.2em; }
+    #title .m-lang button { font-family: 'Special Elite', monospace; background: transparent; } #title .m-lang button.on { border-color: #c23526; color: #e8dcc0; }
+    /* the character file */
+    #creator { background: radial-gradient(ellipse at 50% 35%, #2a1f15 0%, #0d0906 55%, #000 85%); }
+    #creator .cr-card { position: relative; padding: 26px 40px 24px; transform: rotate(-0.4deg); max-height: 96vh; overflow: auto; }
+    #creator .cr-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    #creator .cr-stamp { color: #8d1a12; border: 3px solid #8d1a12; padding: 3px 10px 1px; font-size: 14px; letter-spacing: 0.3em; transform: rotate(-4deg); -webkit-mask-image: var(--stampmask); mask-image: var(--stampmask); }
+    #creator .cr-no { font-size: 11px; letter-spacing: 0.25em; color: #4a3f30; }
+    #creator .cr-title { font-family: 'IM Fell English SC', Georgia, serif; font-size: 30px; letter-spacing: 0.08em; color: #17120c; margin: 8px 0 18px; text-align: left; border-bottom: 1px solid rgba(29,24,18,0.35); padding-bottom: 10px; }
+    #creator .cr-row { align-items: flex-start; gap: 40px; }
+    #creator .cr-photo { position: relative; background: #d9d2bf; padding: 12px 12px 46px; box-shadow: 0 2px 3px rgba(0,0,0,0.45), 0 12px 30px rgba(0,0,0,0.35); transform: rotate(2.2deg); margin-top: 8px; }
+    #creator .cr-photo canvas { display: block; width: 240px; height: 300px; background: #0a0807; }
+    #creator .cr-photo #cr-prev { display: none; } #creator .cr-photo.flat #cr-prev { display: block; width: 200px; height: 320px; } #creator .cr-photo.flat #cr-3d { display: none; }
+    #creator .cr-cap { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-family: 'Reenie Beanie', 'Special Elite', cursive; font-size: 30px; color: #1f2a52; transform: rotate(-2deg); }
+    #creator .cr-tape { position: absolute; top: -10px; left: -22px; width: 84px; height: 26px; background: rgba(214,204,168,0.6); transform: rotate(-38deg); box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+    #creator .cr-form { font-family: 'Special Elite', monospace; color: #1d1812; letter-spacing: 0.16em; font-size: 12px; gap: 11px 18px; }
+    #creator .cr-form label { color: #4a3f30; }
+    #creator input { background: transparent; border: 0; border-bottom: 1px dashed rgba(29,24,18,0.6); color: #120e09; font-family: 'Special Elite', monospace; font-size: 22px; padding: 2px 2px; width: 260px; }
+    #creator input:focus { border-bottom-color: #8d1a12; }
+    #creator .cr-opts button { background: transparent; border: 1px solid rgba(29,24,18,0.55); color: #1d1812; font-family: 'Special Elite', monospace; letter-spacing: 0.12em; }
+    #creator .cr-opts button.on { background: #1d1812; color: #c9bea2; border-color: #1d1812; }
+    #creator .cr-opts button:hover { background: rgba(29,24,18,0.1); }
+    #creator .cr-opts button.on:hover { background: #1d1812; }
+    #creator .cr-sw i { box-shadow: 0 0 0 1px rgba(29,24,18,0.5); border: 2px solid rgba(255,255,255,0.15); }
+    #creator .cr-sw i.on { box-shadow: 0 0 0 1px rgba(29,24,18,0.5); outline: 2px solid #8d1a12; outline-offset: 3px; }
+    #creator .act { display: inline-block; margin: 22px 0 0; color: #8d1a12; border: 3px double #8d1a12; font-family: 'Special Elite', monospace; letter-spacing: 0.3em; padding: 9px 30px; transform: rotate(-1.5deg); -webkit-mask-image: var(--stampmask); mask-image: var(--stampmask); }
+    #creator .act:hover { background: rgba(141,26,18,0.12); }
+    #creator .cr-card { text-align: center; } #creator .cr-head, #creator .cr-title, #creator .cr-row { text-align: left; }
+    html.touch #creator .cr-card { padding: 12px 14px; } html.touch #creator .cr-photo canvas { width: 130px; height: 162px; } html.touch #creator .cr-title { font-size: 18px; margin: 4px 0 8px; } html.touch #creator .cr-row { gap: 14px; } html.touch #creator input { width: 150px; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -915,7 +1004,7 @@
       <button class="m-item" id="m-set"><em>05</em><b>Settings</b><small>Picture, sound, controls, language.</small></button>
     </nav>
     <section class="m-pane" id="m-pane-host">
-      <header><em>HOST</em><h2>Host a night</h2></header>
+      <header><h2>Host a night</h2><em>NEW CASE</em></header>
       <label>NAME OF THE NIGHT</label><input id="m-rname" maxlength="28" autocomplete="off" spellcheck="false">
       <label>SURVIVORS</label><div class="m-seg" id="m-max"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4" class="on">4</button></div>
       <label>WHO CAN FIND IT</label><div class="m-seg" id="m-vis"><button data-v="1" class="on">Public</button><button data-v="0">Private · code only</button></div>
@@ -923,7 +1012,7 @@
       <div class="m-row"><button class="m-btn" data-back>Back</button><button class="m-btn go" id="m-create">Open the house</button></div>
     </section>
     <section class="m-pane wide" id="m-pane-find">
-      <header><em>FIND</em><h2>Open nights</h2><button class="m-icon" id="m-refresh" title="Refresh">↻</button></header>
+      <header><h2>Open nights</h2><em>OPEN CASES</em><button class="m-icon" id="m-refresh" title="Refresh" style="order:3;margin-left:14px">↻</button></header>
       <div class="m-list" id="m-list"></div>
       <label>JOIN BY CODE</label>
       <div class="m-row code"><input id="m-code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="XXXXX"><button class="m-btn go" id="m-join">Join</button></div>
@@ -931,15 +1020,15 @@
       <div class="m-row"><button class="m-btn" data-back>Back</button></div>
     </section>
     <section class="m-pane" id="m-pane-lobby">
-      <header><em>LOBBY</em><h2 id="m-lname">—</h2></header>
-      <div class="m-code-big"><span>CODE</span><b id="m-lcode">-----</b><button class="m-icon" id="m-copy" title="Copy">⧉</button></div>
+      <header><h2 id="m-lname">—</h2><em>CASE FILE</em></header>
+      <div class="m-code-big"><span>FILE NO.</span><b id="m-lcode">-----</b><button class="m-icon" id="m-copy" title="Copy">⧉</button></div>
       <div class="m-vis" id="m-lvis"></div>
       <div class="m-slots" id="m-slots"></div>
       <div class="m-msg" id="m-lobby-msg"></div>
       <div class="m-row"><button class="m-btn" id="m-leave">Leave</button><button class="m-btn go" id="m-start">Start the night</button></div>
     </section>
     <section class="m-pane" id="m-pane-set">
-      <header><em>SETTINGS</em><h2>Settings</h2></header>
+      <header><h2>Settings</h2><em>EQUIPMENT</em></header>
       <div id="m-set-slot"></div>
       <div class="m-row"><button class="m-btn" data-back>Back</button></div>
     </section>
@@ -947,22 +1036,25 @@
   </div>
 
   <div class="card" id="creator">
-    <div class="cr-title">WHO WAS HOLDING THE CAMERA?</div>
-    <div class="cr-row">
-      <canvas id="cr-prev" width="200" height="320"></canvas>
-      <div class="cr-form">
-        <label>NAME</label><input id="cr-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Survivor">
-        <label>BODY</label><div class="cr-opts" id="cr-gender"><button data-v="m">MALE</button><button data-v="f">FEMALE</button></div>
-        <label>STYLE</label><div class="cr-opts small" id="cr-jt"></div>
-        <label>JACKET</label><div class="cr-sw" id="cr-jacket"></div>
-        <label>TROUSERS</label><div class="cr-sw" id="cr-legs"></div>
-        <label>HAIRCUT</label><div class="cr-opts small" id="cr-hs"></div>
-        <label>HAIR</label><div class="cr-sw" id="cr-hair"></div>
-        <label>SKIN</label><div class="cr-sw" id="cr-skin"></div>
-        <label>SHOES</label><div class="cr-opts small" id="cr-sh"></div>
+    <div class="cr-card">
+      <div class="cr-head"><span class="cr-stamp">PERSONNEL FILE</span><span class="cr-no">SAINT VERITY · FORM 7-B</span></div>
+      <div class="cr-title">WHO WAS HOLDING THE CAMERA?</div>
+      <div class="cr-row">
+        <div class="cr-photo"><canvas id="cr-prev" width="200" height="320"></canvas><canvas id="cr-3d" width="240" height="300"></canvas><div class="cr-cap" id="cr-cap"></div><i class="cr-tape"></i></div>
+        <div class="cr-form">
+          <label>NAME</label><input id="cr-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Survivor">
+          <label>BODY</label><div class="cr-opts" id="cr-gender"><button data-v="m">MALE</button><button data-v="f">FEMALE</button></div>
+          <label>STYLE</label><div class="cr-opts small" id="cr-jt"></div>
+          <label>JACKET</label><div class="cr-sw" id="cr-jacket"></div>
+          <label>TROUSERS</label><div class="cr-sw" id="cr-legs"></div>
+          <label>HAIRCUT</label><div class="cr-opts small" id="cr-hs"></div>
+          <label>HAIR</label><div class="cr-sw" id="cr-hair"></div>
+          <label>SKIN</label><div class="cr-sw" id="cr-skin"></div>
+          <label>SHOES</label><div class="cr-opts small" id="cr-sh"></div>
+        </div>
       </div>
+      <div class="act" id="cr-go">WAKE UP</div>
     </div>
-    <div class="act" id="cr-go">WAKE UP</div>
   </div>
 
   <div class="card" id="death">
@@ -1430,6 +1522,8 @@ const TR = new Map(Object.entries({
   'Code copied.': 'Kod kopyalandı.',
   'Playing alone': 'Tek başına oynuyorsun',
   "This server doesn't know about lobbies yet: it needs the new server.js.": 'Bu sunucu lobileri henüz tanımıyor: yeni server.js gerekiyor.',
+  'SAVE': 'KAYDET', 'NEW CASE': 'YENİ DOSYA', 'OPEN CASES': 'AÇIK DOSYALAR', 'CASE FILE': 'DOSYA', 'EQUIPMENT': 'EKİPMAN', 'FILE NO.': 'DOSYA NO.',
+  'PERSONNEL FILE': 'PERSONEL DOSYASI', 'SAINT VERITY · FORM 7-B': 'SAINT VERITY · FORM 7-B',
   // ---- the tape ----
   'TAPE: "...This is Deputy Calloway. If somebody finds this... I found the orderly."': 'KASET: "...Ben Komiser Yardımcısı Calloway. Bunu biri bulursa... hastabakıcıyı buldum."',
   'TAPE: "He\'s standing in the road. He\'s been standing there three days. He doesn\'t blink."': 'KASET: "Yolda duruyor. Üç gündür orada duruyor. Gözünü kırpmıyor."',
@@ -14703,6 +14797,8 @@ function applyMyLook() {
 }
 // the little portrait in the creator
 function drawLookPreview() {
+  const cap = document.getElementById('cr-cap'); if (cap) cap.textContent = cleanName(document.getElementById('cr-name') ? document.getElementById('cr-name').value : '') || displayName();
+  if (pv3 && pv3.ok) { applyLook(pv3.s, LOOK); return; }
   const c = document.getElementById('cr-prev'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height;
   const css = v => '#' + hex6(v), f = LOOK.g === 'f';
   g.fillStyle = '#070605'; g.fillRect(0, 0, W, H);
@@ -14752,9 +14848,46 @@ function buildCreator() {
   drawLookPreview();
 }
 let creatorThen = null;
+/* the photo on the file: your actual character, under a flash, turning slowly (drag to turn it yourself).
+   Its own small renderer, made when the file opens and thrown away when it closes. Falls back to the drawing. */
+let pv3 = null;
+function startPreview3D() {
+  const cv = document.getElementById('cr-3d'), ph = cv && cv.parentNode; if (!cv) return;
+  if (pv3) return;
+  try {
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: false });
+    r.setPixelRatio(Math.min(2, window.devicePixelRatio)); r.setSize(cv.clientWidth || 240, cv.clientHeight || 300, false);
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; r.outputColorSpace = THREE.SRGBColorSpace;
+    const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0b0908);
+    const cam = new THREE.PerspectiveCamera(31, (cv.clientWidth || 240) / (cv.clientHeight || 300), 0.1, 20);
+    const s = buildSurvivor(LOOK.jacket); applyLook(s, LOOK); sc.add(s.group);
+    const flash = new THREE.DirectionalLight(0xfff4e6, 3.2); flash.position.set(0.4, 1.7, -3); sc.add(flash);          // the camera's flash
+    const rim = new THREE.DirectionalLight(0x9ab0d0, 1.1); rim.position.set(-1.5, 2.4, 2.5); sc.add(rim);
+    sc.add(new THREE.HemisphereLight(0x8a7a66, 0x15100c, 0.6));
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32), new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 1 })); floor.rotation.x = -Math.PI / 2; sc.add(floor);
+    pv3 = { ok: true, r, sc, cam, s, yaw: 0.35, drag: null, t: 0, last: performance.now() };
+    cv.onpointerdown = e => { pv3.drag = e.clientX; cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = e => { if (pv3 && pv3.drag !== null) { pv3.yaw += (e.clientX - pv3.drag) * 0.012; pv3.drag = e.clientX; pv3.held = 2; } };
+    cv.onpointerup = () => { if (pv3) pv3.drag = null; };
+    ph.classList.remove('flat');
+    const loop = () => { if (!pv3) return; requestAnimationFrame(loop);
+      const now = performance.now(), dt = Math.min(0.05, (now - pv3.last) / 1000); pv3.last = now; pv3.t += dt;
+      if (pv3.held > 0) pv3.held -= dt; else pv3.yaw += dt * 0.35;
+      pv3.s.group.rotation.y = Math.sin(pv3.yaw) * 0.55; // facing the lens, turning a little
+      animateSurvivor(pv3.s, dt, 0, {});
+      cam.position.set(0, 1.08, -4.1); cam.lookAt(0, 0.99, 0);
+      r.render(sc, cam); };
+    loop();
+  } catch (e) { pv3 = null; if (ph) ph.classList.add('flat'); }
+}
+function stopPreview3D() {
+  if (!pv3) return; const P = pv3; pv3 = null;
+  try { disposeCreature(P.s.group); P.r.dispose(); P.r.forceContextLoss && P.r.forceContextLoss(); } catch (e) {}
+}
 function showCreator(then) {
   creatorThen = then || null;
-  buildCreator();
+  const go = document.getElementById('cr-go'); if (go) go.textContent = T(then ? 'WAKE UP' : 'SAVE');
+  buildCreator(); startPreview3D(); drawLookPreview();
   const c = document.getElementById('creator'); c.style.display = 'flex';
   if (!IS_TOUCH) setTimeout(() => document.getElementById('cr-name').focus(), 50);
 }
@@ -14763,12 +14896,13 @@ document.getElementById('cr-go').addEventListener('click', e => {
   e.stopPropagation();
   LOOK.name = cleanName(document.getElementById('cr-name').value); LOOK.saved = true;
   try { localStorage.setItem('berkhan-char', JSON.stringify(LOOK)); } catch (err) {}
-  document.getElementById('creator').style.display = 'none';
+  document.getElementById('creator').style.display = 'none'; stopPreview3D();
   applyMyLook(); updateMultiplayerUI();
   if (creatorThen) { const f = creatorThen; creatorThen = null; f(); }
 });
 document.getElementById('t-char').addEventListener('click', e => { e.stopPropagation(); showCreator(null); });
 applyMyLook();
+document.getElementById('cr-name').addEventListener('input', () => drawLookPreview());
 
 
 /* ---- 10f_menu.js ---- */
@@ -14781,6 +14915,24 @@ const mnTitle = document.getElementById('title');
 const mnEl = id => document.getElementById(id);
 let mnPane = null, mnLobby = null, mnPending = null, mnListTimer = null, mnHello = false;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+
+/* ---------- the paper and the rubber stamps (made once, used by the menu files and the character file) ---------- */
+{
+  const P = document.createElement('canvas'); P.width = P.height = 420; const g = P.getContext('2d');
+  g.fillStyle = '#9f9378'; g.fillRect(0, 0, 420, 420);
+  for (let i = 0; i < 70; i++) { const x = Math.random() * 420, y = Math.random() * 420, r = 30 + Math.random() * 110, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const c = Math.random() < 0.55 ? '70,52,30' : '210,196,160'; gr.addColorStop(0, `rgba(${c},${0.05 + Math.random() * 0.07})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '60,45,25' : '230,220,190'},${Math.random() * 0.12})`; g.lineWidth = 0.6; const x = Math.random() * 420, y = Math.random() * 420, a = Math.random() * 6.28, l = 3 + Math.random() * 10; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } // fibres
+  const im = g.getImageData(0, 0, 420, 420); for (let i = 0; i < im.data.length; i += 4) { const n = (Math.random() - 0.5) * 16; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
+  for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(60,40,20,${0.04 + Math.random() * 0.05})`; g.beginPath(); g.arc(Math.random() * 420, Math.random() * 420, 1 + Math.random() * 3, 0, 7); g.fill(); } // flecks
+  const M = document.createElement('canvas'); M.width = M.height = 160; const m = M.getContext('2d');
+  m.fillStyle = '#fff'; m.fillRect(0, 0, 160, 160);
+  m.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 260; i++) { m.fillStyle = `rgba(0,0,0,${0.3 + Math.random() * 0.7})`; m.beginPath(); m.arc(Math.random() * 160, Math.random() * 160, Math.random() * 1.8, 0, 7); m.fill(); } // ink that didn't take
+  for (let i = 0; i < 6; i++) { m.fillStyle = 'rgba(0,0,0,0.35)'; m.fillRect(Math.random() * 160, Math.random() * 160, 20 + Math.random() * 50, 1 + Math.random() * 2); }
+  const root = document.documentElement.style;
+  root.setProperty('--paper', `url(${P.toDataURL('image/jpeg', 0.85)})`); root.setProperty('--stampmask', `url(${M.toDataURL()})`);
+}
 
 /* ---------- small sounds (only once the page may play audio) ---------- */
 function mnBlip(f = 1400, g = 0.025, d = 0.05) {
