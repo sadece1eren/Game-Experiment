@@ -1624,11 +1624,21 @@ const AudioCtx = window.AudioContext || window.webkitAudioContext;
 const actx = new AudioCtx();
 const masterGain = actx.createGain();
 masterGain.gain.value = 0.9 * settings.vol;
+// master: a lowpass that is normally wide open (a scare can close it, like your ears blocking), a gentle compressor
+// that doesn't pump the whole mix down every time something loud happens, and a limiter so nothing ever clips
+const masterLP = actx.createBiquadFilter(); masterLP.type = 'lowpass'; masterLP.frequency.value = 20000; masterLP.Q.value = 0.5;
 const masterComp = actx.createDynamicsCompressor();
-masterComp.threshold.value = -16; masterComp.knee.value = 10; masterComp.ratio.value = 4;
-masterComp.attack.value = 0.003; masterComp.release.value = 0.25;
-masterGain.connect(masterComp);
-masterComp.connect(actx.destination);
+masterComp.threshold.value = -12; masterComp.knee.value = 12; masterComp.ratio.value = 3;
+masterComp.attack.value = 0.012; masterComp.release.value = 0.4;
+const masterLimit = actx.createDynamicsCompressor();
+masterLimit.threshold.value = -1.5; masterLimit.knee.value = 0; masterLimit.ratio.value = 20; masterLimit.attack.value = 0.001; masterLimit.release.value = 0.1;
+masterGain.connect(masterLP); masterLP.connect(masterComp); masterComp.connect(masterLimit);
+masterLimit.connect(actx.destination);
+// browsers suspend audio when the tab loses focus or the device sleeps; bring it straight back
+function keepAudioAlive() { if (actx.state !== 'running' && actx.state !== 'closed' && (typeof gameStarted === 'undefined' || gameStarted)) actx.resume().catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAudioAlive(); });
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, keepAudioAlive, { passive: true }));
+setInterval(keepAudioAlive, 2000);
 
 function makeImpulse(seconds, decay) {
   const len = Math.floor(actx.sampleRate * seconds);
@@ -1689,11 +1699,16 @@ const meterTap = actx.createGain(); meterTap.gain.value = 1;
 let meterSkip = 0;
 function ambientOnly(...names) { names.forEach(n => { const f = window[n]; if (typeof f !== 'function') return; window[n] = function (...a) { meterSkip++; try { return f.apply(this, a); } finally { meterSkip--; } }; }); }
 /* Output routing: optional 3D panner, dry level, reverb send */
+const hrtfRecent = [];
 function routeOut(node, { pos = null, dry = 1, wet = 0.3, ref = 4, rolloff = 1.1 } = {}) {
   let src = node;
   if (pos) {
     const p = actx.createPanner();
-    p.panningModel = 'HRTF';
+    // 3D HRTF costs about six times as much as plain panning: only for close sounds, a few at a time.
+    // Too many at once overloads the audio thread, which is what made the sound crackle and drop out.
+    const now = actx.currentTime, close = typeof camera !== 'undefined' && camera.position.distanceTo(pos) < 14;
+    while (hrtfRecent.length && hrtfRecent[0] < now - 1.2) hrtfRecent.shift();
+    if (close && hrtfRecent.length < 6) { p.panningModel = 'HRTF'; hrtfRecent.push(now); } else p.panningModel = 'equalpower';
     p.distanceModel = 'inverse';
     p.refDistance = ref; p.rolloffFactor = rolloff; p.maxDistance = 400;
     p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z;
@@ -2327,15 +2342,15 @@ function updateAmbience(dt, danger, indoors) {
   if (!ambience.droneGain) return;
   dangerLevel += (danger - dangerLevel) * Math.min(1, dt * 1.5);
   const t = actx.currentTime;
-  const duck = nowSec < voiceDuckUntil ? 0.35 : 1; // everything else drops back while one of them speaks
+  const duck = nowSec < voiceDuckUntil ? 0.62 : 1; // everything else steps back (gently) while one of them speaks
   ambience.droneGain.gain.setTargetAtTime((0.12 + dangerLevel * 0.2) * (duck < 1 ? 0.6 : 1), t, 0.5);
   ambience.dangerHi.gain.setTargetAtTime(dangerLevel * 0.035, t, 0.4);
   ambience.dangerBed.gain.setTargetAtTime(dangerLevel * 0.09, t, 0.4);
   // rain: louder with the storm, drumming on the roof in the car, muffled through walls
   const roof = inCar && carCockpit;
-  ambience.rainGain.gain.setTargetAtTime(rainLevel * (inAsylumNow ? 0.12 : roof ? 0.34 : 0.26) * duck, t, duck < 1 ? 0.15 : 1.2);
+  ambience.rainGain.gain.setTargetAtTime(rainLevel * (inAsylumNow ? 0.12 : roof ? 0.34 : 0.26) * duck, t, duck < 1 ? 0.4 : 1.4);
   ambience.rainLP.frequency.setTargetAtTime(inAsylumNow ? 500 : indoors ? 900 : roof ? 2200 : 7000, t, 0.3);
-  ambience.windGain.gain.setTargetAtTime((inAsylumNow ? 0.05 : 0.16 + windGust * 0.06) * duck, t, duck < 1 ? 0.15 : 1);
+  ambience.windGain.gain.setTargetAtTime((inAsylumNow ? 0.05 : 0.16 + windGust * 0.06) * duck, t, duck < 1 ? 0.4 : 1.2);
   if (asylumAudio.buzz) {
     // fluorescent hum: loud under a working tube, gone when the power is
     let nearTube = 99;
@@ -8445,7 +8460,37 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 // the upper arm: from the end of the sleeve back to the shoulder of whoever is sitting there
 const upperSleeves = wheelHands.map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.064, 1, 10), sleeveMat); m.visible = false; bodyRoot.add(m); return m; });
 const _usA = new THREE.Vector3(), _usB = new THREE.Vector3(), _usQ = new THREE.Quaternion(), _usUp = new THREE.Vector3(0, 1, 0);
+// the driver's real shoulders, in the car body's space: from whoever is actually in the driver's seat (you or a
+// friend), so the arms on the wheel join the body instead of reaching back to a guessed point behind the seat
+const _shL = new THREE.Vector3(), _shR = new THREE.Vector3(), _shTmp = new THREE.Vector3();
+function driverShoulders() {
+  let s = null;
+  if ((inCar && carSeat === 'driver') || (me.seatedIn === 'driver' && playerGroup.visible)) s = me;
+  else otherPlayers.forEach(p => { if (!s && p.inCar && p.carSeat === 'driver' && p.seated) s = p; });
+  if (s && s.leftArm && s.group.parent) {
+    bodyRoot.updateMatrixWorld();
+    s.leftArm.getWorldPosition(_shL); s.rightArm.getWorldPosition(_shR); bodyRoot.worldToLocal(_shL); bodyRoot.worldToLocal(_shR);
+    if (Math.abs(_shL.z - SEAT.driver.z) < 0.6 && Math.abs(_shL.y - 1.9) < 0.6) { rigLookFrom(s); return true; }   // sane: the model really is in the seat
+  }
+  // nobody seated there (films, or the model isn't placed yet): where a seated driver's shoulders are
+  _shL.set(DRV_X + 0.2, 1.88, SEAT.driver.z + 0.1); _shR.set(DRV_X - 0.2, 1.88, SEAT.driver.z + 0.1);
+  rigLookFrom(me); return false;
+}
+// the hands and sleeves on the wheel wear the driver's jacket and skin (they used to always wear yours)
+let rigLookOf = null;
+function rigLookFrom(s) {
+  if (rigLookOf === s || !s || !s.mats) return; rigLookOf = s;
+  const jacket = s === me ? sleeveMat : s.mats.jacket, skin = s === me ? skinMat : s.mats.skin;
+  upperSleeves.forEach(u => { u.material = jacket; });
+  wheelHands.forEach(hd => hd.rig.traverse(o => { if (!o.isMesh) return;
+    if (o.userData.rigRole === undefined) o.userData.origMat = o.material;
+    if (o.userData.rigRole === undefined) o.userData.rigRole = o.material === sleeveMat || o.material === cuffMat ? 'sleeve' : o.material === skinMat || o.material === knuckleMat ? 'skin' : 'other';
+    if (o.userData.rigRole === 'sleeve') o.material = s === me ? (o.userData.origMat || o.material) : jacket;
+    if (o.userData.rigRole === 'skin') o.material = s === me ? (o.userData.origMat || o.material) : skin;
+  }));
+}
 function poseWheelHands(rot) {
+  driverShoulders();
   steeringWheel.updateMatrix(); _whInv.copy(steeringWheel.matrix).invert();
   const dt = Math.min(0.1, Math.max(0, nowSec - lastWheelT)); lastWheelT = nowSec;
   const vel = dt > 0 ? (rot - lastWheelRot) / dt : 0; lastWheelRot = rot;
@@ -8477,7 +8522,8 @@ function poseWheelHands(rot) {
     const onLeft = Math.cos(arm.base) > 0;
     const rr = 0.19 + lift * 0.035, rx = Math.cos(a) * rr, ry = Math.sin(a) * rr;
     // the shoulder on the same side as the hand, in the wheel's own space
-    _whS.set(DRV_X + (onLeft ? 0.2 : -0.2), 1.82, -0.42).applyMatrix4(_whInv);
+    const sh = (_shL.x > _shR.x) === onLeft ? _shL : _shR;               // the shoulder on that side
+    _whS.copy(sh).applyMatrix4(_whInv);
     _whZ.set(_whS.x - rx, _whS.y - ry, _whS.z - lift * 0.05).normalize();  // forearm runs back toward the shoulder
     _whX.set(-Math.sin(a), Math.cos(a), 0);                                 // knuckles along the rim
     _whY.crossVectors(_whZ, _whX).normalize(); _whX.crossVectors(_whY, _whZ).normalize();
@@ -8488,7 +8534,7 @@ function poseWheelHands(rot) {
     const us = upperSleeves[idx]; us.visible = arm.rig.visible && !(carSeat === 'driver' && carCockpit);
     if (us.visible) {
       arm.rig.updateMatrix(); _usA.set(0, 0, 0.56).applyMatrix4(arm.rig.matrix).applyMatrix4(steeringWheel.matrix);
-      _usB.set(DRV_X + (onLeft ? 0.2 : -0.2), 1.82, -0.42);
+      _usB.copy(sh);
       const len = _usA.distanceTo(_usB); us.position.copy(_usA).add(_usB).multiplyScalar(0.5); us.scale.set(1, len, 1);
       _usQ.setFromUnitVectors(_usUp, _usB.clone().sub(_usA).normalize()); us.quaternion.copy(_usQ);
     }
@@ -9193,9 +9239,24 @@ function carRectHitsBox(cx, cz, h, y0, y1, b) {
   if (Math.abs(dx * fx + dz * fz) > CAR_HALF_L + Math.abs(fx) * bhx + Math.abs(fz) * bhz) return false;
   return true;
 }
+// places a car has no business being: inside or against any building, the asylum's fenced grounds, the quay and piers.
+// Checked at the centre and all four corners, so the nose can't wedge itself into a doorway and get stuck.
+function noDriveAt(x, z) {
+  if (x > AX - 26 && x < AX + 26 && z > AZ - 20.5 && z < AZ + 15) return true;            // the asylum, its steps and porch
+  if (typeof FENCE !== 'undefined' && x > FENCE.x0 - 0.5 && x < FENCE.x1 + 0.5 && z > FENCE.z0 - 0.5 && z < FENCE.z1 + 0.5) return true; // its grounds
+  if (x > 299 && z > 118 && z < 162) return true;                                           // Verity Landing: hut, quay, piers
+  if (Math.abs(x) < 7.2 && Math.abs(z) < 7.2) return true;                                  // the stone house
+  if (typeof inManor === 'function' && MANOR.inside({ x, y: MANOR.o.y + 1, z }, -11, -8.5, 11, 8, -5, 9)) return true;
+  if (typeof inStation === 'function' && STATION.inside({ x, y: STATION.o.y + 1, z }, -20.5, -10.5, 21, 12.5, -5, 12)) return true;
+  for (const [cx, cz] of cottageCenters) if (Math.abs(x - cx) < 4.4 && Math.abs(z - cz) < 4.4) return true;
+  return false;
+}
 function carHits(x, z, h) {
   if (Math.abs(x) > PLAY_LIMIT || Math.abs(z) > PLAY_LIMIT) return true;
-  if (Math.abs(x - AX) < 24.5 && z - AZ > -19 && z - AZ < 14) return true; // the asylum's steps and walls
+  { const fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
+    const already = noDriveAt(carGroup.position.x, carGroup.position.z); // already in one (an old save): let it drive out
+    if (!already && noDriveAt(x, z)) return true;
+    if (!already) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (noDriveAt(x + fx * CAR_HALF_L * a + rx * CAR_HALF_W * b, z + fz * CAR_HALF_L * a + rz * CAR_HALF_W * b)) return true; }
   const y = groundY(x, z);
   const y0 = y + 0.4, y1 = y + 2.3;
   for (let i = 0; i < collisionBoxes.length; i++) {
@@ -9522,6 +9583,7 @@ function exitCar() {
 
 // Sit a survivor model in a seat (or stand it back up with seat = null)
 function seatBody(s, seat) {
+  s.seatedIn = seat || null;
   const knees = (v) => { if (s.leftKnee) { s.leftKnee.rotation.x = v; s.rightKnee.rotation.x = v; } };
   if (!seat) { if (s.group.parent === playerGroup) { playerGroup.scale.setScalar(1); playerGroup.quaternion.identity(); }
     s.group.position.set(0, 0, 0); s.group.rotation.set(0, 0, 0); s.group.scale.setScalar(1); s.leftLeg.rotation.x = s.rightLeg.rotation.x = 0; s.leftArm.rotation.x = s.rightArm.rotation.x = 0; s.leftArm.visible = s.rightArm.visible = true; knees(0); if (s.spine) s.spine.position.y = 0.88; return; }
@@ -12539,7 +12601,7 @@ const HALLUCINATIONS = {
   // arm: the next time you spin round fast, something is standing right there for a frame
   behind: () => { halluArmed = 90; return true; },
   // the rain stops in the air and every sound goes away. then one knock.
-  freeze: () => { if (inAsylumNow) return false; halluFreeze = 2.6; masterGain.gain.setTargetAtTime(0.02, actx.currentTime, 0.05); return true; },
+  freeze: () => { if (inAsylumNow) return false; halluFreeze = 2.6; earsBlock(true); setTimeout(() => earsBlock(false), 3200); return true; }, // muffled, like your ears popped: not a dropout
   // two frames of his face across the whole picture, so fast you aren't sure you saw it
   face: () => {
     const el = document.getElementById('jumpscare'); el.style.backgroundImage = `url(${FACE_DATA.amajounArt})`;
@@ -12569,7 +12631,7 @@ function updateHallucinations(dt) {
   // timers for the ones already running
   if (halluFreeze > 0) {
     halluFreeze -= dt;
-    if (halluFreeze <= 0) { masterGain.gain.setTargetAtTime(0.9 * settings.vol, actx.currentTime, 0.02); sfxKnock(camera.position.clone().add(new THREE.Vector3(Math.sin(yaw) * 3, 0, Math.cos(yaw) * 3)), 1); }
+    if (halluFreeze <= 0) { earsBlock(false); sfxKnock(camera.position.clone().add(new THREE.Vector3(Math.sin(yaw) * 3, 0, Math.cos(yaw) * 3)), 1); }
   }
   if (halluHUD > 0) { halluHUD -= dt; if (halluHUD <= 0) { const t = document.getElementById('obj-task'); t.textContent = ''; refreshObjective(); } }
   if (halluDouble) {
@@ -12601,6 +12663,13 @@ function updateHallucinations(dt) {
     for (let tries = 0; tries < 4; tries++) { if (HALLUCINATIONS[keys[Math.floor(Math.random() * keys.length)]]()) break; }
     halluT = 240 + Math.random() * 300;
   }
+}
+
+// a scare that blocks your ears for a moment: the world goes dull and far away, then comes back
+function earsBlock(on) {
+  const t = actx.currentTime;
+  masterLP.frequency.cancelScheduledValues(t); masterLP.frequency.setTargetAtTime(on ? 420 : 20000, t, on ? 0.06 : 0.25);
+  masterGain.gain.cancelScheduledValues(t); masterGain.gain.setTargetAtTime(0.9 * settings.vol * (on ? 0.55 : 1), t, on ? 0.06 : 0.2);
 }
 
 
@@ -12772,7 +12841,7 @@ function updateCutscene(dt) {
     bodyRoot.getWorldQuaternion(_carQ);
     _eul.set(-0.16 + Math.sin(t * 0.9) * 0.01, Math.PI + 0.5 + Math.sin(t * 0.5) * 0.03, 0.01); _lookQ.setFromEuler(_eul);
     camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 62;
-    playerGroup.visible = true; seatBody(me, 'driver'); placeSeated(playerGroup, 'driver');
+    playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver');
   } else if (t < DRIVE_END) {  // C2: the driver's eyes. Someone in the road.
     playerGroup.visible = false;
     bodyRoot.updateMatrixWorld();
@@ -12797,7 +12866,7 @@ function updateCutscene(dt) {
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
   // in the car: hands on the wheel, rain on the glass
   const inside = t >= 18.5 && t < DRIVE_END;
-  wheelHands.forEach(hd => { hd.rig.visible = t >= 21 && inside; });
+  wheelHands.forEach(hd => { hd.rig.visible = inside; });
   windRain.visible = inside;
   if (inside) updateWindscreenRain(dt, wiperAngles);
   updateSideRain(dt, inside);
@@ -12864,7 +12933,7 @@ function updatePrologue(dt, t) {
     _eul.set(-0.12 - k * 0.05 + Math.sin(t * 0.8) * 0.008, Math.PI + 0.62 - k * 0.5, 0.01); _lookQ.setFromEuler(_eul);
     camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 60;
     playerGroup.position.copy(carGroup.position);
-    playerGroup.visible = true; seatBody(me, 'driver'); placeSeated(playerGroup, 'driver');
+    playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver');
   }
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const inside = t >= 45;
@@ -13218,17 +13287,67 @@ const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 const gpt = (x, z, h = 0) => new THREE.Vector3(x, groundY(x, z) + h, z);
 
 /* ---------- the cast ---------- */
-function castLooks() {
-  const out = [{ look: LOOK, name: displayName() }];
-  otherPlayers.forEach((p, k) => { if (out.length < 4) out.push({ look: decodeLook(p.lk) || { g: 'm', jacket: 0x4a3c2a, legs: 0x1f2633, hair: 0x241a13, skin: 0xb8917a }, name: p.nm || k }); });
+// The cast is whoever is actually there: everyone within reach of where the film happens, each starting where they
+// really are (on foot) or at their own car door (if they drove up), or still in their seat when the film is about the car.
+const CAST_RANGE = 70;
+function castLooks(stage) {
+  const out = [], near = q => !stage || q.distanceTo(stage) < CAST_RANGE;
+  const me0 = inCar ? carGroup.position : playerGroup.position;
+  if (!isDead && near(me0)) out.push({ look: LOOK, name: displayName(), pos: me0.clone(), inCar, seat: carSeat });
+  otherPlayers.forEach((p, k) => { if (out.length >= 4 || p.dead) return; const q = p.inCar ? carGroup.position : p.model.position; if (!near(q)) return;
+    out.push({ look: decodeLook(p.lk) || { g: 'm', jacket: 0x4a3c2a, legs: 0x1f2633, hair: 0x241a13, skin: 0xb8917a }, name: p.nm || k, pos: q.clone(), inCar: !!p.inCar, seat: p.carSeat }); });
   return out;
 }
-function makeActors() {
-  return castLooks().map((c, i) => { const s = buildSurvivor(c.look.jacket); applyLook(s, c.look); scene.add(s.group); return { s, i, name: c.name, speed: 0, pose: null, poseK: 0, look: 0, torch: false, last: null }; });
+function makeActors(stage) {
+  return castLooks(stage).map((c, i) => { const s = buildSurvivor(c.look.jacket); applyLook(s, c.look); scene.add(s.group); return { s, i, name: c.name, real: c, speed: 0, pose: null, poseK: 0, look: 0, torch: false, last: null }; });
+}
+// where someone in a seat gets out: beside their own door, on the ground
+const _door = new THREE.Vector3();
+function carDoorSpot(seat) {
+  const S0 = SEAT[seat] || SEAT.driver; bodyRoot.updateMatrixWorld();
+  _door.set(Math.sign(S0.x || 1) * 1.45, 0, S0.z).applyMatrix4(bodyRoot.matrixWorld); _door.y = groundY(_door.x, _door.z); return _door.clone();
+}
+// after the film's own setup has put everyone on their marks: start each actor where that person really is,
+// and walk (or jog) them onto the mark during the opening; anyone in the car stays in it if the film is about the car
+function blockActors(A, D) {
+  A.forEach(a => {
+    const g = a.s.group; a.mark = g.position.clone(); a.markRot = g.rotation.y;
+    const R = a.real; if (!R) return;
+    if (R.inCar && D.carOk) { a.seated = R.seat || 'driver'; seatBody(a.s, a.seated); placeSeated(g, a.seated); return; }
+    let start = R.inCar ? carDoorSpot(R.seat) : R.pos.clone();
+    if (R.inCar) a.fromCar = true;
+    start.y = groundY(start.x, start.z) + Math.max(0, start.y - groundY(start.x, start.z));
+    let d = start.distanceTo(a.mark);
+    if (d > 45) { const dir = start.clone().sub(a.mark).setY(0).normalize(); start = a.mark.clone().addScaledVector(dir, 12); start.y = groundY(start.x, start.z); d = 12; } // came from that way
+    if (d < 1) return;
+    g.position.copy(start); a.last = start.clone(); g.rotation.y = Math.atan2(-(a.mark.x - start.x), -(a.mark.z - start.z));
+    a.walk = { from: start, to: a.mark.clone(), t1: Math.min(D.len * 0.45, Math.max(0.8, d / (d > 9 ? 3.4 : 1.5))) };
+  });
+}
+function autoWalk(A, t, dt) {
+  A.forEach(a => {
+    if (a.seated) { placeSeated(a.s.group, a.seated); return; }
+    if (a.fromCar && t > 0.05) once('door' + a.i, () => sfxCarDoor('out', a.s.group.position.clone(), false));
+    const W = a.walk; if (!W || a.pathT === t) return;            // a scripted path is moving them right now
+    if (t >= W.t1 + 0.2) { a.walk = null; return; }
+    const k = ease(t / W.t1), g = a.s.group, prev = g.position.clone();
+    g.position.copy(W.from).lerp(W.to, k); g.position.y = groundY(g.position.x, g.position.z) + Math.max(0, W.to.y - groundY(W.to.x, W.to.z)) * k;
+    const v = prev.distanceTo(g.position) / Math.max(dt, 1e-3);
+    if (t < W.t1) { a.speed = v; g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(-(W.to.x - W.from.x), -(W.to.z - W.from.z)), 0.2); }
+    else g.rotation.y = lerpAngle(g.rotation.y, a.markRot, 0.15);
+    a.last = g.position.clone();
+  });
 }
 function makeBerkhanActor() { const b = buildBerkhan(); b.pitch = 0.9 + Math.random() * 0.2; b.breathe = 0; b.walk = 0; b.tails = b.tails || []; scene.add(b.group); return b; }
 // move an actor along a list of points between times t0 and t1 (eased), facing the way it goes
 function actorPath(a, pts, t, t0, t1, easeIt = true) {
+  if (a.s) {
+    if (a.seated) return 0;
+    if (t < t0) return 0;                                         // not yet: they stay where they are (or keep walking in)
+    a.pathFrom = a.pathFrom || {};
+    if (!a.pathFrom[t0]) { a.pathFrom[t0] = a.s.group.position.clone(); a.walk = null; }
+    pts = [a.pathFrom[t0], ...pts.slice(1)]; a.pathT = t;
+  }
   const k0 = Math.max(0, Math.min(1, (t - t0) / (t1 - t0))), k = easeIt ? ease(k0) : k0;
   let total = 0; const seg = []; for (let i = 0; i < pts.length - 1; i++) { const d = pts[i].distanceTo(pts[i + 1]); seg.push(d); total += d; }
   let d = k * total, i = 0; while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; }
@@ -13241,7 +13360,7 @@ function actorPath(a, pts, t, t0, t1, easeIt = true) {
   a.last = g.position.clone();
   return v;
 }
-function faceTo(a, p, k = 0.15) { const g = a.s ? a.s.group : a.group; g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(-(p.x - g.position.x), -(p.z - g.position.z)), k); }
+function faceTo(a, p, k = 0.15) { if (a.seated || (a.walk && chapCut && chapCut.t < a.walk.t1)) return; const g = a.s ? a.s.group : a.group; g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(-(p.x - g.position.x), -(p.z - g.position.z)), k); }
 function place(a, p, faceP) { const g = a.s ? a.s.group : a.group; g.position.copy(p); a.last = p.clone(); if (faceP) g.rotation.y = Math.atan2(-(faceP.x - p.x), -(faceP.z - p.z)); }
 // a little ring of positions around a point, one for each actor
 function ring(c, r, i, n, a0 = 0) { const a = a0 + (i - (n - 1) / 2) * 0.7; return gpt(c.x + Math.sin(a) * r, c.z + Math.cos(a) * r); }
@@ -13365,7 +13484,7 @@ CUTS[CH.STATION] = () => {
 };
 CUTS[CH.ROAD] = () => {
   const S = STATION, carP = carGroup.position.clone(), door = S.w(0, SFY, -10);
-  return { len: 12,
+  return { len: 12, stage: carP, carOk: true,
     shots: [[0, 4.5, carP.clone().add(new THREE.Vector3(6, 2, 4)), door.clone().setY(door.y + 1.5), carP.clone().add(new THREE.Vector3(4, 1.6, 6)), carP.clone().setY(carP.y + 1.2), 55],
       [4.5, 8.5, S.w(2, 1.5, -15), S.w(0, 2, -8), S.w(3, 1.2, -16), S.w(0, 2.2, -8), 50],
       [8.5, 12, carP.clone().add(new THREE.Vector3(-3, 2.5, -6)), carP.clone().setY(carP.y + 1), carP.clone().add(new THREE.Vector3(-5, 3.5, -9)), carP.clone().setY(carP.y + 1), 52]],
@@ -13375,7 +13494,7 @@ CUTS[CH.ROAD] = () => {
       A.forEach((a, i) => { const dst = carP.clone().add(new THREE.Vector3((i % 2 ? 1 : -1) * 1.4, 0, (i < 2 ? 0.3 : -1.1))); a.speed = actorPath(a, [door.clone().add(new THREE.Vector3(i * 0.7, 0, -1)), dst], t, 0.2, 4.4) / Math.max(dt, 1e-3); a.torch = 0; if (t > 4.4) a.s.group.visible = t < 8.5; });
       chapCut.berk.forEach((B, k) => { B.group.visible = t > 4.8; if (t > 4.8) { actorPath(B, [door, door.clone().add(new THREE.Vector3((k ? 3 : -3), 0, -8))], t, 4.8 + k * 0.4, 8.4 + k * 0.4, false); B.walk += dt * 13; B.sprint = true; sprintPose(B, dt, 20); } });
       if (t > 5) once('s', () => berkhanScream(chapCut.berk[0], 0.9, true));
-      if (t > 8.6) once('car', () => { sfxCarDoor('in', carP, false); setTimeout(() => sfxCarDoor('in', carP, false), 300); if (!headlightsOn) setHeadlights(true); });
+      if (t > 8.6 && A.some(a => !a.seated)) once('car', () => { sfxCarDoor('in', carP, false); setTimeout(() => sfxCarDoor('in', carP, false), 300); if (!headlightsOn) setHeadlights(true); });
     } };
 };
 CUTS[CH.ASYLUM] = () => {
@@ -13435,9 +13554,12 @@ function playChapterCut(ch, prev) {
   chapCut = { ch, prev, t: 0, fx: [], berk: [], def: null, saved: { flash: flashlightOn, fov: camera.fov } };
   cineDone.clear();
   cutsceneActive = true;
-  chapCut.actors = makeActors();
   chapCut.def = def();
-  chapCut.def.setup(chapCut.actors);
+  const D0 = chapCut.def, stage = D0.stage || D0.shots[0][3];
+  chapCut.actors = makeActors(stage);
+  D0.setup(chapCut.actors);
+  blockActors(chapCut.actors, D0);
+  if (inCar && carSeat === 'driver') { car.speed = 0; car.accel = 0; } // the car waits while the film plays
   document.documentElement.classList.add('cinema');
   document.getElementById('cine').style.display = 'block';
   setDom('cine-black', 'opacity', '0');
@@ -13465,6 +13587,7 @@ function updateChapterCut(dt) {
   setDom('cine-black', 'opacity', near < 0.12 ? (1 - near / 0.12).toFixed(2) : '0');
   const cap = D.captions.find(c => t >= c[0] && t < c[1]); cineCaption(cap ? T(cap[2]) : '');
   D.update(t, dt, C.actors);
+  autoWalk(C.actors, t, dt);
   // an actor walking into the lens is cut out of the frame (no head filling half the shot)
   C.actors.forEach(a => {
     const ap = a.s.group.position; _cu.set(ap.x, ap.y + 1.1, ap.z);
@@ -13474,7 +13597,7 @@ function updateChapterCut(dt) {
     const inLens = dc < 1.9 || (along > 0 && along < dcl - 0.8 && dl > 1.2 && off < 0.55 && dc < 3.2);
     a.s.group.visible = !inLens;
   });
-  C.actors.forEach(a => animateSurvivor(a.s, dt, Math.min(7, a.speed || 0), { torch: a.torch, pose: a.pose, poseK: a.poseK, look: a.look, lookUp: a.lookUp }));
+  C.actors.forEach(a => { if (!a.seated) animateSurvivor(a.s, dt, Math.min(7, a.speed || 0), { torch: a.torch, pose: a.pose, poseK: a.poseK, look: a.look, lookUp: a.lookUp }); });
   C.berk.forEach(B => { berkhanIdle(B, dt); });
   updateCutFx(dt);
   // our own film lighting: key, fill and rim around whoever the shot is on (warm indoors, cold outside)
