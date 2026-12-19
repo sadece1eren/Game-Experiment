@@ -1,4 +1,9 @@
 <!DOCTYPE html>
+<!--
+  Berkhan: The Game
+  Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
+  This source code is proprietary and confidential. Unauthorized copying, modification, distribution, or use of this software, via any medium, is strictly prohibited without prior written permission from the copyright holder.
+-->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -11,7 +16,7 @@
   <title>Berkhan: The Game</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Reenie+Beanie&family=Special+Elite&family=VT323&family=Barlow+Condensed:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Reenie+Beanie&family=Special+Elite&family=VT323&family=Barlow+Condensed:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <style>
     :root {
       --ink: #050605;
@@ -316,28 +321,35 @@
     #title .big span { color: var(--blood); }
     #death .big { color: var(--blood-hot); }
     #death { background: rgba(20, 0, 0, 0.88); }
-    #ending { background: linear-gradient(#000 0%, #1a1a20 60%, #59524a 100%); overflow: hidden; }
+    #ending { background: #000; overflow: hidden; }
+    #ending .sub { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 19px; line-height: 1.65; color: #b9b2a4; max-width: 640px; }
+    #ending .sub i { color: #e4ddcc; }
+    #ending .big { font-family: 'IM Fell English SC', Georgia, serif; }
     /* the credits: the epilogue first, then a slow roll like the end of a film, with the night's timeline */
     #ending .end-intro { display: flex; flex-direction: column; align-items: center; transition: opacity 2.5s, transform 9s ease-out; }
     #ending.rolling .end-intro { opacity: 0; transform: translateY(-4vh); pointer-events: none; }
     #ending .roll-wrap { position: absolute; left: 0; right: 0; top: 0; height: 88vh; overflow: hidden; opacity: 0; transition: opacity 2.5s; pointer-events: none; }
     #ending .roll-wrap::before, #ending .roll-wrap::after { content: ''; position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
     #ending .roll-wrap::before { top: 0; height: 18vh; background: linear-gradient(#000, rgba(0,0,0,0)); }
-    #ending .roll-wrap::after { bottom: 0; height: 16vh; background: linear-gradient(rgba(72,67,61,0), #48433d); }
+    #ending .roll-wrap::after { bottom: 0; height: 16vh; background: linear-gradient(rgba(0,0,0,0), #000); }
     #ending.rolling .roll-wrap { opacity: 1; }
     #ending .roll { position: absolute; left: 0; right: 0; top: 100%; display: flex; flex-direction: column; align-items: center; padding: 0 16px; }
     #ending.rolling .roll { animation: creditRoll 70s linear forwards; }
     #ending.fastroll .roll { animation-duration: 6s !important; }
     @keyframes creditRoll { to { transform: translateY(calc(-100% - 34vh)); } }
-    .roll .r-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: clamp(38px, 6vw, 72px); letter-spacing: 0.32em; padding-left: 0.32em; color: #cfc8b8; text-shadow: 0 0 30px rgba(194,58,38,0.3); }
+    .roll .r-title { font-family: 'IM Fell English SC', Georgia, serif; font-size: clamp(44px, 7vw, 86px); letter-spacing: 0.22em; padding-left: 0.22em; color: #ddd5c3; text-shadow: 0 0 40px rgba(194,58,38,0.25); }
+    .roll .r-title::after { content: ''; display: block; width: 120px; height: 1px; margin: 18px auto 0; background: linear-gradient(90deg, transparent, #8a2a1e, transparent); }
     .roll .r-sub { font-family: var(--title); font-size: 12px; letter-spacing: 0.6em; padding-left: 0.6em; color: #8a857a; margin: 10px 0 13vh; }
-    .roll h4 { font-family: var(--title); font-weight: normal; font-size: 12px; letter-spacing: 0.55em; padding-left: 0.55em; color: #b0362a; margin: 0 0 18px; }
+    .roll h4 { font-family: 'IM Fell English SC', Georgia, serif; font-weight: normal; font-size: 15px; letter-spacing: 0.5em; padding-left: 0.5em; color: #a8352a; margin: 0 0 22px; }
     .roll .r-sec { margin-bottom: 11vh; width: min(520px, 100%); }
-    .roll .r-line { display: flex; gap: 14px; align-items: baseline; font-size: 15px; color: var(--bone); line-height: 2.1; }
-    .roll .r-line .l { flex: 1; text-align: right; color: var(--ash); }
+    .roll .r-line { display: flex; gap: 18px; align-items: baseline; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; color: #e4ddcc; line-height: 1.9; }
+    .roll .r-line .l { flex: 1; text-align: right; color: #8f887b; font-family: 'IM Fell English SC', Georgia, serif; font-size: 16px; letter-spacing: 0.12em; }
+    .roll .r-line .r { font-style: italic; }
     .roll .r-line .r { flex: 1; text-align: left; }
     .roll .r-line.time .l { font-family: 'VT323', monospace; font-size: 20px; color: #c23a26; letter-spacing: 0.08em; }
-    .roll .r-p { font-size: 14px; color: var(--ash); line-height: 1.9; text-align: center; }
+    .roll .r-p { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 19px; color: #a59e90; line-height: 1.8; text-align: center; }
+    .roll .r-legal { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 13px; line-height: 1.6; color: #6f695e; max-width: 520px; text-align: center; margin-top: 26px; }
+    .roll .r-legal b { display: block; font-weight: 600; color: #a59e90; font-size: 14px; letter-spacing: 0.04em; margin-bottom: 6px; }
     .roll .r-p i { color: var(--bone); }
     .roll .r-end { display: flex; flex-direction: column; align-items: center; margin-top: 6vh; }
     .roll .r-end .credits-row { margin-top: 0; }
@@ -528,7 +540,7 @@
     @keyframes vmblink { 50% { opacity: 0.15; } }
     /* the voicemails: a phone in someone's hand, in a parked car, in the rain */
     #vm-phone { position: absolute; left: 50%; top: 50%; width: min(300px, 74vw); z-index: 3; pointer-events: none; opacity: 0; transition: opacity 1.2s; transform: translate(-50%, -52%); perspective: 900px; }
-    #vm-phone.on { opacity: 1; }
+    #vm-phone.on { opacity: 0; } /* the phone is a real object in the car now (cinePhone); the overlay stays hidden */
     #vm-phone .vm-glow { position: absolute; inset: -40%; background: radial-gradient(ellipse at center, rgba(150,175,210,0.16), rgba(150,175,210,0) 62%); }
     #vm-phone .vm-body { position: relative; border-radius: 26px; padding: 16px 18px 20px; background: linear-gradient(170deg, rgba(22,26,32,0.94), rgba(8,10,13,0.96)); border: 1px solid rgba(255,255,255,0.08);
       box-shadow: 0 30px 80px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.06); color: #cfd6de; font-family: 'Share Tech Mono', monospace; transform-origin: 50% 80%; }
@@ -867,6 +879,9 @@
     #title .m-item:hover em, #title .m-item.sel em { color: #c23526; }
     #title .m-srv { font-family: 'VT323', monospace; font-size: 18px; letter-spacing: 0.12em; } #title .m-rec { font-family: 'VT323', monospace; font-size: 20px; letter-spacing: 0.12em; }
     #title .m-foot { font-family: 'Special Elite', monospace; letter-spacing: 0.2em; }
+    #title .m-legal { position: absolute; right: 44px; bottom: 48px; text-align: right; font-family: 'Share Tech Mono', monospace; font-size: 9px; line-height: 1.5; letter-spacing: 0.04em; color: rgba(217,230,214,0.3); max-width: 430px; pointer-events: none; }
+    #title .m-legal b { display: block; font-weight: normal; color: rgba(217,230,214,0.45); letter-spacing: 0.12em; }
+    @media (max-height: 560px), (max-width: 700px) { #title .m-legal { font-size: 7px; bottom: 38px; right: 16px; max-width: 300px; } #title .m-legal span { display: none; } }
     #title .m-lang button { font-family: 'Special Elite', monospace; background: transparent; } #title .m-lang button.on { border-color: #c23526; color: #e8dcc0; }
     /* the character file */
     #creator { background: radial-gradient(ellipse at 50% 35%, #2a1f15 0%, #0d0906 55%, #000 85%); }
@@ -1008,6 +1023,7 @@
             <label>Music volume <input type="range" id="set-musvol" min="0" max="1" step="0.05"><span id="set-musvol-v"></span></label>
             <label>HUD size <input type="range" id="set-hud" min="0.7" max="1.8" step="0.05"><span id="set-hud-v"></span></label>
             <label>HUD margin <input type="range" id="set-safe" min="8" max="110" step="2"><span id="set-safe-v"></span></label>
+            <label>Graphics <select id="set-gfx"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select><span></span></label>
             <label>Render scale <input type="range" id="set-res" min="0.5" max="1" step="0.05"><span id="set-res-v"></span></label>
             <label>Dynamic resolution <select id="set-dynres"><option value="1">On</option><option value="0">Off</option></select><span></span></label>
             <label>Frame cap <select id="set-fps"><option value="0">Off</option><option value="60">60 fps</option><option value="30">30 fps</option></select><span></span></label>
@@ -1111,6 +1127,7 @@
       <div id="m-set-slot"></div>
       <div class="m-row"><button class="m-btn" data-back>Back</button></div>
     </section>
+    <div class="m-legal"><b>Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.</b><span>This source code is proprietary and confidential. Unauthorized copying, modification, distribution, or use of this software, via any medium, is strictly prohibited without prior written permission from the copyright holder.</span></div>
     <div class="m-foot"><span>A BRUH STUDIOS GAME</span><span class="m-lang"><button data-l="en">EN</button><button data-l="tr">TR</button></span><span class="only-desktop">Headphones recommended</span></div>
   </div>
 
@@ -1129,6 +1146,8 @@
           <label>HAIRCUT</label><div class="cr-opts small" id="cr-hs"></div>
           <label>HAIR</label><div class="cr-sw" id="cr-hair"></div>
           <label>SKIN</label><div class="cr-sw" id="cr-skin"></div>
+          <label>FACIAL HAIR</label><div class="cr-opts small" id="cr-fh"></div>
+          <label>EXTRA</label><div class="cr-opts small" id="cr-ex"></div>
           <label>SHOES</label><div class="cr-opts small" id="cr-sh"></div>
         </div>
       </div>
@@ -1144,7 +1163,7 @@
   <div class="card" id="ending">
     <div class="end-intro">
       <div class="big">05:12</div>
-      <div class="sub">You reach the tower and key the broadcast: <i>don't come here.</i> Dawn is grey over the trees.<br>Down the hill, every light in Saint Verity comes on at once. Somewhere in the fog, Amajoun has stopped calling.<br><br>For now.</div>
+      <div class="sub"><span>The broadcast goes out on every frequency the old transmitter can still reach:</span> <i>don't come here.</i><br><br><span>At first light the figures in the trees stop where they stand, one by one, like a radio losing its signal. Every one of them has his face. None of them was ever him.</span><br><br><span>Down the hill, every light in Saint Verity comes on at once. In the top window of the east tower, someone in an orderly's whites lifts a hand.</span><br><br><span>The county will say we left. The tape says otherwise.</span></div>
     </div>
     <div class="roll-wrap"><div class="roll" id="roll"></div></div>
     <div class="end-bar"><span class="end-skip" id="end-skip">SKIP CREDITS</span><span class="act" onclick="restartStory()">PLAY THE NIGHT AGAIN</span></div>
@@ -1346,8 +1365,10 @@ let ws = null;
 let isConnected = false;
 
 /* ---------- Settings (journal → Settings), remembered on this device ---------- */
-const settings = { sens: 1, bob: 1, bright: 1, fov: 72, vol: 1, hud: 1, res: 1, fps: 0, map: 1, safe: 34, xhair: 1, dynres: 1, music: 1, musVol: 0.6 };
+const settings = { sens: 1, bob: 1, bright: 1, fov: 72, vol: 1, hud: 1, res: 1, fps: 0, map: 1, safe: 34, xhair: 1, dynres: 1, music: 1, musVol: 0.6, gfx: -1 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('berkhan-settings') || '{}')); } catch (e) {}
+// Graphics quality: 0 low, 1 medium, 2 high, 3 ultra. -1 = not chosen yet: pick from the device.
+function gfxLevel() { return settings.gfx >= 0 ? settings.gfx : IS_TOUCH ? 0 : HI_SPEC ? 2 : 1; }
 function saveSettings() { try { localStorage.setItem('berkhan-settings', JSON.stringify(settings)); } catch (e) {} }
 
 /* ---------- Weather: the storm builds and eases off (the host decides, everyone follows) ---------- */
@@ -1481,8 +1502,8 @@ const TR = new Map(Object.entries({
   'click or press E': 'tıkla ya da E\'ye bas', 'TAP': 'DOKUN', 'Headphones recommended ·': 'Kulaklık önerilir ·', 'Q for journal and controls': 'Günlük ve kontroller için Q',
   'left thumb to move, right thumb to look': 'sol başparmakla yürü, sağ başparmakla bak', 'Turn your phone sideways.': 'Telefonunu yan çevir.', "It's worse in landscape.": 'Yatayda daha kötü.',
   'Field Journal': 'Saha Günlüğü', 'Carried': 'Üstündekiler', 'Documents': 'Belgeler', 'Settings': 'Ayarlar', 'Tonight': 'Bu Gece', 'Survivors': 'Hayatta Kalanlar',
-  'Look speed': 'Bakış hızı', 'Head bob': 'Kafa sallanması', 'Brightness': 'Parlaklık', 'Field of view': 'Görüş alanı', 'Volume': 'Ses', 'Music': 'Müzik', 'Music volume': 'Müzik sesi',
-  'Dawn': 'Şafak', 'as himself': 'kendisi olarak', 'TRANSCRIPT': 'DÖKÜM', 'END OF MESSAGES': 'MESAJ SONU', 'holding the camera': 'kamerayı tutan', 'beside them': 'yanında', 'documents found': 'belge bulundu',
+  'Look speed': 'Bakış hızı', 'Head bob': 'Kafa sallanması', 'Brightness': 'Parlaklık', 'Field of view': 'Görüş alanı', 'Volume': 'Ses', 'Graphics': 'Grafik', 'Medium': 'Orta', 'High': 'Yüksek', 'Ultra': 'Ultra', 'Music': 'Müzik', 'Music volume': 'Müzik sesi',
+  'Dawn': 'Şafak', 'as himself': 'kendisi olarak', 'TRANSCRIPT': 'DÖKÜM', 'FACIAL HAIR': 'SAKAL', 'EXTRA': 'EKSTRA', 'NONE': 'YOK', 'STUBBLE': 'KİRLİ SAKAL', 'BEARD': 'SAKAL', 'MOUSTACHE': 'BIYIK', 'GOATEE': 'KEÇİ SAKAL', 'GLASSES': 'GÖZLÜK', 'SCARF': 'ATKI', 'BACKPACK': 'SIRT ÇANTASI', 'SLICKED': 'GERİ TARANMIŞ', 'BOB': 'KÜT', 'BEANIE': 'BERE', 'UNDERCUT': 'UNDERCUT', 'END OF MESSAGES': 'MESAJ SONU', 'holding the camera': 'kamerayı tutan', 'beside them': 'yanında', 'documents found': 'belge bulundu',
   'time Berkhan took you': 'kez Berkhan seni aldı', 'times Berkhan took you': 'kez Berkhan seni aldı', 'batteries found': 'pil bulundu', 'THE GAME': 'OYUN',
   'THE NIGHT': 'GECE', 'STARRING': 'OYNAYANLAR', 'YOUR NIGHT': 'SENİN GECEN', 'SAINT VERITY': 'SAINT VERITY', 'SOUND': 'SES', 'BUILT WITH': 'YAPIM ARAÇLARI',
   'The night staff. The patients of the west ward.': 'Gece personeli. Batı koğuşunun hastaları.', 'Whoever was aboard the MERCY on the fifteenth.': 'On beşinde MERCY’de kim varsa.',
@@ -1631,7 +1652,13 @@ const TR = new Map(Object.entries({
   // ---- the endings and death ----
   'You reach the tower and key the broadcast:': 'Kuleye ulaşıyorsun ve yayın tuşuna basıyorsun:', "don't come here.": 'buraya gelmeyin.', 'Dawn is grey over the trees.': 'Ağaçların üstünde şafak gri.',
   'Down the hill, every light in Saint Verity comes on at once. Somewhere in the fog, Amajoun has stopped calling.': "Tepenin aşağısında Saint Verity'nin bütün ışıkları aynı anda yanıyor. Sisin içinde bir yerde Amajoun çağırmayı bıraktı.",
-  'For now.': 'Şimdilik.', 'PLAY THE NIGHT AGAIN': 'GECEYİ YENİDEN OYNA', 'TOOK YOU': 'SENİ ALDI', 'CLICK TO WAKE UP': 'UYANMAK İÇİN TIKLA', 'TAP TO WAKE UP': 'UYANMAK İÇİN DOKUN', 'You wake up on the stone house floor.': 'Taş evin zemininde uyanıyorsun.',
+  'For now.': 'Şimdilik.',
+  'The broadcast goes out on every frequency the old transmitter can still reach:': 'Yayın, eski vericinin hâlâ ulaşabildiği her frekansa gidiyor:',
+  'At first light the figures in the trees stop where they stand, one by one, like a radio losing its signal. Every one of them has his face. None of them was ever him.': 'İlk ışıkla birlikte ağaçların arasındaki suretler, sinyalini kaybeden bir radyo gibi, birer birer oldukları yerde duruyor. Hepsinin yüzü onun yüzü. Hiçbiri hiçbir zaman o değildi.',
+  "Down the hill, every light in Saint Verity comes on at once. In the top window of the east tower, someone in an orderly's whites lifts a hand.": "Tepenin aşağısında Saint Verity'nin bütün ışıkları aynı anda yanıyor. Doğu kulesinin en üst penceresinde, hastabakıcı beyazları giymiş biri elini kaldırıyor.",
+  'The county will say we left. The tape says otherwise.': 'İlçe gittiğimizi söyleyecek. Kaset başka bir şey söylüyor.',
+  'Down in the valley the figures stopped where they stood. Every one of them had his face.': 'Vadide suretler oldukları yerde durdu. Hepsinin yüzü onun yüzüydü.',
+  'Then every light in Saint Verity came on at once, and someone in the east tower lifted a hand.': "Sonra Saint Verity'nin bütün ışıkları aynı anda yandı ve doğu kulesindeki biri elini kaldırdı.", 'PLAY THE NIGHT AGAIN': 'GECEYİ YENİDEN OYNA', 'TOOK YOU': 'SENİ ALDI', 'CLICK TO WAKE UP': 'UYANMAK İÇİN TIKLA', 'TAP TO WAKE UP': 'UYANMAK İÇİN DOKUN', 'You wake up on the stone house floor.': 'Taş evin zemininde uyanıyorsun.',
   'Nothing yet. Read everything.': 'Henüz bir şey yok. Her şeyi oku.',
 }));
 // whole-sentence patterns with something in the middle
@@ -1815,7 +1842,9 @@ function applyLanguage() {
    reverb (forest at night), and world sounds are placed in 3D with HRTF
    panning, so a Berkhan behind you on the left actually sounds like it. */
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
-const actx = new AudioCtx();
+// 'balanced' latency: a bigger buffer than the default, so a heavy frame (the asylum, a big fight) can't starve the
+// audio thread and make it crackle or drop out. ~20 ms later than 'interactive', which nobody hears in a horror game.
+let actx; try { actx = new AudioCtx({ latencyHint: 'balanced' }); } catch (e) { actx = new AudioCtx(); }
 const masterGain = actx.createGain();
 masterGain.gain.value = 0.9 * settings.vol;
 // master: a lowpass that is normally wide open (a scare can close it, like your ears blocking), a gentle compressor
@@ -1902,7 +1931,7 @@ function routeOut(node, { pos = null, dry = 1, wet = 0.3, ref = 4, rolloff = 1.1
     // Too many at once overloads the audio thread, which is what made the sound crackle and drop out.
     const now = actx.currentTime, close = typeof camera !== 'undefined' && camera.position.distanceTo(pos) < 14;
     while (hrtfRecent.length && hrtfRecent[0] < now - 1.2) hrtfRecent.shift();
-    if (close && hrtfRecent.length < 6) { p.panningModel = 'HRTF'; hrtfRecent.push(now); } else p.panningModel = 'equalpower';
+    if (close && hrtfRecent.length < (gfxLevel() >= 2 ? 4 : 2)) { p.panningModel = 'HRTF'; hrtfRecent.push(now); } else p.panningModel = 'equalpower';
     p.distanceModel = 'inverse';
     p.refDistance = ref; p.rolloffFactor = rolloff; p.maxDistance = 400;
     p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z;
@@ -2696,14 +2725,13 @@ class Diesel extends AudioWorkletProcessor {
       { const c = this.hPh * 6.283185, c2 = this.hPh2 * 6.283185, L = this.load, br = Math.min(1, rpm / 4200);
         const fm = 0.5 + 0.5 * Math.sin(rpm * 0.0011 + 0.6);                       // the moving formant
         const run = Math.min(1, rpm / 450) * (this.stopT >= 0 ? Math.max(0, 1 - this.stopT * 0.9) : 1);
-        const hm = Math.sin(c * 2) * 1.0 + Math.sin(c2 * 2 + 0.9) * 0.45
-          + Math.sin(c * 0.5 + 0.3) * (0.18 + idle * 0.25)                          // the cam: a diesel's lumpy idle
-          + Math.sin(c + 0.7) * (0.3 + idle * 0.2)
-          + Math.sin(c * 3 + 2.1) * (0.22 + 0.25 * L) * (0.6 + fm * 0.4)
-          + Math.sin(c * 4 + 1.3) * (0.3 + 0.35 * L) * (0.5 + (1 - fm) * 0.5)
-          + Math.sin(c * 6 + 0.4) * (0.08 + 0.28 * L) * br
-          + Math.sin(c * 8 + 2.7) * (0.03 + 0.14 * L) * br * br;
-        o += hm * (5.5 + L * 7 + idle * 1.5 + lugging * 3) * run * (1 + (this.rnd() - 0.5) * 0.04); }
+        // only a faint, low body: a steady tone locked to the crank and pushed into the saturator buzzed like a chainsaw
+        this.hW = (this.hW || 0) + ((this.rnd() - 0.5) * 0.3 - (this.hW || 0)) * 0.0008;     // it wanders, so it never sits on one note
+        const hm = Math.sin(c * 2) * 1.0 + Math.sin(c2 * 2 + 0.9) * 0.35
+          + Math.sin(c * 0.5 + 0.3) * (0.25 + idle * 0.3)
+          + Math.sin(c + 0.7 + this.hW) * (0.35 + idle * 0.2)
+          + Math.sin(c * 3 + 2.1) * 0.08 * L * (0.6 + fm * 0.4);
+        o += hm * (1.4 + L * 1.4 + idle * 1.2 + lugging * 1.5) * run * (1 + this.hW * 0.2) * (1 - br * 0.35); }
       // valve train: a dry tick at the cam rate, heard most when the injectors are off (overrun) or idling
       this.vtPh += revs * 4; if (this.vtPh >= 1) { this.vtPh -= 1; this.vt = 0.012 * (0.4 + idle * 0.6 + (this.load < 0.05 && g ? 1 : 0)); }
       this.vt = (this.vt || 0) * 0.93; o += n * this.vt;
@@ -2754,7 +2782,7 @@ function startEngine() {
     E.cabin = filt('lowpass', 5000, 0.5);
     E.boom = actx.createBiquadFilter(); E.boom.type = 'peaking'; E.boom.frequency.value = 70; E.boom.Q.value = 0.9; E.boom.gain.value = 4;
     E.rev = actx.createOscillator(); E.rev.type = 'sine'; E.revG = actx.createGain(); E.revG.gain.value = 0; E.rev.connect(E.revG); E.rev.start(t);
-    E.g = actx.createGain(); E.g.gain.setValueAtTime(0.0001, t); E.g.gain.exponentialRampToValueAtTime(0.85, t + 0.4);
+    E.g = actx.createGain(); E.g.gain.setValueAtTime(0.0001, t); E.g.gain.exponentialRampToValueAtTime(0.6, t + 0.4);
     E.node.connect(E.boom); E.boom.connect(E.cabin); E.revG.connect(E.cabin); E.cabin.connect(E.g);
     E.panner = routeOut(E.g, { pos: carGroup.position, wet: 0.1, ref: 6, rolloff: 1 });
     E.node.port.postMessage({ start: 1 }); E.node.port.postMessage({ on: 1 });
@@ -2818,10 +2846,10 @@ function updateEngine(rpm, load, gear = 1, speed = 0, inside = false) {
   const t = actx.currentTime, E = engine;
   if (E.worklet) {
     E.node.port.postMessage({ rpm: rpm * 0.82, load: Math.max(0, Math.min(1, load)), gear, speed, on: 1 });
-    E.cabin.frequency.setTargetAtTime(inside ? 1400 + load * 1300 + Math.min(1, rpm / 5000) * 600 : 7000, t, 0.15); // the firewall: muffled, but you still hear it work
+    E.cabin.frequency.setTargetAtTime(inside ? 1000 + load * 700 + Math.min(1, rpm / 5000) * 300 : 5200, t, 0.15); // the firewall: muffled, but you still hear it work
     E.rev.frequency.setTargetAtTime(240 + speed * 160, t, 0.05);
     E.revG.gain.setTargetAtTime(gear < 0 && speed > 0.2 ? 0.025 + speed * 0.004 : 0, t, 0.08);
-    E.g.gain.setTargetAtTime((0.85 + load * 0.22 + Math.min(1, rpm / 6000) * 0.12) * (inside ? 1.05 : 1), t, 0.1);
+    E.g.gain.setTargetAtTime((0.62 + load * 0.1 + Math.min(1, rpm / 6000) * 0.05) * (inside ? 0.95 : 1), t, 0.1);
     if (E.panner && E.panner.positionX) { E.panner.positionX.setValueAtTime(carGroup.position.x, t); E.panner.positionY.setValueAtTime(carGroup.position.y + 0.8, t); E.panner.positionZ.setValueAtTime(carGroup.position.z, t); }
     return;
   }
@@ -3363,7 +3391,7 @@ function musicVoices(th) {
   out.connect(MUSIC.bus);
   const lp = filt('lowpass', th.cut, 0.7); lp.connect(out);
   const lfo = actx.createOscillator(); lfo.frequency.value = 0.04 + Math.random() * 0.03; const lg = actx.createGain(); lg.gain.value = th.cut * 0.45; lfo.connect(lg); lg.connect(lp.frequency); lfo.start(t);
-  const padG = actx.createGain(); padG.gain.value = 0.05; padG.connect(lp);
+  const padG = actx.createGain(); padG.gain.value = 0.07; padG.connect(lp);
   const breath = actx.createOscillator(); breath.frequency.value = 0.07; const bg = actx.createGain(); bg.gain.value = 0.018; breath.connect(bg); bg.connect(padG.gain); breath.start(t);
   const osc = [];
   th.chords[0].forEach((iv, k) => [-1, 1].forEach(s => {
@@ -3438,7 +3466,7 @@ function updateMusic(dt) {
   if (!MUSIC.started) return;
   const on = settings.music !== 0, t = actx.currentTime;
   const danger = typeof dangerLevel === 'number' ? dangerLevel : 0, duck = (typeof voiceDuckUntil === 'number' && nowSec < voiceDuckUntil) ? 0.55 : 1;
-  const want = on ? 0.32 * (settings.musVol ?? 0.6) * duck * (1 - Math.min(0.6, danger * 0.7)) * (isDead ? 0.4 : 1) : 0;
+  const want = on ? 0.85 * (settings.musVol ?? 0.6) * duck * (1 - Math.min(0.4, danger * 0.45)) * (isDead ? 0.5 : 1) : 0;
   MUSIC.bus.gain.setTargetAtTime(want, t, on ? 0.8 : 0.3);
   MUSIC.tone.frequency.setTargetAtTime(inAsylumNow ? 2600 : 9000, t, 1);
   if (!on) { if (MUSIC.cur) { MUSIC.cur.fadeOut(); MUSIC.cur = null; MUSIC.idx = -1; } return; }
@@ -3966,6 +3994,7 @@ const vegShadow = IS_TOUCH ? null : (() => { const mk = (amp) => { const d = new
 const vegShadowMeshes = []; let vegShadowT = 0;
 function updateVegShadows(dt) {
   if (!vegShadow || (vegShadowT -= dt) > 0) return; vegShadowT = 0.35;
+  if (gfxLevel() < 2) { for (const v of vegShadowMeshes) v.m.castShadow = false; return; }
   const c = camera.getWorldPosition(_vegC);
   for (let i = vegShadowMeshes.length - 1; i >= 0; i--) { const v = vegShadowMeshes[i]; if (!v.m.parent) { vegShadowMeshes.splice(i, 1); continue; } v.m.castShadow = Math.hypot(v.x - c.x, v.z - c.z) < CELL * 0.6; }
 }
@@ -5467,6 +5496,45 @@ const DIRECTOR = { lo: AM.wood, hi: AM.plaster, split: 1.2 };
   addPlatform(AX + 6, AZ - 11.6, AX + 7.9, AZ + 1.9, AY + 3.95);
   addPlatform(AX - 6, AZ + 0.2, AX + 6, AZ + 1.9, AY + 3.95);
   aCollide(-6.08, -7.0, -5.92, 0.2, 3.9, 5.2); aCollide(5.92, -11.6, 6.08, 0.2, 3.9, 5.2); aCollide(-6, 0.12, 6, 0.28, 3.9, 5.2);
+  // finishing the stair the way an old institution would have: a worn runner held by brass rods, the open side panelled
+  // in dark wood under a sloping string, a turned newel post at the foot, a handrail fixed to the wall, a cupboard underneath
+  const _aSph = new THREE.SphereGeometry(1, 10, 8);
+  { const runner = new THREE.MeshStandardMaterial({ color: 0x4a1612, roughness: 1 }), brass = new THREE.MeshStandardMaterial({ color: 0x8a6a30, metalness: 0.85, roughness: 0.35 });
+    for (let k = 0; k < n; k++) {
+      const top = (k + 1) * rise, za = z0 + k * run, zb = za + run;
+      aSpan(runner, -7.4, top + 0.012, za, -6.6, top + 0.02, zb);                                  // the runner on the tread...
+      aSpan(runner, -7.4, top - rise + 0.01, za - 0.012, -6.6, top + 0.02, za - 0.004);             // ...and down the riser
+      aGeo(brass, new THREE.CylinderGeometry(0.008, 0.008, 0.86, 5), -7.0, top - rise + 0.03, za - 0.02, 1, 1, 1, 0, 0, Math.PI / 2); // stair rod
+      aSpan(AM.darkWood, -6.17, 0, za, -6.11, top - 0.02, zb);                                      // panelling on the open side
+    }
+    const len2 = Math.hypot(n * run, 3.95), ang = -Math.atan2(3.95, n * run);
+    aBox(AM.darkWood, -6.12, 3.95 / 2 - 0.12, z0 + n * run / 2, 0.08, 0.3, len2, ang);               // the sloping string
+    aBox(AM.darkWood, -7.82, 3.95 / 2 + 0.9, z0 + n * run / 2, 0.05, 0.06, len2, ang);               // the wall handrail
+    for (let k = 1; k < n; k += 4) aBox(brass, -7.84, k * rise + 0.9, z0 + k * run, 0.03, 0.03, 0.06); // its brackets
+    aBox(AM.darkWood, -6.17, 0.62, z0 - 0.1, 0.17, 1.24, 0.17); aGeo(AM.darkWood, _aSph, -6.17, 1.3, z0 - 0.1, 0.11, 0.11, 0.11);   // newel post
+    aCollide(-6.27, z0 - 0.2, -6.07, z0, 0, 1.4);
+    aSpan(AM.darkWood, -6.1, 0.02, z0 + 7 * run, -6.06, 1.85, z0 + 9.4 * run);                       // the cupboard under the stairs
+    aGeo(brass, _aSph, -6.04, 0.95, z0 + 9.1 * run, 0.025, 0.025, 0.025);
+  }
+}
+/* -- the lobby furnished: the waiting area where families sat, a wheelchair left where it stopped, the visiting notice -- */
+{
+  const bench = (x, z, along) => { const w = 1.9; aSpan(AM.darkWood, x - (along ? 0.22 : w / 2), 0.44, z - (along ? w / 2 : 0.22), x + (along ? 0.22 : w / 2), 0.5, z + (along ? w / 2 : 0.22));
+    aSpan(AM.darkWood, x + (along ? 0.2 : -w / 2), 0.5, z + (along ? -w / 2 : 0.2), x + (along ? 0.25 : w / 2), 1.0, z + (along ? w / 2 : 0.25));
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => aBox(AM.iron, x + (along ? a * 0.18 : a * (w / 2 - 0.1)), 0.22, z + (along ? b * (w / 2 - 0.1) : b * 0.18), 0.05, 0.44, 0.05));
+    aCollide(x - (along ? 0.26 : w / 2), z - (along ? w / 2 : 0.26), x + (along ? 0.26 : w / 2), z + (along ? w / 2 : 0.26), 0, 1.0); };
+  bench(7.35, -9.6, true); bench(7.35, -6.8, true);
+  // a wheelchair, turned to face the wall
+  { const x = 4.6, z = -9.6, wc = new THREE.MeshStandardMaterial({ color: 0x5a5e62, metalness: 0.7, roughness: 0.4 });
+    [-1, 1].forEach(s2 => { aGeo(wc, new THREE.TorusGeometry(0.3, 0.02, 6, 20), x + s2 * 0.3, 0.32, z, 1, 1, 1, 0, Math.PI / 2 + 0.4, 0); aGeo(wc, new THREE.CylinderGeometry(0.015, 0.015, 0.75, 5), x + s2 * 0.26, 0.6, z + 0.2); });
+    aSpan(AM.mattress, x - 0.24, 0.46, z - 0.25, x + 0.24, 0.52, z + 0.2); aSpan(AM.mattress, x - 0.24, 0.52, z + 0.18, x + 0.24, 0.95, z + 0.23);
+    aCollide(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0, 0.9); }
+  // the notice on the east wall, and potted palms that died a long time ago
+  const notice = canvasTex(256, g => { g.fillStyle = '#e4dcc4'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#1a1a1a'; g.textAlign = 'center'; g.font = 'bold 22px Georgia'; g.fillText('VISITING HOURS', 128, 46);
+    g.font = '16px Georgia'; g.fillText('Sundays  2 – 4 p.m.', 128, 82); g.fillText('Visitors must sign in', 128, 108); g.fillText('at the front desk.', 128, 128);
+    g.fillStyle = '#8a1a10'; g.font = 'bold 15px Georgia'; g.fillText('NO VISITORS BEYOND', 128, 176); g.fillText('THE WARD DOOR', 128, 196); g.fillStyle = '#1a1a1a'; g.font = 'italic 12px Georgia'; g.fillText('— The Director', 128, 230); grime(g, 256, 20, true, 0.5); }, false);
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshStandardMaterial({ map: notice, roughness: 0.9 })); m.position.set(AX + 7.93, AY + 1.65, AZ - 8.2); m.rotation.y = -Math.PI / 2; scene.add(m); aBox(AM.darkWood, 7.96, 1.65, -8.2, 0.03, 0.82, 0.82); }
+  [[-5.2, -11.3], [5.4, -11.3]].forEach(([x, z]) => { aGeo(AM.porcelain, new THREE.CylinderGeometry(0.26, 0.2, 0.55, 12), x, 0.28, z); for (let k = 0; k < 8; k++) aGeo(AM.darkWood, new THREE.CylinderGeometry(0.006, 0.012, 1.1, 4), x + Math.cos(k * 0.8) * 0.06, 1.0, z + Math.sin(k * 0.8) * 0.06, 1, 1, 1, Math.sin(k * 1.3) * 0.45, 0, Math.cos(k * 1.3) * 0.45); aCollide(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 0, 0.6); });
 }
 
 /* -- the walls between the lobby's upper half and the wings, with doorways off the balcony -- */
@@ -6464,15 +6532,78 @@ function stationPower() { return storyChapter > CH.STATION || (storyChapter === 
       stationParts.sconces = stationParts.sconces || []; S.geo(M.brass, cylG(0.06, 0.1, 0.25, 8), xi - sd * 0.5, 3.0, z); S.geo(M.lampShade, _sphG, xi - sd * 0.55, 3.25, z, 0.14, 0.17, 0.14);
       S.light(xi - sd * 0.6, 3.2, z, { color: 0xffc888, dist: 9, decay: 1.7, active: () => stationPower(), power: t => 9 + Math.sin(t * 11 + z) * 0.3 }); }
     S.span(M.darkStone, sd > 0 ? xi - 0.5 : X0, 5.0, Z0, sd > 0 ? X1 : xi + 0.5, 5.4, Z1);                                    // balcony floor
-    for (let z = Z0 + 0.3; z < Z1 - 0.2; z += 0.3) S.geo(M.stone, cylG(0.05, 0.07, 0.8, 6), xi - sd * 0.45, 5.8, z);          // balusters
-    S.span(M.stone, xi - sd * 0.45 - 0.12, 6.2, Z0, xi - sd * 0.45 + 0.12, 6.35, Z1);
+    for (let z = Z0 + 0.3; z < Z1 - 1.7; z += 0.3) S.geo(M.stone, cylG(0.05, 0.07, 0.8, 6), xi - sd * 0.45, 5.8, z);          // balusters (open at the back corner: the stair arrives there)
+    S.span(M.stone, xi - sd * 0.45 - 0.12, 6.2, Z0, xi - sd * 0.45 + 0.12, 6.35, Z1 - 1.6);
     for (let z = Z0 + 1; z < Z1 - 1; z += 4) S.span(M.darkStone, sd > 0 ? X1 - 0.05 : X0, 6.2, z, sd > 0 ? X1 : X0 + 0.05, 9.2, z + 1.8); // doors off the balcony, dark
   });
-  // ---- the back: two staircases up to the balcony, taped off, and the statue between them in the moonbeam
-  [-1, 1].forEach(sd => { for (let k = 0; k < 12; k++) S.span(M.marble, sd * 3.6 - 1.1, F, Z1 - 1.0 - k * 0.38, sd * 3.6 + 1.1, F + 0.4 + k * 0.38, Z1 - 0.62 - k * 0.38);
-    S.solid(sd * 3.6 - 1.2, F, Z1 - 5.6, sd * 3.6 + 1.2, 6, Z1);
-    S.box(M.tape, sd * 3.6, F + 1.0, Z1 - 5.8, 2.6, 0.08, 0.01, 0, 0, 0.08 * sd); S.box(M.tape, sd * 3.6, F + 0.7, Z1 - 5.85, 2.6, 0.08, 0.01, 0, 0, -0.1 * sd);
-    for (let k = 0; k < 6; k++) S.box(M.stone, sd * 3.6 + (arand() - 0.5) * 2, F + 0.2 + arand() * 0.3, Z1 - 4.5 - arand() * 1.2, 0.4 + arand() * 0.6, 0.3, 0.4 + arand() * 0.5, arand(), arand(), arand()); });
+  // ---- the back: two flights of marble stairs, one each side of Justice, climbing along the back wall up to the side
+  // balconies. Open treads on a stone stringer, an iron balustrade with a brass handrail, a dado along the wall.
+  // Both are taped off: near the top the treads have come down (the rubble is at the foot), so nobody goes up.
+  { const zA = Z1 - 1.55, zB = Z1 - 0.12, steps = 15, run = 0.39, rise = (5.0 - F) / steps;
+    [-1, 1].forEach(sd => {
+      const x0 = sd * 2.45;
+      for (let k = 0; k < steps; k++) {
+        const xa = x0 + sd * k * run, top = F + (k + 1) * rise, broken = k >= 11 && k <= 12;            // two treads gone near the top
+        if (!broken) { S.span(M.marble, Math.min(xa, xa + sd * run) - 0.02, top - 0.05, zA, Math.max(xa, xa + sd * run) + 0.02, top, zB);    // tread, with a nosing
+          S.span(M.darkStone, sd > 0 ? xa : xa - 0.04, top - rise, zA + 0.03, sd > 0 ? xa + 0.04 : xa, top - 0.05, zB); }                  // riser
+        if (k % 2 === 0 && !broken) S.geo(M.metal, cylG(0.018, 0.018, 0.95, 6), xa + sd * run * 0.5, top + 0.47, zA + 0.08);            // balusters
+      }
+      // the stringer under the open side, and the handrail, both on the slope
+      const len = Math.hypot(steps * run, 5.0 - F), ang = Math.atan2(5.0 - F, steps * run) * sd, mx = x0 + sd * steps * run / 2, my = (F + 5.0) / 2;
+      S.box(M.stone, mx, my - 0.25, zA + 0.07, len, 0.32, 0.14, 0, 0, ang);
+      S.box(M.brass, mx, my + 0.95, zA + 0.08, len, 0.05, 0.07, 0, 0, ang);
+      S.box(M.wood, mx, my + 0.9, zB - 0.03, len, 0.07, 0.05, 0, 0, ang);                                                                // dado rail on the wall
+      S.geo(M.metal, cylG(0.05, 0.06, 1.1, 8), x0, F + 0.55, zA + 0.08); S.geo(M.brass, _sphG, x0, F + 1.15, zA + 0.08, 0.08, 0.08, 0.08); // newel post
+      S.solid(Math.min(x0, x0 + sd * steps * run) - 0.1, F, zA - 0.25, Math.max(x0, x0 + sd * steps * run) + 0.1, 5.2, Z1);             // taped off: you can't climb them
+      // the tape across the foot, and what came down from above
+      S.box(M.tape, x0 + sd * 0.4, F + 1.0, zA - 0.3, 1.6, 0.08, 0.01, 0, sd * 0.6, 0.06 * sd); S.box(M.tape, x0 + sd * 0.4, F + 0.7, zA - 0.32, 1.6, 0.08, 0.01, 0, sd * 0.6, -0.08 * sd);
+      for (let k = 0; k < 7; k++) S.box(k < 3 ? M.marble : M.stone, x0 + sd * (3.4 + arand() * 1.8), F + 0.12 + arand() * 0.15, zA - 0.5 - arand() * 1.1, 0.3 + arand() * 0.4, 0.1 + arand() * 0.12, 0.3 + arand() * 0.3, arand(), arand(), arand());
+    });
+  }
+  // ---- the hall furnished like a working station: desks in the arcades, filing cabinets, a notice board, a stopped clock
+  { const deskAt = (x, z, rot) => {
+      S.box(M.wood, x, F + 0.74, z, 1.5, 0.05, 0.75, 0, rot, 0); [[-0.68, -0.32], [0.68, -0.32], [-0.68, 0.32], [0.68, 0.32]].forEach(([a, b]) => { const c = Math.cos(rot), sn = Math.sin(rot); S.box(M.wood, x + a * c + b * sn, F + 0.37, z - a * sn + b * c, 0.06, 0.74, 0.06, 0, rot, 0); });
+      const c = Math.cos(rot), sn = Math.sin(rot), at = (a, b) => [x + a * c + b * sn, z - a * sn + b * c];
+      { const [px, pz] = at(0.5, 0.25); S.box(M.wood, px, F + 0.45, pz, 0.45, 0.6, 0.6, 0, rot, 0); }                                       // drawers
+      { const [px, pz] = at(-0.15, 0.05); S.box(M.metal, px, F + 0.83, pz, 0.42, 0.13, 0.32, -0.1, rot, 0); S.box(M.paper, px, F + 0.95, pz + 0.05, 0.22, 0.004, 0.18, -1.2, rot, 0); } // a typewriter, a page still in it
+      { const [px, pz] = at(0.5, -0.2); S.box(new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.4 }), px, F + 0.8, pz, 0.2, 0.08, 0.22, 0, rot + 0.3, 0); }   // a black telephone
+      { const [px, pz] = at(-0.6, -0.2); S.geo(M.brass, cylG(0.06, 0.08, 0.02, 10), px, F + 0.78, pz); S.geo(M.brass, cylG(0.01, 0.01, 0.35, 5), px, F + 0.95, pz); S.geo(stationMats.lampShade, cylG(0.06, 0.13, 0.1, 10), px, F + 1.12, pz); }
+      for (let i = 0; i < 4; i++) { const [px, pz] = at((arand() - 0.5) * 1.2, (arand() - 0.5) * 0.5); S.box(M.paper, px, F + 0.775, pz, 0.21, 0.004, 0.29, 0, arand() * 3, 0); }
+      // the chair, pushed back as if someone got up fast
+      const [cx, cz] = at(0.1, -0.85); S.box(M.wood, cx, F + 0.46, cz, 0.45, 0.05, 0.45, 0, rot + 0.4, 0); S.box(M.wood, cx + Math.sin(rot + 0.4) * -0.2, F + 0.75, cz + Math.cos(rot + 0.4) * -0.2, 0.45, 0.55, 0.04, 0.1, rot + 0.4, 0);
+      [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(([a, b]) => S.box(M.metal, cx + a, F + 0.22, cz + b, 0.03, 0.44, 0.03));
+      const along = Math.abs(Math.sin(rot)) > 0.5; S.solid(x - (along ? 0.42 : 0.8), F, z - (along ? 0.8 : 0.42), x + (along ? 0.42 : 0.8), F + 0.8, z + (along ? 0.8 : 0.42));
+    };
+    deskAt(-10.4, -6.6, Math.PI / 2); deskAt(10.4, -6.6, -Math.PI / 2); deskAt(-10.4, 6.8, Math.PI / 2); deskAt(10.4, 5.4, -Math.PI / 2);
+    // filing cabinets against the arcade walls, a drawer hanging open
+    [[-11.6, 3.4], [-11.6, 4.6], [11.6, 2.4], [11.6, 8.4]].forEach(([x, z], i) => { S.box(M.metal, x, F + 0.66, z, 0.6, 1.32, 0.5); for (let d = 0; d < 4; d++) S.box(M.brass, x - Math.sign(x) * 0.31, F + 0.2 + d * 0.32, z, 0.02, 0.03, 0.14);
+      if (i === 1) S.box(M.metal, x - Math.sign(x) * 0.4, F + 0.84, z, 0.4, 0.26, 0.46); S.solid(x - 0.3, F, z - 0.26, x + 0.3, F + 1.32, z + 0.26); });
+    // the notice board by the door: a MISSING poster for Berkhan, a WANTED, the duty roster, a map of the county with pins
+    const board = canvasTex(512, (g, S2) => { g.scale(1, 2); g.fillStyle = '#8a6a44'; g.fillRect(0, 0, 512, 256); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${arand() < 0.5 ? '60,40,20' : '170,140,100'},0.35)`; g.fillRect(arand() * 512, arand() * 256, 2, 2); }
+      const sheet = (x, y, w, h, col, draw, rot) => { g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(rot); g.fillStyle = col; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = '#1a1a1a'; draw(g, -w / 2, -h / 2, w, h); g.fillStyle = '#b02020'; g.beginPath(); g.arc(0, -h / 2 + 6, 4, 0, 7); g.fill(); g.restore(); };
+      sheet(20, 20, 110, 150, '#e8e2d0', (g, x, y, w) => { g.font = 'bold 20px Georgia'; g.textAlign = 'center'; g.fillText('MISSING', x + w / 2, y + 28); g.fillStyle = '#6a6a6a'; g.fillRect(x + 20, y + 38, w - 40, 60); g.fillStyle = '#1a1a1a'; g.font = '11px Georgia'; g.fillText('BERKHAN', x + w / 2, y + 116); g.fillText('night orderly', x + w / 2, y + 130); }, -0.04);
+      sheet(150, 30, 100, 130, '#ddd6c0', (g, x, y, w) => { g.font = 'bold 18px Georgia'; g.textAlign = 'center'; g.fillText('WANTED', x + w / 2, y + 26); g.fillStyle = '#5a5a5a'; g.fillRect(x + 18, y + 36, w - 36, 54); g.fillStyle = '#1a1a1a'; g.font = '10px Georgia'; g.fillText('PATIENT 0417', x + w / 2, y + 106); }, 0.05);
+      sheet(270, 18, 120, 160, '#f0ecdc', (g, x, y) => { g.font = 'bold 11px Arial'; g.fillText('DUTY ROSTER — SEPT', x + 8, y + 18); g.font = '9px Arial'; ['DUNN', 'HALE', 'HALE', 'DUNN', 'HALE', '—', '—', '—'].forEach((n, i) => { g.fillText(`${14 + i}  ${n}`, x + 10, y + 36 + i * 15); if (i > 4) { g.strokeStyle = '#a01010'; g.beginPath(); g.moveTo(x + 8, y + 32 + i * 15); g.lineTo(x + 100, y + 32 + i * 15); g.stroke(); } }); }, -0.02);
+      sheet(405, 26, 92, 140, '#cfd8c0', (g, x, y, w, h) => { g.strokeStyle = '#3a5a3a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 10, y + 100); g.bezierCurveTo(x + 30, y + 40, x + 60, y + 90, x + 82, y + 30); g.stroke(); g.fillStyle = '#b02020'; [[20, 90], [70, 40], [60, 110]].forEach(([a, b]) => { g.beginPath(); g.arc(x + a, y + b, 4, 0, 7); g.fill(); }); g.fillStyle = '#1a1a1a'; g.font = '9px Arial'; g.fillText('VERITY COUNTY', x + 10, y + h - 10); }, 0.03);
+      grime(g, 256, 14, true, 0.3); }, false);
+    S.box(new THREE.MeshStandardMaterial({ map: board, roughness: 0.9 }), -6.0, F + 1.7, Z0 + 0.06, 2.4, 1.2, 0.04); S.box(M.wood, -6.0, F + 1.7, Z0 + 0.04, 2.55, 1.32, 0.03);
+    // a clock over the door inside, stopped at 3:12
+    const clock = canvasTex(128, g => { g.fillStyle = '#e8e2d0'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#1a1a1a'; g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.stroke();
+      for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.fillRect(64 + Math.sin(a) * 50 - 1.5, 64 - Math.cos(a) * 50 - 5, 3, 10); }
+      g.lineWidth = 4; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.sin(3.2 / 12 * Math.PI * 2) * 30, 64 - Math.cos(3.2 / 12 * Math.PI * 2) * 30); g.stroke();
+      g.lineWidth = 2.5; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.sin(12 / 60 * Math.PI * 2) * 46, 64 - Math.cos(12 / 60 * Math.PI * 2) * 46); g.stroke(); grime(g, 128, 8, true, 0.3); }, false);
+    { const m = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshStandardMaterial({ map: clock, roughness: 0.5 })); S.obj(m, 0, 5.2, Z0 + 0.06, 0); S.geo(M.brass, new THREE.TorusGeometry(0.44, 0.04, 8, 28), 0, 5.2, Z0 + 0.07); }
+    // two iron chandeliers on chains, dead until the breaker is thrown
+    [-3.2, 5.0].forEach(z => {
+      S.geo(M.metal, cylG(0.015, 0.015, H - 7.2, 4), 0, (H + 7.2) / 2, z);
+      S.geo(M.metal, new THREE.TorusGeometry(0.75, 0.035, 6, 30), 0, 7.0, z, 1, 1, 1, Math.PI / 2, 0, 0);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; S.geo(M.brass, cylG(0.025, 0.03, 0.16, 6), Math.cos(a) * 0.75, 7.12, z + Math.sin(a) * 0.75); S.geo(stationMats.lampShade, _sphG, Math.cos(a) * 0.75, 7.27, z + Math.sin(a) * 0.75, 0.06, 0.08, 0.06);
+        S.geo(M.metal, cylG(0.008, 0.008, 0.85, 3), Math.cos(a) * 0.37, 7.38, z + Math.sin(a) * 0.37, 1, 1, 1, Math.sin(a) * 0.72, 0, -Math.cos(a) * 0.72); }
+      S.light(0, 7.1, z, { color: 0xffd2a0, dist: 16, decay: 1.5, active: () => stationPower(), power: t => 14 + Math.sin(t * 9 + z) * 0.4 });
+    });
+    // a water cooler by the benches, its bottle half empty
+    S.box(M.metal, -11.6, F + 0.5, -5.5, 0.36, 1.0, 0.36); S.geo(new THREE.MeshStandardMaterial({ color: 0x6a8aa0, roughness: 0.1, transparent: true, opacity: 0.5 }), cylG(0.15, 0.15, 0.42, 14), -11.6, F + 1.24, -5.5); S.solid(-11.8, F, -5.7, -11.4, F + 1.45, -5.3);
+  }
   S.span(M.darkStone, -2.2, F, Z1 - 4.0, 2.2, F + 1.4, Z1 - 0.5); S.solid(-2.2, F, Z1 - 4, 2.2, F + 1.4, Z1 - 0.5);
   S.span(M.stone, -1.6, F + 1.4, Z1 - 3.4, 1.6, F + 1.6, Z1 - 1.1);
   // Justice: a robed woman, one arm raised with a torch (a statue built from simple shapes, but tall)
@@ -7099,13 +7230,32 @@ const fabricTex = (() => {
   };
 })();
 const JACKET_TYPES = ['bomber', 'parka', 'denim', 'hoodie', 'rain'];
-const HAIR_STYLES = ['crop', 'buzz', 'side', 'long', 'pony', 'curly', 'bun', 'cap'];
+const HAIR_STYLES = ['crop', 'buzz', 'side', 'long', 'pony', 'curly', 'bun', 'cap', 'slick', 'bob', 'beanie', 'undercut'];
+const FACE_HAIR = ['none', 'stubble', 'beard', 'moustache', 'goatee'];
+const EXTRAS = ['none', 'glasses', 'scarf', 'backpack'];
 const SHOE_TYPES = ['boots', 'sneakers', 'work'];
 const jeansTex = canvasTex(128, (g, S) => { g.fillStyle = '#d0d0d0'; g.fillRect(0, 0, S, S); for (let i = -S; i < S * 2; i += 2) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},0.13)`; g.beginPath(); g.moveTo(i, 0); g.lineTo(i - S * 0.4, S); g.stroke(); } }, true);
 const hairTex = canvasTex(128, (g, S) => { g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, S, S); for (let i = 0; i < 900; i++) { const x = Math.random() * S; g.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${0.1 + Math.random() * 0.15})`; g.beginPath(); g.moveTo(x, Math.random() * S); g.lineTo(x + (Math.random() - 0.5) * 6, Math.random() * S); g.stroke(); } }, true);
-const skinFaceTex = canvasTex(128, (g, S) => { g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, S, S);
-  [[40, 70], [88, 70]].forEach(([x, y]) => { const gr = g.createRadialGradient(x, y, 0, x, y, 18); gr.addColorStop(0, 'rgba(200,90,80,0.22)'); gr.addColorStop(1, 'rgba(200,90,80,0)'); g.fillStyle = gr; g.fillRect(x - 18, y - 18, 36, 36); }); // cheeks
-  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; g.fillRect(Math.random() * S, Math.random() * S, 1, 1); } }, false);
+/* Skin for the sculpted heads. The sphere's UVs put the face at u = 0.75 (x = 192 of 256), the eyes a little above the
+   middle. Warmth in the cheeks, nose and lips, a cooler, darker shadow under the eyes, fine mottling and pores; the
+   stubble version adds a blue-grey shadow on the jaw, chin and upper lip. */
+function makeSkinTex(stubble) {
+  return canvasTex(256, (g, S) => {
+    g.fillStyle = '#dedad6'; g.fillRect(0, 0, S, S);
+    const blob = (x, y, rx, ry, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry)); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.save(); g.translate(x, y); g.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry)); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - Math.max(rx, ry), y - Math.max(rx, ry), Math.max(rx, ry) * 2, Math.max(rx, ry) * 2); g.restore(); };
+    const fx = 192, ey = 112;
+    for (let i = 0; i < 260; i++) blob(Math.random() * S, Math.random() * S, 6 + Math.random() * 18, 6 + Math.random() * 18, Math.random() < 0.5 ? '205,120,105' : '150,140,130', 0.05); // mottling
+    blob(fx - 22, ey + 22, 16, 13, '214,104,92', 0.26); blob(fx + 22, ey + 22, 16, 13, '214,104,92', 0.26);     // cheeks
+    blob(fx, ey + 18, 7, 14, '210,110,95', 0.2);                                                            // the nose
+    blob(fx - 13, ey + 4, 10, 5, '90,70,95', 0.2); blob(fx + 13, ey + 4, 10, 5, '90,70,95', 0.2);             // under the eyes
+    blob(fx, ey + 38, 13, 6, '190,90,85', 0.22);                                                             // round the mouth
+    blob(fx, ey - 30, 40, 18, '240,225,215', 0.12);                                                          // the forehead catches the light
+    if (stubble) { blob(fx, ey + 52, 42, 26, '58,62,70', 0.34); blob(fx, ey + 33, 14, 5, '58,62,70', 0.26); blob(fx - 36, ey + 36, 12, 22, '58,62,70', 0.22); blob(fx + 36, ey + 36, 12, 22, '58,62,70', 0.22);
+      for (let i = 0; i < 1800; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()), x = fx + Math.cos(a) * r * 44, y = ey + 50 + Math.sin(a) * r * 26; if (y > ey + 28) { g.fillStyle = `rgba(30,28,30,${0.12 + Math.random() * 0.2})`; g.fillRect(x, y, 1, 1); } } }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,240,230'},${Math.random() * 0.045})`; g.fillRect(Math.random() * S, Math.random() * S, 1, 1); } // pores
+  }, false);
+}
+const skinFaceTex = makeSkinTex(false), skinStubbleTex = makeSkinTex(true);
 function buildSurvivor(jacketColor) {
   const g = new THREE.Group();
   const jacket = new THREE.MeshStandardMaterial({ color: jacketColor, roughness: 0.85, map: fabricTex.bomber });
@@ -7180,8 +7330,51 @@ function buildSurvivor(jacketColor) {
   { const b1 = HG('bun'); b1.add(capShell(0.0845, 0.121, 0.103, 0.55)); const bun = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), hairM); bun.position.set(0, 0.24, 0.08); b1.add(bun); }
   { const k1 = HG('cap'); k1.add(capShell(0.083, 0.118, 0.102, 0.5, 0.135)); const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), trim); dome.scale.set(0.09, 0.075, 0.107); dome.position.y = 0.18; k1.add(dome);
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.008, 16, 1, false, Math.PI * 0.5, Math.PI), trim); brim.scale.set(1, 1, 1.25); brim.position.set(0, 0.185, -0.08); brim.rotation.x = -0.12; k1.add(brim); }
+  // slicked back: flat on top, combed into a little volume at the back
+  { const sl = HG('slick'); sl.add(capShell(0.083, 0.116, 0.108, 0.54)); const back = new THREE.Mesh(sculpt(new THREE.SphereGeometry(1, 16, 10), (x, y, z) => [x * 0.075, y * 0.05, z * 0.06]), hairM); back.position.set(0, 0.17, 0.05); sl.add(back); }
+  // a bob: chin length, a clean curve all the way round, a straight fringe
+  { const bb = HG('bob'); bb.add(capShell(0.088, 0.126, 0.108, 0.58));
+    const shell = new THREE.Mesh(sculpt(new THREE.CylinderGeometry(1, 1, 1, 30, 6, true, Math.PI + 1.1, Math.PI * 2 - 2.2), (x, y, z) => { const t = 0.5 - y; const r = 0.093 + Math.sin(t * Math.PI) * 0.01 - t * t * 0.004; return [x * r, 0.11 - t * 0.17, z * r * 1.06 + 0.004]; }), hairM); bb.add(shell);
+    const fringe = new THREE.Mesh(sculpt(new THREE.CylinderGeometry(1, 1, 1, 18, 2, true, Math.PI * 0.62, Math.PI * 0.76), (x, y, z) => [x * 0.088, y * 0.045, z * 0.092]), hairM); fringe.position.set(0, 0.104, 0.006); bb.add(fringe); } // a fringe that lies on the forehead
+  // a knitted beanie pulled down over the ears, a turned-up cuff, hair just showing at the nape
+  { const bn = HG('beanie'); bn.add(capShell(0.082, 0.114, 0.1, 0.5));
+    const knit = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 1, map: fabricTex.hoodie }); bn.userData.knit = knit;
+    const dome = new THREE.Mesh(sculpt(new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), (x, y, z) => [x * 0.095, y * 0.128, z * 0.117]), knit); dome.position.set(0, 0.13, 0.008); dome.rotation.x = 0.24; bn.add(dome);
+    const cuffB = new THREE.Mesh(new THREE.TorusGeometry(0.089, 0.015, 8, 26), knit); cuffB.scale.set(1, 1.2, 1); cuffB.rotation.x = Math.PI / 2 + 0.24; cuffB.position.set(0, 0.13, 0.012); bn.add(cuffB); } // sits above the brows
+  // an undercut: clipped sides, a longer top swept over to one side
+  { const uc = HG('undercut'); uc.add(capShell(0.0805, 0.115, 0.1, 0.5));
+    const top = new THREE.Mesh(sculpt(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), (x, y, z) => [x * 0.072 + y * 0.01, y * 0.06, z * 0.092]), hairM); top.position.set(0.01, 0.175, -0.004); top.rotation.set(0.12, 0, -0.18); uc.add(top);
+    const swoop = new THREE.Mesh(sculpt(new THREE.SphereGeometry(1, 12, 8), (x, y, z) => [x * 0.05, y * 0.022, z * 0.035]), hairM); swoop.position.set(0.03, 0.2, -0.07); swoop.rotation.z = -0.4; uc.add(swoop); }
   const hair = hairStyles.crop; hair.visible = true;
   headG.add(head);
+  // facial hair: all built, one shown (a stubble shadow is in the skin map instead)
+  const faceHair = {}, FH = k => { const gr = new THREE.Group(); gr.visible = false; gr.userData.dyn = true; head.add(gr); faceHair[k] = gr; return gr; }; // dyn: kept out of the merged face so it can be switched
+  { const bd = FH('beard'); // follows the jaw from ear to ear, under the chin, round the mouth
+    bd.add(new THREE.Mesh(sculpt(new THREE.SphereGeometry(1, 28, 14, Math.PI * 0.05, Math.PI * 0.9, Math.PI * 0.55, Math.PI * 0.45), (x, y, z) => {
+      const k = y < -0.55 && z > 0 ? 1 + (-0.55 - y) * 0.25 : 1; let sx = 0.081, sy = 0.118, sz = 0.103; if (y < -0.15) sx *= 1 - (-0.15 - y) * 0.4;
+      return [x * sx * 1.06, y * sy * 1.04 - 0.004, -Math.abs(z) * sz * k * 1.07]; }), hairM));
+    const mo = new THREE.Mesh(new THREE.CapsuleGeometry(0.0065, 0.026, 3, 8), hairM); mo.rotation.z = Math.PI / 2; mo.position.set(0, -0.034, -0.096); bd.add(mo); }
+  { const mo = FH('moustache'); const m1 = new THREE.Mesh(sculpt(new THREE.CapsuleGeometry(0.0068, 0.03, 3, 8), (x, y, z) => [x, y, z * 0.7]), hairM); m1.rotation.z = Math.PI / 2; m1.position.set(0, -0.034, -0.0965); mo.add(m1);
+    [-1, 1].forEach(sd => { const e = new THREE.Mesh(new THREE.CapsuleGeometry(0.0048, 0.012, 3, 6), hairM); e.position.set(sd * 0.02, -0.042, -0.092); e.rotation.z = sd * 0.35; mo.add(e); }); }
+  { const gt = FH('goatee'); const c = new THREE.Mesh(sculpt(new THREE.SphereGeometry(1, 14, 10), (x, y, z) => [x * 0.022, y * 0.026, z * 0.016]), hairM); c.position.set(0, -0.083, -0.087); gt.add(c);
+    const m1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 0.024, 3, 8), hairM); m1.rotation.z = Math.PI / 2; m1.position.set(0, -0.034, -0.0962); gt.add(m1); }
+  // accessories
+  const extras = {}, EX = (k, parent) => { const gr = new THREE.Group(); gr.visible = false; gr.userData.dyn = true; parent.add(gr); extras[k] = gr; return gr; };
+  { const gl = EX('glasses', head), frame = new THREE.MeshStandardMaterial({ color: 0x18140f, roughness: 0.35, metalness: 0.3 }), lensM = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.18 });
+    [-1, 1].forEach(sd => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.0145, 0.0018, 6, 22), frame); r.scale.set(1.18, 0.88, 1); r.position.set(sd * 0.029, 0.02, -0.097); gl.add(r);
+      const l = new THREE.Mesh(new THREE.CircleGeometry(0.0145, 18), lensM); l.scale.set(1.18, 0.88, 1); l.position.set(sd * 0.029, 0.02, -0.0968); l.rotation.y = Math.PI; gl.add(l);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.09), frame); arm.position.set(sd * 0.077, 0.022, -0.052); arm.rotation.y = -sd * 0.08; gl.add(arm); });
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.0028, 0.003), frame); br.position.set(0, 0.024, -0.099); gl.add(br); }
+  { const sc = EX('scarf', spine), wool = new THREE.MeshStandardMaterial({ color: 0x6a1e1a, roughness: 1, map: fabricTex.hoodie }); extras.scarf.userData.mat = wool;
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.03, 10, 22), wool); wrap.rotation.x = Math.PI / 2 + 0.12; wrap.scale.set(1.05, 0.92, 1); wrap.position.set(0, 0.74, 0.0); sc.add(wrap);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.025), wool); tail.position.set(0.045, 0.58, -0.12); tail.rotation.set(-0.12, 0, 0.06); sc.add(tail);
+    const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.24, 0.022), wool); tail2.position.set(0.0, 0.6, -0.125); tail2.rotation.set(-0.1, 0, -0.1); sc.add(tail2); }
+  { const bp = EX('backpack', spine), canvasM = new THREE.MeshStandardMaterial({ color: 0x3a3a2a, roughness: 0.95, map: fabricTex.parka || fabricTex.bomber }), strapM = new THREE.MeshStandardMaterial({ color: 0x1a1a16, roughness: 0.8 });
+    const bag = new THREE.Mesh(sculpt(new THREE.BoxGeometry(1, 1, 1, 4, 4, 4), (x, y, z) => { const r = 1 - 0.18 * (Math.abs(x) * Math.abs(y) * 4); return [x * 0.3 * r, y * 0.4 * r, z * 0.15 * r]; }), canvasM); bag.position.set(0, 0.42, 0.21); bp.add(bag);
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.05), canvasM); pocket.position.set(0, 0.3, 0.3); bp.add(pocket);
+    [-1, 1].forEach(sd => { const st = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 4, 16, Math.PI), strapM); st.position.set(sd * 0.09, 0.5, 0.02); st.rotation.set(0, Math.PI / 2, -Math.PI / 2 + 0.1); st.scale.set(1.1, 1, 0.75); bp.add(st); }); }
+  // eyelids that blink: separate from the merged face so they can move
+  const lids = [-1, 1].map(sd => { const l = new THREE.Mesh(new THREE.SphereGeometry(0.0119, 14, 7, 0, Math.PI * 2, 0, Math.PI * 0.5), skin); l.position.set(sd * 0.0285, 0.019, -0.0775); l.rotation.x = 0.62; l.userData.dyn = true; return l; });
   // jacket styles: the add-ons that make each one itself
   const jt = {}, JG = k => { const gr = new THREE.Group(); gr.visible = false; spine.add(gr); jt[k] = gr; return gr; };
   const ring = (r, t, y, mat, sz = 0.62) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 24), mat); m.rotation.x = Math.PI / 2; m.scale.set(1, sz, 1); m.position.y = y; return m; };
@@ -7234,7 +7427,7 @@ function buildSurvivor(jacketColor) {
     joint.userData.dyn = true;
     parent.add(pivot); pivot.userData.joint = joint; return pivot;
   };
-  const leftArm = limb(spine, 0.064, 0.7, jacket, -0.215, 1.545 - 0.88), rightArm = limb(spine, 0.064, 0.7, jacket, 0.215, 1.545 - 0.88);
+  const leftArm = limb(spine, 0.056, 0.7, jacket, -0.192, 1.545 - 0.88), rightArm = limb(spine, 0.056, 0.7, jacket, 0.192, 1.545 - 0.88);
   const leftLeg = limb(g, 0.088, 0.82, jeans, -0.105, 0.84, true), rightLeg = limb(g, 0.088, 0.82, jeans, 0.105, 0.84, true);
   const parts = {
     group: g, spine, body, head, headG, hair, hairLong, hairStyles, jt, mats: { jacket, jeans, skin, hair: hairM, rib, lip: lipM },
@@ -7243,7 +7436,8 @@ function buildSurvivor(jacketColor) {
   };
   // fewer draw calls: everything that never moves on its own is merged into one mesh per material
   // (the face and eyes, each hairstyle, each jacket's add-ons, each limb segment, each shoe)
-  mergeTree(head); Object.values(hairStyles).forEach(mergeTree); Object.values(jt).forEach(mergeTree);
+  mergeTree(head); Object.values(hairStyles).forEach(mergeTree); Object.values(jt).forEach(mergeTree); Object.values(extras).forEach(mergeTree); Object.values(faceHair).forEach(mergeTree);
+  lids.forEach(l => head.add(l)); parts.lids = lids; parts.faceHair = faceHair; parts.extras = extras;
   [leftArm, rightArm, leftLeg, rightLeg].forEach(l => { mergeTree(l); mergeTree(l.userData.joint); if (l.userData.shoes) Object.values(l.userData.shoes).forEach(mergeTree); });
   g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   return parts;
@@ -7273,22 +7467,39 @@ function sculpt(geo, f) { const p = geo.attributes.position; for (let i = 0; i <
    when running), the spine leans into the run and twists with the stride, the body rises and
    falls with each step, the head stays steadier than the body. Standing: breathing, a little sway.
    o: { torch (pitch), rifle, swing, pose: 'point'|'flinch'|'crouch'|'look'|'raise'|'sit', poseK, look } */
+/* Alive while standing still: the eyes blink (more often when frightened), the chest rises with a breath whose pace
+   follows the heart rate, the weight shifts from foot to foot, the head never holds perfectly still. */
+function lifeTick(s, dt, bpm = 72, still = 1) {
+  const fear = Math.max(0, Math.min(1, (bpm - 80) / 70));
+  s.blinkT = (s.blinkT ?? 1 + Math.random() * 3) - dt;
+  if (s.blinkT <= 0) { s.blinkK = 0.001; s.blinkT = (fear > 0.4 ? 1.2 : 2.4) + Math.random() * (fear > 0.4 ? 1.6 : 4); if (Math.random() < 0.15) s.blinkT = 0.25; } // sometimes a double blink
+  let lid = 0; if (s.blinkK > 0) { s.blinkK += dt / 0.16; lid = s.blinkK < 0.45 ? s.blinkK / 0.45 : Math.max(0, 1 - (s.blinkK - 0.45) / 0.55); if (s.blinkK >= 1) s.blinkK = 0; }
+  if (s.lids) s.lids.forEach(l => { l.rotation.x = 0.62 - lid * 1.85; });
+  s.breathRate = (s.breathRate ?? 1.6) + ((0.9 + bpm / 60 * 0.62) - (s.breathRate ?? 1.6)) * Math.min(1, dt * 0.5);   // breaths speed up with the heart
+  s.breath = (s.breath || Math.random() * 6) + dt * s.breathRate;
+  s.breathAmp = 0.011 + fear * 0.02;
+  s.idleT = (s.idleT || Math.random() * 30) + dt;
+  return still;
+}
 function animateSurvivor(s, dt, speed, o = {}) {
+  lifeTick(s, dt, o.bpm ?? (72 + Math.min(60, speed * 9)), speed > 0.25 ? 0 : 1);
   const run = speed > 4.0;
   s.walkK = (s.walkK || 0) + ((speed > 0.25 ? 1 : 0) - (s.walkK || 0)) * Math.min(1, dt * 6);
   s.runK = (s.runK || 0) + ((run ? 1 : 0) - (s.runK || 0)) * Math.min(1, dt * 4);
   s.gait = (s.gait || 0) + dt * (speed > 0.25 ? Math.min(11, 3.2 + speed * 1.15) : 0);
-  s.breath = (s.breath || Math.random() * 6) + dt * (1.4 + s.runK * 1.5);
   const wk = s.walkK, rk = s.runK, ph = s.gait, sw = Math.sin(ph), cw = Math.cos(ph);
   const A = 0.48 + rk * 0.3;
   s.leftLeg.rotation.x = sw * A * wk; s.rightLeg.rotation.x = -sw * A * wk;
   const kneeL = Math.max(0, cw) ** 1.3, kneeR = Math.max(0, -cw) ** 1.3;
   s.leftKnee.rotation.x = -(0.08 + kneeL * (0.85 + rk * 0.6)) * wk; s.rightKnee.rotation.x = -(0.08 + kneeR * (0.85 + rk * 0.6)) * wk;
   const lean = 0.04 * wk + rk * 0.16 + (o.pose === 'crouch' ? 0.5 * (o.poseK ?? 1) : 0);
-  s.spine.rotation.x = -lean; s.spine.rotation.y = sw * (0.07 + rk * 0.05) * wk; s.spine.rotation.z = 0;
-  s.spine.position.y = 0.88 + (Math.abs(cw) * (0.03 + rk * 0.03) - 0.025 - rk * 0.03) * wk + Math.sin(s.breath) * 0.004 * (1 - wk);
-  s.body.scale.y = 1 + Math.sin(s.breath) * 0.012 * (1 - wk * 0.5);
-  s.headG.rotation.y = -s.spine.rotation.y * 0.8 + (o.look || 0); s.headG.rotation.x = lean * 0.6 + (o.lookUp || 0);
+  const idle = 1 - wk, it = s.idleT || 0, br = Math.sin(s.breath);
+  s.spine.rotation.x = -lean + br * 0.012 * idle; s.spine.rotation.y = sw * (0.07 + rk * 0.05) * wk + Math.sin(it * 0.31) * 0.03 * idle; s.spine.rotation.z = Math.sin(it * 0.23) * 0.022 * idle; // weight from foot to foot
+  s.spine.position.y = 0.88 + (Math.abs(cw) * (0.03 + rk * 0.03) - 0.025 - rk * 0.03) * wk + br * 0.005 * idle;
+  s.body.scale.set(s.body.scale.x, 1 + br * s.breathAmp * (1 - wk * 0.5), s.body.scale.z);
+  // the head: little looks around, as people do while they stand and listen
+  const glance = Math.sin(it * 0.17) * 0.18 + Math.sin(it * 0.53 + 1.3) * 0.05;
+  s.headG.rotation.y = -s.spine.rotation.y * 0.8 + (o.look || 0) + glance * idle; s.headG.rotation.x = lean * 0.6 + (o.lookUp || 0) + Math.sin(it * 0.29 + 0.7) * 0.04 * idle - br * 0.01;
   // arms
   const armSwing = (0.38 + rk * 0.35) * wk, elb = 0.22 + wk * 0.2 + rk * 0.9;
   let la = -sw * armSwing, ra = sw * armSwing, le = elb, re = elb, lz = 0.06, rz = -0.06;
@@ -7539,7 +7750,7 @@ function cineRigStart() {
   camera.remove(flashlight); camera.remove(flashlight.target); scene.add(flashlight); scene.add(flashlight.target);
   if (bounceLight) { camera.remove(bounceLight); scene.add(bounceLight); bounceLight.distance = 14; }
   flashlight.angle = 0.75; flashlight.penumbra = 1; flashlight.decay = 1.6;
-  beamMesh.visible = false; dust.visible = false; cineRig.k = 0; cineRig.shot = -1;
+  beamMesh.visible = false; dust.visible = false; beamRain.visible = false; cineRig.k = 0; cineRig.shot = -1;
 }
 function cineRigStop() {
   if (!cineRigOn) return; cineRigOn = false;
@@ -7569,11 +7780,11 @@ function cineRigAim(shotIdx, cam, look, warm, level) {
   cineRig.key.lerp(_rigK, e); cineRig.fill.lerp(_rigF, e); cineRig.rim.lerp(_rigR, e); cineRig.aim.lerp(look, 0.2);
   flashlight.position.copy(cineRig.key); flashlight.target.position.copy(cineRig.aim);
   flashlight.color.setRGB(1, 0.92 - (1 - warm) * 0.06, 0.8 + (1 - warm) * 0.18);
-  flashlight.intensity = 55 * level;
-  if (bounceLight) { bounceLight.position.copy(cineRig.fill); bounceLight.color.setRGB(0.75, 0.82, 1); bounceLight.intensity = 2.2 * level; }
-  if (cineRim) { cineRim.position.copy(cineRig.rim); cineRim.intensity = 5 * level; }
+  flashlight.intensity = 85 * level;
+  if (bounceLight) { bounceLight.position.copy(cineRig.fill); bounceLight.color.setRGB(0.75, 0.82, 1); bounceLight.intensity = 4 * level; }
+  if (cineRim) { cineRim.position.copy(cineRig.rim); cineRim.intensity = 8 * level; }
 }
-function updateFlashlightCine() { beamMesh.visible = false; dust.visible = false; flashPower = 0; }
+function updateFlashlightCine() { beamMesh.visible = false; dust.visible = false; beamRain.visible = false; flashPower = 0; } // (the rain in the torch beam froze on screen through every film: it hangs off the camera)
 function updateFlashlight(dt, fear) {
   if (cineRigOn) { updateFlashlightCine(); return; }
   const drain = nightVision ? 0.55 : 0;
@@ -7751,7 +7962,7 @@ function updatePlayerMovement(dt) {
   playerGroup.rotation.y = yaw;
   const moved = Math.hypot(p.x - x0, p.z - z0);
   // third-person body animation
-  if (isThirdPerson || !IS_TOUCH) animateSurvivor(me, dt, isOnGround ? moved / Math.max(dt, 1e-3) : 0, { torch: flashlightOn ? pitch : false, rifle: rifleEquipped });
+  if (isThirdPerson || !IS_TOUCH) animateSurvivor(me, dt, isOnGround ? moved / Math.max(dt, 1e-3) : 0, { torch: flashlightOn ? pitch : false, rifle: rifleEquipped, bpm: heartRate });
 
   updateBodyCam(dt, p, moved, speed, backwards, wading);
   if (isThirdPerson) {
@@ -9000,8 +9211,9 @@ function poseWheelHands(rot) {
     _whM.makeBasis(_whX, _whY, _whZ);
     arm.rig.quaternion.setFromRotationMatrix(_whM);
     arm.rig.position.set(rx, ry, lift * 0.05).addScaledVector(_whZ, 0.055).addScaledVector(_whY, 0.026);
+    (arm.gripLocal || (arm.gripLocal = new THREE.Vector3())).set(Math.cos(a) * (rr + 0.012), Math.sin(a) * (rr + 0.012), -0.035 + lift * 0.06);
     // upper arm from the sleeve's end to the shoulder (body space)
-    const us = upperSleeves[idx]; us.visible = arm.rig.visible && !(carSeat === 'driver' && carCockpit);
+    const us = upperSleeves[idx]; us.visible = false; // (the stiff straight sleeve to the shoulder: replaced by the driver's own arms, driverIK)
     if (us.visible) {
       arm.rig.updateMatrix(); _usA.set(0, 0, 0.56).applyMatrix4(arm.rig.matrix).applyMatrix4(steeringWheel.matrix);
       _usB.copy(sh);
@@ -9026,11 +9238,11 @@ function dialTex(max, step, label, red) {
     if (label === 'RPM') { g.font = '11px Arial'; g.fillText('x1000', 128, 193); }
   }, false);
 }
-const dialMat = (tex) => new THREE.MeshBasicMaterial({ map: tex, color: 0xd0c0a8 });
+const dialMat = (tex) => new THREE.MeshBasicMaterial({ map: tex, color: 0xbcae96 }); // backlit, but softly
 const tachMat = dialMat(dialTex(5000, 1000, 'RPM', 4000)), speedMat = dialMat(dialTex(140, 20, 'km/h'));
 function needle(len) { const g = new THREE.Group(); const n = new THREE.Mesh(new THREE.BoxGeometry(0.004, len, 0.003), new THREE.MeshBasicMaterial({ color: 0xff3a14 })); n.position.y = len / 2 - 0.006; g.add(n); const c = new THREE.Mesh(new THREE.CircleGeometry(0.008, 8), carTrimMat); c.position.z = -0.002; c.rotation.y = Math.PI; g.add(c); return g; }
 // a big rev counter on the left, the speedometer on the right, set high so you see them over the wheel's hub
-const gauges = new THREE.Group(); gauges.position.set(DRV_X, 1.735, 0.43); gauges.rotation.set(0.18, Math.PI, 0); bodyRoot.add(gauges);
+const gauges = new THREE.Group(); gauges.position.set(DRV_X, 1.735, 0.43); gauges.rotation.set(0.18, Math.PI, 0); gauges.scale.setScalar(0.82); bodyRoot.add(gauges); // a real Jeep's clocks: a little smaller than they were
 const tachFace = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), tachMat); tachFace.position.x = -0.12; gauges.add(tachFace);
 const speedFace = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), speedMat); speedFace.position.x = 0.12; gauges.add(speedFace);
 [-0.12, 0.12].forEach(x => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.103, 0.007, 6, 28), carChromeMat); r.position.set(x, 0, 0.002); gauges.add(r);
@@ -9906,7 +10118,7 @@ function updateCarVisuals(dt, someoneDriving) {
   wheelVisRot += Math.max(-8 * dt, Math.min(8 * dt, rotWant - wheelVisRot));
   const rot = wheelVisRot;
   wheelSpin.rotation.z = rot;
-  if (wheelHands[0].rig.visible) poseWheelHands(rot);
+  if (someoneDriving || cutsceneDriving || wheelHands[0].rig.visible) poseWheelHands(rot);
   // the engine: revs follow the gear you're in; in neutral it falls back to idle; never perfectly still
   if (cutsceneDriving && carSeat !== 'driver') { // the intro's car: an automatic, driven by the script
     car.shiftT -= dt;
@@ -10069,7 +10281,7 @@ function seatBody(s, seat) {
   s.leftLeg.rotation.x = s.rightLeg.rotation.x = rear ? 1.3 : 1.5;  // thighs forward
   knees(rear ? -1.2 : -1.35);                                      // shins down
   s.leftArm.rotation.x = s.rightArm.rotation.x = seat === 'driver' ? 0.9 : 0.35;
-  s.leftArm.visible = s.rightArm.visible = seat !== 'driver'; // the driver's arms are the ones on the wheel
+  s.leftArm.visible = s.rightArm.visible = true; // the driver's own arms reach the wheel (driverIK)
   if (s.leftElbow) { s.leftElbow.rotation.x = s.rightElbow.rotation.x = seat === 'driver' ? 0.6 : 0.9; }
 }
 const _yAxis = new THREE.Vector3(0, 1, 0);
@@ -10083,19 +10295,84 @@ function placeSeated(group, seat) {
   group.scale.setScalar(SEAT_SCALE);
 }
 
+/* ---------- Hands on the wheel, for every driver you can SEE ----------
+   Two-bone IK on the driver's own arms: shoulder and elbow are solved so each hand lands on its grip on
+   the rim (the same grips the first-person hands use, hand over hand included). Elbows hang down and a
+   little out, the way people sit at a wheel; the forearm follows the wheel as it turns. Used for you in
+   third person or the outside view, for friends driving, and in the films. */
+const _ikT = new THREE.Vector3(), _ikN = new THREE.Vector3(), _ikB = new THREE.Vector3(), _ikU = new THREE.Vector3(), _ikW = new THREE.Vector3(),
+  _ikX = new THREE.Vector3(), _ikY = new THREE.Vector3(), _ikZ = new THREE.Vector3(), _ikM = new THREE.Matrix4(), _ikPole = new THREE.Vector3(), _ikPw = new THREE.Vector3();
+const ARM_L1 = 0.35, ARM_L2 = 0.385;
+function armIK(pivot, targetW, L1 = ARM_L1, L2 = ARM_L2) {
+  const T = _ikT.copy(targetW); pivot.parent.worldToLocal(T);
+  const t = T.sub(pivot.position); let d = t.length(); if (d < 1e-4) return;
+  const n = _ikN.copy(t).divideScalar(d);
+  d = Math.min((L1 + L2) * 0.998, Math.max(Math.abs(L1 - L2) + 0.03, d));
+  const a1 = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
+  const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
+  // the elbow points down, out to its own side, a touch back
+  _ikPole.set(Math.sign(pivot.position.x || 1) * 0.3, -1, 0.35).normalize();
+  const b = _ikB.copy(_ikPole).addScaledVector(n, -_ikPole.dot(n)); if (b.lengthSq() < 1e-6) b.set(0, -1, 0); b.normalize();
+  const u = _ikU.copy(n).multiplyScalar(Math.cos(a1)).addScaledVector(b, Math.sin(a1));          // upper arm
+  const w = _ikW.copy(n).multiplyScalar(d).addScaledVector(u, -L1).normalize();                  // forearm
+  _ikY.copy(u).negate();
+  _ikZ.copy(w).addScaledVector(u, -w.dot(u)); if (_ikZ.lengthSq() < 1e-6) _ikZ.copy(b); _ikZ.normalize().negate();
+  _ikX.crossVectors(_ikY, _ikZ).normalize(); _ikZ.crossVectors(_ikX, _ikY);
+  _ikM.makeBasis(_ikX, _ikY, _ikZ); pivot.quaternion.setFromRotationMatrix(_ikM);
+  const j = pivot.userData.joint; if (j) j.rotation.set(bend, 0, 0);
+}
+const _gripW = [new THREE.Vector3(), new THREE.Vector3()], _shWL = new THREE.Vector3(), _shWR = new THREE.Vector3();
+function driverIK(s, root) {
+  if (!s || !s.leftArm || !wheelHands[0].gripLocal) return;
+  (root || s.group).updateMatrixWorld(true); steeringWheel.updateMatrixWorld(true);
+  wheelHands.forEach((hd, i) => { _gripW[i].copy(hd.gripLocal); steeringWheel.localToWorld(_gripW[i]); });
+  s.leftArm.getWorldPosition(_shWL); s.rightArm.getWorldPosition(_shWR);
+  // each hand to the shoulder on its side
+  const straight = _shWL.distanceTo(_gripW[0]) + _shWR.distanceTo(_gripW[1]), swapped = _shWL.distanceTo(_gripW[1]) + _shWR.distanceTo(_gripW[0]);
+  const gl = straight <= swapped ? _gripW[0] : _gripW[1], gr = straight <= swapped ? _gripW[1] : _gripW[0];
+  // the spine leans in a little toward the wheel, the head looks down the road
+  if (s.spine) { s.spine.rotation.set(-0.08, 0, 0); s.spine.updateMatrixWorld(true); }
+  armIK(s.leftArm, gl); armIK(s.rightArm, gr);
+}
+
 /* Car horn (H) and putting the car back on the road when it's stuck (R) */
 function honk() { sfxHorn(carGroup.position.clone()); noiseAt(carGroup.position, 90); sendWorldEdit({ action: 'horn' }); }
+/* R: put a stuck car back somewhere it can actually drive away from. Candidates are points along the nearest
+   roads (closest first, both ways along the road), then a ring of spots round the car if there's no road near.
+   Each one is checked properly: the car's whole footprint plus a margin is clear of every wall, tree, rock and
+   fence, no corner is in water, and the ground under it is flat enough to sit on. */
+function carSpotClear(x, z, h) {
+  const gy = groundY(x, z); if (gy < WATER_LEVEL + 0.05) return false;
+  carGroup.position.set(x, gy, z);
+  const fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
+  for (const [l, w] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.6], [0, -0.6]]) if (carHits(x + fx * l + rx * w, z + fz * l + rz * w, h)) return false;
+  let lo = Infinity, hi = -Infinity;
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const cx = x + fx * (CAR_HALF_L + 0.6) * a + rx * (CAR_HALF_W + 0.4) * b, cz = z + fz * (CAR_HALF_L + 0.6) * a + rz * (CAR_HALF_W + 0.4) * b;
+    if (isDeepWater(cx, cz) || groundY(cx, cz) < WATER_LEVEL) return false; const y = groundY(cx, cz); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  return hi - lo < 0.9;
+}
 function resetCar() {
   if (carSeat !== 'driver') return;
-  let best = null, bd = Infinity;
+  const cp = carGroup.position.clone(), cands = [];
   ROADS.forEach(road => road.forEach(([x, z], i) => {
-    const d = Math.hypot(x - carGroup.position.x, z - carGroup.position.z);
-    if (d < bd && i < road.length - 1) { bd = d; best = [x, z, road[i + 1]]; }
+    if (i >= road.length - 1) return; const [nx, nz] = road[i + 1], h = Math.atan2(nx - x, nz - z);
+    if (Math.hypot(x - cp.x, z - cp.z) > 220) return;
+    for (let k = 0; k < 1; k += 0.2) { const px = x + (nx - x) * k, pz = z + (nz - z) * k; cands.push({ x: px, z: pz, h, d: Math.hypot(px - cp.x, pz - cp.z) }); }
   }));
-  if (!best) return;
-  const [x, z, [nx, nz]] = best;
-  carGroup.position.set(x, groundY(x, z), z);
-  car.heading = Math.atan2(nx - x, nz - z); car.speed = 0; car.yawRate = 0; car.gear = 0;
+  for (let r = 5; r <= 40; r += 5) for (let a = 0; a < 16; a++) { const an = a / 16 * Math.PI * 2; cands.push({ x: cp.x + Math.cos(an) * r, z: cp.z + Math.sin(an) * r, h: car.heading, d: 260 + r }); }
+  cands.sort((a, b) => a.d - b.d);
+  let found = null;
+  for (const c of cands) {
+    if (Math.hypot(c.x - cp.x, c.z - cp.z) < 2.5) continue;                                        // not exactly where it got stuck
+    // face whichever way along the road is closer to how you were pointing
+    const along = Math.cos(c.h - car.heading) >= 0 ? c.h : c.h + Math.PI;
+    if (carSpotClear(c.x, c.z, along)) { found = { x: c.x, z: c.z, h: along }; break; }
+    if (carSpotClear(c.x, c.z, along + Math.PI)) { found = { x: c.x, z: c.z, h: along + Math.PI }; break; }
+  }
+  if (!found) { carGroup.position.copy(cp); subtitle('It won’t budge. Try another way out.', 2.5); return; }
+  carGroup.position.set(found.x, groundY(found.x, found.z), found.z);
+  car.heading = found.h; car.speed = 0; car.yawRate = 0; car.gear = 0; car.steer = 0; car.accel = 0; car.spin = 0;
+  if (typeof susp !== 'undefined') { susp.vy = susp.vp = susp.vr = 0; }
   carVersion += 10; carSendTimer = 0;
   placeCarOnTerrain(1); stuckT = 0; carCamSnap = true;
   lastWheel[0] = lastWheel[1] = null;
@@ -10135,9 +10412,12 @@ function updateCar(dt) {
   // your own body sits in the seat (hidden when you're looking out of its eyes)
   seatBody(me, carSeat);
   placeSeated(playerGroup, carSeat);
-  playerGroup.visible = !carCockpit;
-  // hands on the wheel: the driver always sees theirs; passengers and anyone near see the driver's
-  wheelHands.forEach(h => { h.rig.visible = !!(carSeat === 'driver' || ((getRemoteDriver() || cutsceneDriving) && carGroup.position.distanceTo(camera.position) < 14)); });
+  // looking out of your own eyes your body only casts its shadow; from the outside view you see yourself in the seat
+  playerGroup.visible = true; setBodyShadowOnly(carCockpit);
+  if (carSeat === 'driver') driverIK(me, playerGroup);
+  lifeTick(me, dt, heartRate); if (me.body) me.body.scale.y = 1 + Math.sin(me.breath) * me.breathAmp;
+  // the realistic first-person hands: only for the driver looking out of their own eyes; everyone else sees the body's arms
+  wheelHands.forEach(h => { h.rig.visible = carSeat === 'driver' && carCockpit; });
   windRain.visible = carCockpit && (rainLevel > 0.1 || drops.length > 0 || wsMud > 0.004);
   if (windRain.visible) updateWindscreenRain(dt, wiperAngles);
   updateSideRain(dt, carCockpit && (rainLevel > 0.1 || swDrops.length > 0 || sideWinMud > 0.01));
@@ -12721,7 +13001,8 @@ function buildCredits() {
     <div class="r-sec"><h4>${T('BUILT WITH')}</h4><div class="r-p">Three.js · Web Audio · ${T('one HTML file')}</div></div>
     <div class="r-sec"><div class="r-p"><i>${T('Footage recovered from a camcorder found at the foot of the radio tower.')}</i><br>${T('The tape ends at 05:12.')}</div></div>
     <div class="r-end"><div class="credits-row"><img class="logo-small" alt="Berkhan: The Game" src="${document.getElementById('logo').src}"><img class="studio-mini" alt="Bruh Studios" src="${document.getElementById('studio-logo').src}"></div>
-      <div class="studio-credit">A BRUH STUDIOS GAME</div><div class="r-thanks">${T('THANK YOU FOR PLAYING')}</div></div>`;
+      <div class="studio-credit">A BRUH STUDIOS GAME</div><div class="r-thanks">${T('THANK YOU FOR PLAYING')}</div>
+      <div class="r-legal"><b>Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.</b>This source code is proprietary and confidential. Unauthorized copying, modification, distribution, or use of this software, via any medium, is strictly prohibited without prior written permission from the copyright holder.</div></div>`;
 }
 function showEnding() {
   if (endingShown) return;
@@ -13256,6 +13537,26 @@ const OUTRO_CAPTIONS = [
 const cinePath = new THREE.CatmullRomCurve3([[150, 80], [90, 68], [40, 50], [30, 20], [24, 0], [16, -14]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
 const swervePath = new THREE.CatmullRomCurve3([[16, -14], [9, -12.3], [1, -13.2], [-5, -15.2], [-10, -16]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
 const DRIVE_START = 5, DRIVE_END = 25.5, SWERVE_END = 29.5;
+/* The drive is driven, not dragged: a speed profile along the road. It pulls away from a standstill, slows for
+   each bend as much as the grip allows, and gets back on the power coming out, arriving at the swerve at speed.
+   The timing is scaled to fit the film exactly, so every beat (the radio, the man in the road) stays where it was. */
+const DRIVE_PROFILE = (() => {
+  const N = 400, L = cinePath.getLength(), ds = L / N, P = cinePath.getSpacedPoints(N);
+  const head = i => Math.atan2(P[Math.min(N, i + 1)].x - P[Math.max(0, i)].x, P[Math.min(N, i + 1)].z - P[Math.max(0, i)].z);
+  const kap = [], v = [];
+  for (let i = 0; i <= N; i++) { const a = head(Math.max(0, i - 3)), b = head(Math.min(N - 1, i + 3)); kap.push(Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) / (ds * 6)); }
+  for (let i = 0; i <= N; i++) v.push(Math.min(17, Math.sqrt(3.6 / Math.max(1e-4, kap[i]))));
+  v[0] = 0; for (let i = 1; i <= N; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * 2.6 * ds));      // pulling away, through the gears
+  v[N] = Math.min(v[N], 12); for (let i = N - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 4.5 * ds)); // braking into the bends
+  const t = [0]; for (let i = 1; i <= N; i++) t.push(t[i - 1] + ds / Math.max(0.4, (v[i] + v[i - 1]) / 2));
+  const scale = t[N] / (DRIVE_END - DRIVE_START);                                                                 // fit the film
+  return { N, L, ds, t: t.map(x => x / scale), v: v.map(x => x * scale), kap };
+})();
+function driveAt(tau) { // distance along the road and speed, tau seconds into the drive
+  const D = DRIVE_PROFILE; let lo = 0, hi = D.N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (D.t[m] <= tau) lo = m; else hi = m; }
+  const f = Math.max(0, Math.min(1, (tau - D.t[lo]) / Math.max(1e-5, D.t[hi] - D.t[lo])));
+  return { s: (lo + f) * D.ds, v: D.v[lo] + (D.v[hi] - D.v[lo]) * f, k: D.kap[lo] };
+}
 const CAPTIONS = [
   [1, 5.5, 'Two hours of rain. The road was more river than road.'],
   [8, 12.5, 'RADIO: "...search for the missing orderly has been called off because of the storm..."'],
@@ -13289,7 +13590,7 @@ function endCutscene() {
   cutsceneActive = false; cutsceneDriving = false;
   document.documentElement.classList.remove('cinema');
   document.getElementById('cine').style.display = 'none';
-  setDom('cine-black', 'opacity', '0'); if (typeof vmPhone === 'function') vmPhone(0); restoreCanvasGrade();
+  setDom('cine-black', 'opacity', '0'); if (typeof vmPhone === 'function') vmPhone(0); restoreCanvasGrade(); if (typeof cinePhone !== 'undefined') cinePhone.visible = false; if (cineRim && !cineRigOn) cineRim.intensity = 0;
   cineCaption(''); cineCard('', ''); carScars.forEach(o => { o.visible = true; });
   // put the car back exactly where it was parked (or where your friends left it)
   const at = carSnap ? carSnap.s : cineSaved;
@@ -13313,10 +13614,12 @@ function endCutscene() {
 function carPoseAt(t) {
   if (t < DRIVE_START) { const p = cinePath.getPointAt(0), q = cinePath.getPointAt(0.002); return { p, h: Math.atan2(q.x - p.x, q.z - p.z), speed: 0, steer: 0 }; }
   if (t < DRIVE_END) {
-    const u = (t - DRIVE_START) / (DRIVE_END - DRIVE_START);
+    const d = driveAt(t - DRIVE_START), u = Math.min(1, d.s / DRIVE_PROFILE.L);
     const p = cinePath.getPointAt(u), q = cinePath.getPointAt(Math.min(1, u + 0.004));
-    const tan = cinePath.getTangentAt(u), tan2 = cinePath.getTangentAt(Math.min(1, u + 0.02));
-    return { p, h: Math.atan2(q.x - p.x, q.z - p.z), speed: cinePath.getLength() / (DRIVE_END - DRIVE_START), steer: Math.max(-1, Math.min(1, (tan.x * tan2.z - tan.z * tan2.x) * -40)) };
+    const tan = cinePath.getTangentAt(u), tan2 = cinePath.getTangentAt(Math.min(1, u + 0.02)), turn = tan.x * tan2.z - tan.z * tan2.x;
+    // the tail steps out a touch in the bends on the wet road
+    const slip = Math.max(-0.08, Math.min(0.08, turn * d.v * 0.25));
+    return { p, h: Math.atan2(q.x - p.x, q.z - p.z) - slip, speed: d.v, steer: Math.max(-1, Math.min(1, turn * -40)) };
   }
   // the swerve: sliding sideways, spinning round, coming to rest
   const u = Math.min(1, (t - DRIVE_END) / (SWERVE_END - DRIVE_END)), e = 1 - (1 - u) * (1 - u);
@@ -13336,7 +13639,11 @@ function updateCutscene(dt) {
   // the car
   const pose = carPoseAt(t);
   carGroup.position.set(pose.p.x, groundY(pose.p.x, pose.p.z), pose.p.z);
-  car.heading = pose.h; car.speed = t < SWERVE_END ? pose.speed : 0; car.steer += (pose.steer - car.steer) * Math.min(1, dt * 4); car.yawRate = 0; car.accel = 0;
+  // feed the suspension what the car is really doing, so the body squats pulling away, dives into bends and rolls through them
+  const prevH = car.heading, prevV = car.speed;
+  car.heading = pose.h; car.speed = t < SWERVE_END ? pose.speed : 0; car.steer += (pose.steer - car.steer) * Math.min(1, dt * 4);
+  car.yawRate = dt > 0 ? Math.atan2(Math.sin(car.heading - prevH), Math.cos(car.heading - prevH)) / dt : 0; car.accel = dt > 0 ? (car.speed - prevV) / dt : 0;
+  car.throttle = car.accel > 0.3 ? Math.min(1, 0.35 + car.accel * 0.25) : car.speed > 1 ? 0.2 : 0;
   placeCarOnTerrain(dt);
   if (t > SWERVE_END) cutsceneDriving = false;
   playerGroup.position.copy(carGroup.position); // the world streams in around the car
@@ -13388,7 +13695,7 @@ function updateCutscene(dt) {
     bodyRoot.getWorldQuaternion(_carQ);
     _eul.set(-0.16 + Math.sin(t * 0.9) * 0.01, Math.PI + 0.5 + Math.sin(t * 0.5) * 0.03, 0.01); _lookQ.setFromEuler(_eul);
     camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 62;
-    playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver');
+    playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver'); driverIK(me, playerGroup);
   } else if (t < DRIVE_END) {  // C2: the driver's eyes. Someone in the road.
     playerGroup.visible = false;
     bodyRoot.updateMatrixWorld();
@@ -13413,7 +13720,7 @@ function updateCutscene(dt) {
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
   // in the car: hands on the wheel, rain on the glass
   const inside = t >= 18.5 && t < DRIVE_END;
-  wheelHands.forEach(hd => { hd.rig.visible = inside; });
+  wheelHands.forEach(hd => { hd.rig.visible = inside && !playerGroup.visible; });
   windRain.visible = inside;
   if (inside) updateWindscreenRain(dt, wiperAngles);
   updateSideRain(dt, inside);
@@ -13437,6 +13744,61 @@ function updateSkipHold(dt) {
 
 function canvasGrade() { return IS_TOUCH ? 'none' : (typeof lastFilter === 'string' && lastFilter) || 'saturate(0.72) contrast(1.12)'; }
 function restoreCanvasGrade() { renderer.domElement.style.filter = nightVision && !IS_TOUCH ? 'grayscale(1) brightness(1.15) contrast(1.35)' : canvasGrade(); }
+/* The phone in the intro: a real object in the driver's hand, its screen a canvas drawn every frame */
+const vmCanvas = document.createElement('canvas'); vmCanvas.width = 256; vmCanvas.height = 512;
+const vmTex = new THREE.CanvasTexture(vmCanvas); vmTex.colorSpace = THREE.SRGBColorSpace;
+const cinePhone = (() => {
+  const g = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.152, 0.0085), new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.35, metalness: 0.6 })); g.add(shell);
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.0705, 0.1485, 0.001), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.1 })); bezel.position.z = 0.0043; g.add(bezel);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.143), new THREE.MeshBasicMaterial({ map: vmTex, toneMapped: false })); screen.position.z = 0.0049; g.add(screen);
+  const cam = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.002, 12), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.2, metalness: 0.8 })); cam.rotation.x = Math.PI / 2; cam.position.set(-0.024, 0.062, -0.0048); g.add(cam);
+  g.visible = false; scene.add(g); return g;
+})();
+const _proF = new THREE.Vector3(), _proR = new THREE.Vector3(), _proS = new THREE.Vector3(), _proU = new THREE.Vector3(), _proH = new THREE.Vector3(), _proG = new THREE.Vector3(), _phM = new THREE.Matrix4();
+// the driver's left hand on the wheel, the right holding the phone up at chest height, screen tilted toward the eyes
+function holdPhone(t) {
+  driverIK(me, playerGroup);
+  bodyRoot.getWorldDirection(_proF); _proR.crossVectors(_proF, _yAxis).normalize();
+  me.headG.getWorldPosition(_proH);
+  me.leftArm.getWorldPosition(_proS); me.rightArm.getWorldPosition(_proG); _proS.add(_proG).multiplyScalar(0.5);       // between the shoulders
+  cinePhone.position.copy(_proS).addScaledVector(_proF, 0.2).addScaledVector(_proR, 0.05).add(_proU.set(0, -0.17 + Math.sin(t * 0.9) * 0.004, 0));
+  _proH.lerp(camera.position, 0.75); _phM.lookAt(_proH, cinePhone.position, _yAxis); cinePhone.quaternion.setFromRotationMatrix(_phM); cinePhone.rotateZ(Math.sin(t * 0.6) * 0.03 - 0.08); // tilted toward the eyes and the lens over the shoulder
+  cinePhone.visible = true;
+  // the right hand holds it by the lower right corner
+  _proG.set(0.03, -0.05, -0.006).applyQuaternion(cinePhone.quaternion).add(cinePhone.position);
+  armIK(me.rightArm, _proG);
+  // the screen's glow on the hands and face
+  if (cineRim) { cineRim.position.copy(cinePhone.position).addScaledVector(_proF, -0.12); cineRim.color.setRGB(0.62, 0.74, 1); cineRim.intensity = 0.55; cineRim.distance = 1.6; }
+  drawVmScreen(t);
+}
+function drawVmScreen(t) {
+  const g = vmCanvas.getContext('2d'), W = 256, H = 512;
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1a1f27'); gr.addColorStop(1, '#07090c'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const m = VM[Math.min(2, vmState)] || VM[2], k = Math.max(0, Math.min(1, (t - m.at) / (m.end - m.at)));
+  g.fillStyle = '#8a929c'; g.font = '14px "Share Tech Mono", monospace'; g.textAlign = 'left'; g.fillText(m.clock, 18, 30); g.textAlign = 'right'; g.fillText('▂▄▆  ▮', W - 16, 30);
+  g.textAlign = 'left'; g.fillStyle = (t * 0.8) % 1 < 0.5 ? '#e0402a' : '#5a1a10'; g.beginPath(); g.arc(24, 66, 5, 0, 7); g.fill();
+  g.fillStyle = '#8a929c'; g.font = '13px "Share Tech Mono", monospace'; g.fillText(vmState === 3 ? T('END OF MESSAGES') : `VOICEMAIL ${m.n} OF 2`, 36, 71);
+  const ag = g.createRadialGradient(118, 126, 4, 128, 136, 40); ag.addColorStop(0, '#4a4f58'); ag.addColorStop(1, '#1a1d22'); g.fillStyle = ag; g.beginPath(); g.arc(128, 136, 38, 0, 7); g.fill();
+  g.fillStyle = '#d9d3c4'; g.font = '34px "IM Fell English SC", Georgia, serif'; g.textAlign = 'center'; g.fillText('B', 128, 148);
+  g.fillStyle = '#e4e0d6'; g.font = '600 26px "Barlow Condensed", sans-serif'; g.fillText('B E R K H A N', 128, 206);
+  g.fillStyle = '#7d8590'; g.font = '13px "Share Tech Mono", monospace'; g.fillText(m.meta, 128, 228);
+  // the waveform
+  const cap = PRO_CAPTIONS.find(([a, b]) => t >= a && t < b && a < 25), speaking = cap && !/^\[/.test(cap[2]), hiss = cap && /^\[/.test(cap[2]);
+  for (let i = 0; i < 40; i++) {
+    const ph = t * 9 + i * 0.55, word = 0.5 + 0.5 * Math.sin(t * 3.1 + i * 0.12) * Math.sin(t * 1.7 + i * 0.05);
+    let a = 0.06 + 0.04 * Math.abs(Math.sin(ph * 1.7)); if (speaking) a = 0.12 + 0.88 * Math.abs(Math.sin(ph) * Math.sin(ph * 0.37 + i)) * word; else if (hiss) a = 0.18 + 0.2 * Math.abs(Math.sin(ph * 2.3 + i * 1.7)); if (vmState === 3) a = 0.04;
+    const h = Math.max(3, a * 54); g.fillStyle = i / 40 < k ? 'rgba(201,210,220,0.95)' : 'rgba(201,210,220,0.3)'; g.fillRect(20 + i * 5.4, 280 - h / 2, 3.4, h);
+  }
+  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(20, 322, 216, 4); g.fillStyle = '#c9d2dc'; g.fillRect(20, 322, 216 * (vmState === 3 ? 1 : k), 4);
+  g.fillStyle = '#6d7580'; g.font = '12px "Share Tech Mono", monospace'; g.textAlign = 'left'; g.fillText('0:' + String(Math.floor(Math.max(0, Math.min(m.end - m.at, t - m.at)))).padStart(2, '0'), 20, 344); g.textAlign = 'right'; g.fillText('0:' + String(Math.round(m.end - m.at)).padStart(2, '0'), 236, 344);
+  // the transcript, as he says it
+  g.textAlign = 'left'; g.fillStyle = '#6d7580'; g.font = '11px "Share Tech Mono", monospace'; g.fillText(T('TRANSCRIPT'), 20, 376);
+  if (cap && vmState < 3) { const full = T(cap[2]), n = Math.ceil(full.length * Math.min(1, (t - cap[0]) / Math.max(0.5, (cap[1] - cap[0]) * 0.8))), txt = full.slice(0, n);
+    g.fillStyle = '#e4ddcc'; g.font = '17px "Special Elite", "Courier New", monospace'; let line = '', y = 402;
+    txt.split(' ').forEach(w => { if (g.measureText(line + w).width > 216) { g.fillText(line, 20, y); line = ''; y += 22; } line += w + ' '; }); g.fillText(line, 20, y); }
+  vmTex.needsUpdate = true;
+}
 /* the voicemail phone: which message is playing, a waveform that moves when he speaks, a transcript that types */
 const VM = [null, { n: 1, at: 1.2, end: 14.6, meta: 'mobile · Sept 15 · 20:52', clock: '20:52' }, { n: 2, at: 14.6, end: 24.8, meta: 'mobile · Sept 15 · 23:58', clock: '23:58' }];
 let vmState = 0, vmWaveSeed = 0;
@@ -13449,8 +13811,7 @@ function vmPhone(k) {
 function updateVmPhone(t) {
   const el = document.getElementById('vm-phone'); if (!el) return;
   // the picture behind: out of focus while the phone is up, pulling into focus as it goes down
-  const blur = t < 25.6 ? 9 : Math.max(0, 9 * (1 - (t - 25.6) / 1.6)), dim = t < 25.6 ? 0.62 : Math.min(1, 0.62 + (t - 25.6) / 1.6 * 0.38);
-  if (!IS_TOUCH) { const base = canvasGrade(); renderer.domElement.style.filter = blur > 0.05 ? `${base} blur(${blur.toFixed(1)}px) brightness(${dim.toFixed(2)})` : base; }
+  if (!IS_TOUCH && renderer.domElement.style.filter !== canvasGrade()) renderer.domElement.style.filter = canvasGrade();
   if (!vmState) return;
   // held in a hand: it never sits quite still
   const body = el.querySelector('.vm-body');
@@ -13488,7 +13849,8 @@ function updatePrologue(dt, t) {
   let fov = 50;
   camera.rotation.order = 'YXZ';
   // the voicemails, in the dark
-  if (t < 0.2) once('pro0', () => { setDom('cine-black', 'opacity', '0.4'); vmPhone(1); });
+  if (t < 0.2) once('pro0', () => { setDom('cine-black', 'opacity', '1'); vmPhone(1); });
+  if (t > 0.9) once('pro0b', () => setDom('cine-black', 'opacity', '0'));
   if (t > 1.2) once('beep1', () => sfxVoicemailBeep());
   if (t > 14.6) once('vm2', () => { vmPhone(2); sfxVoicemailBeep(); });
   if (t > 16) once('vmrain', () => sfxPhoneLine(8.5));
@@ -13505,12 +13867,19 @@ function updatePrologue(dt, t) {
   if (t > 52) once('pradio', () => sfxRadio(2.5, false));
   if (t > 55.2) once('pblk3', () => setDom('cine-black', 'opacity', '1'));
   if (t < 26) {
-    // keep the world around the asylum warm, and look at it: its lights out of focus through the rain behind the phone
-    playerGroup.position.set(250, groundY(250, 125), 125);
-    const dx = 228 + t * 0.55, dz = 44 + Math.sin(t * 0.21) * 1.5;
-    camera.position.set(dx, groundY(dx, dz) + 2.4 + Math.sin(t * 0.7) * 0.05, dz);
-    _proT.set(250, groundY(250, 125) + 11 + Math.sin(t * 0.33) * 0.4, 125); camera.lookAt(_proT); fov = 34;
+    // in the parked Jeep, engine off, rain on the glass: the driver holds the phone and plays the messages back.
+    // Over the right shoulder; the screen lights the hands and face. A slow push in, a little handheld drift.
+    playerGroup.position.copy(carGroup.position); playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver');
+    holdPhone(t);
+    const k = smoothstep(0, 24, t);
+    bodyRoot.getWorldDirection(_proF);                                           // the car's forward
+    _proR.crossVectors(_proF, _yAxis).normalize();                               // the driver's right
+    me.rightArm.getWorldPosition(_proS);
+    camera.position.copy(_proS).addScaledVector(_proF, -0.06 + k * 0.05).addScaledVector(_proR, 0.13 - k * 0.03).add(_proU.set(0, 0.15 - k * 0.03 + Math.sin(t * 0.8) * 0.005, 0));
+    camera.position.x += Math.sin(t * 0.53) * 0.006; camera.position.z += Math.sin(t * 0.37 + 1) * 0.006;
+    camera.lookAt(cinePhone.position); fov = 44 - k * 6;
   } else if (t < 35) {         // over Saint Verity: a slow orbit, coming down
+    if (cinePhone.visible) { cinePhone.visible = false; if (cineRim) cineRim.intensity = 0; playerGroup.visible = false; seatBody(me, null); }
     const k = (t - 26) / 9, a = 2.2 + k * 0.6, r = 92 - k * 22;
     camera.position.set(250 + Math.sin(a) * r, groundY(250, 125) + 46 - k * 16 + Math.sin(t * 0.7) * 0.4, 125 + Math.cos(a) * r);
     _proT.set(250, groundY(250, 125) + 9, 125); camera.lookAt(_proT); fov = 44;
@@ -13528,13 +13897,13 @@ function updatePrologue(dt, t) {
     _eul.set(-0.12 - k * 0.05 + Math.sin(t * 0.8) * 0.008, Math.PI + 0.62 - k * 0.5, 0.01); _lookQ.setFromEuler(_eul);
     camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 60;
     playerGroup.position.copy(carGroup.position);
-    playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver');
+    playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver'); driverIK(me, playerGroup);
   }
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  const inside = t >= 45;
-  wheelHands.forEach(hd => { hd.rig.visible = inside; });
+  const inside = t >= 45 || t < 26;
+  wheelHands.forEach(hd => { hd.rig.visible = inside && !playerGroup.visible; });
   windRain.visible = inside;
-  if (inside) updateWindscreenRain(dt, wiperAngles); else if (playerGroup.visible && t < 45) { playerGroup.visible = false; seatBody(me, null); }
+  if (inside) updateWindscreenRain(dt, wiperAngles); else if (playerGroup.visible && t < 45 && t >= 26) { playerGroup.visible = false; seatBody(me, null); }
   updateSideRain(dt, inside);
   const cap = PRO_CAPTIONS.find(([a, b]) => t >= a && t < b);
   cineCaption(cap ? typeOut(T(cap[2]), t - cap[0], cap[1] - cap[0]) : '');
@@ -14096,7 +14465,7 @@ CUTS[CH.ASYLUM] = () => {
   const front = new THREE.Vector3(AX, AY, AZ - 13);
   return { len: 14,
     shots: [[0, 5, new THREE.Vector3(AX - 14, AY + 1.2, AZ - 44), new THREE.Vector3(AX, AY + 14, AZ - 12), new THREE.Vector3(AX - 6, AY + 1.6, AZ - 36), new THREE.Vector3(AX, AY + 12, AZ - 12), 55],
-      [5, 10, new THREE.Vector3(AX + 4, AY + 3, AZ - 26), new THREE.Vector3(AX + 8.5, AY + 7.2, AZ - 12), new THREE.Vector3(AX + 6, AY + 5.5, AZ - 19), new THREE.Vector3(AX + 8.5, AY + 7.2, AZ - 12), 32],
+      [5, 10, new THREE.Vector3(AX + 3, AY + 2.4, AZ - 30), new THREE.Vector3(AX + 8.5, AY + 7.2, AZ - 12), new THREE.Vector3(AX + 4.5, AY + 3.4, AZ - 25), new THREE.Vector3(AX + 8.5, AY + 7.2, AZ - 12), 30, { free: true }], // a long lens from the drive: no lunge into the wall
       [10, 14, new THREE.Vector3(AX + 2.2, AY + 1.6, AZ - 15.5), new THREE.Vector3(AX, AY + 1.6, AZ - 22), new THREE.Vector3(AX + 1.6, AY + 1.7, AZ - 16.4), new THREE.Vector3(AX, AY + 1.6, AZ - 23), 50]],
     captions: [[0.6, 4.6, 'Saint Verity. Every window dark except the towers.'], [5.4, 9.6, 'He was waiting for us. He\'s always waiting.'], [10.4, 13.6, 'The ward key is upstairs now. The tape said he moved it.']],
     setup(A) { A.forEach((a, i) => place(a, new THREE.Vector3(AX - 1 + i * 0.7, groundY(AX, AZ - 21), AZ - 21 - (i % 2)), front)); },
@@ -14128,7 +14497,7 @@ CUTS.end = () => {
     shots: [[0, 6, base.clone().add(new THREE.Vector3(3.5, 1.5, 3.5)), base.clone().setY(base.y + 1.5), base.clone().add(new THREE.Vector3(2.4, 1.6, 2.6)), base.clone().setY(base.y + 1.6), 46],
       [6, 12, base.clone().add(new THREE.Vector3(6, 3, 6)), mast, base.clone().add(new THREE.Vector3(10, 30, 10)), mast.clone().setY(mast.y + 6), 55],
       [12, 18, base.clone().add(new THREE.Vector3(-40, 60, -60)), new THREE.Vector3(AX, AY, AZ), base.clone().add(new THREE.Vector3(-60, 70, -90)), new THREE.Vector3(AX, AY, AZ), 60]],
-    captions: [[0.5, 5.8, '"This is ' + displayName() + '. If you can hear this: don\'t come to Saint Verity. Don\'t come looking for us. Don\'t come."'], [6.4, 11.6, 'The microphone crackled. Down in the valley, every light in Saint Verity came on at once.'], [12.4, 17.6, 'And for the first time all night, nothing was calling.']],
+    captions: [[0.5, 5.8, '"This is ' + displayName() + '. If you can hear this: don\'t come to Saint Verity. Don\'t come looking for us. Don\'t come."'], [6.4, 11.6, 'Down in the valley the figures stopped where they stood. Every one of them had his face.'], [12.4, 17.6, 'Then every light in Saint Verity came on at once, and someone in the east tower lifted a hand.']],
     setup(A) { A.forEach((a, i) => place(a, ring(base, 1.4, i, A.length, 0.6), base)); },
     update(t, dt, A) {
       A.forEach((a, i) => { a.speed = 0; a.pose = i === 0 ? 'raise' : i === 1 ? 'hug' : null; a.poseK = i === 0 ? ease(t / 0.8) * (1 - ease((t - 5.8) / 0.6)) * 0.55 : 1; faceTo(a, base, 0.05); });
@@ -14144,7 +14513,7 @@ function playChapterCut(ch, prev) {
   const def = CUTS[ch];
   if (!def || chapCutsSeen.has(key) || !gameStarted || isDead || (cutsceneActive && !chapCut)) { finishCutEffects(ch, prev); return; }
   if (chapCut) endChapterCut(true);
-  chapCutsSeen.add(key);
+  chapCutsSeen.add(key); halluFreeze = 0;
   if (inCar) exitCarForCut = true;
   chapCut = { ch, prev, t: 0, fx: [], berk: [], def: null, saved: { flash: flashlightOn, fov: camera.fov } };
   cineDone.clear();
@@ -14178,7 +14547,7 @@ function updateChapterCut(dt) {
   _cc.y += (Math.sin(nowSec * 1.3 + 1) * 0.02 + Math.sin(nowSec * 3.7 + 2.2) * 0.007) * (0.5 + hand);
   _cl2.x += Math.sin(nowSec * 0.61 + 0.3) * 0.03 * hand; _cl2.y += Math.sin(nowSec * 0.83 + 1.1) * 0.02 * hand;
   if (sh !== C.lastShot) { C.lastShot = sh; cineCamPull = 0; scene.updateMatrixWorld(); gatherBlockers(sh); }
-  cineUnblock(_cc, _cl2);
+  if (sh[7] && sh[7].free) cineCamPull = 0; else cineUnblock(_cc, _cl2);
   camera.position.copy(_cc); camera.lookAt(_cl2);
   camera.rotateZ((Math.sin(nowSec * 0.47) * 0.006 + Math.sin(nowSec * 1.31 + 0.8) * 0.0025) * (0.4 + hand));   // the operator breathing
   const fovW = sh[6] * (1 - 0.045 * k);                                                                        // a slow creep in through every shot
@@ -14199,6 +14568,7 @@ function updateChapterCut(dt) {
     a.s.group.visible = !inLens;
   });
   C.actors.forEach(a => { if (!a.seated) animateSurvivor(a.s, dt, Math.min(7, a.speed || 0), { torch: a.torch, pose: a.pose, poseK: a.poseK, look: a.look, lookUp: a.lookUp }); });
+  C.actors.forEach(a => { if (a.seated === 'driver') { placeSeated(a.s.group, 'driver'); driverIK(a.s, a.s.group); } }); // drivers in films hold the wheel too
   C.berk.forEach(B => { berkhanIdle(B, dt); });
   updateCutFx(dt);
   // our own film lighting: key, fill and rim around whoever the shot is on (warm indoors, cold outside)
@@ -14218,7 +14588,7 @@ function endChapterCut(silent = false) {
   chapCut = null; cutsceneActive = false; cineRigStop(); cineBlockers = [];
   document.documentElement.classList.remove('cinema');
   document.getElementById('cine').style.display = 'none';
-  setDom('cine-black', 'opacity', '0'); if (typeof vmPhone === 'function') vmPhone(0); restoreCanvasGrade(); cineCaption('');
+  setDom('cine-black', 'opacity', '0'); if (typeof vmPhone === 'function') vmPhone(0); restoreCanvasGrade(); if (typeof cinePhone !== 'undefined') cinePhone.visible = false; if (cineRim && !cineRigOn) cineRim.intensity = 0; cineCaption('');
   if (amajoun.scripted) { amajoun.group.visible = amajoun.visible = false; amajoun.state = 'hidden'; amajoun.scripted = false; }
   if (C.door0 !== undefined) setDoor(C.door0, true);
   camera.fov = settings.fov; camera.updateProjectionMatrix();
@@ -14472,7 +14842,7 @@ function lookInput(dx, dy) {
 /* ---------- Settings (in the journal) ---------- */
 // dynamic resolution: when the frame rate can't keep up, draw fewer pixels (never below 65% of your setting); come back up when it can
 let dynRes = 1, dynT = 0, dynFrames = 0;
-function applyPixelRatio() { renderer.setPixelRatio((IS_TOUCH ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 1.5)) * settings.res * (settings.dynres === 0 ? 1 : dynRes)); }
+function applyPixelRatio() { renderer.setPixelRatio((IS_TOUCH ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, [1, 1.25, 1.5, 2][gfxLevel()])) * settings.res * (settings.dynres === 0 ? 1 : dynRes)); }
 function updateDynRes(dt) {
   if (settings.dynres === 0) { if (dynRes !== 1) { dynRes = 1; applyPixelRatio(); } return; }
   dynT += dt; dynFrames++;
@@ -14483,9 +14853,15 @@ function updateDynRes(dt) {
   dynT = 0; dynFrames = 0;
   if (Math.abs(nd - dynRes) > 0.001) { dynRes = nd; applyPixelRatio(); }
 }
+function applyGraphics() {
+  const q = gfxLevel();
+  const setMap = (l, n) => { if (!l || !l.shadow || l.shadow.mapSize.x === n) return; l.shadow.mapSize.set(n, n); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } };
+  if (!IS_TOUCH) { setMap(moon, [1024, 2048, HI_SPEC ? 3072 : 2560, 4096][q]); setMap(flashlight, [512, 1024, 1024, 2048][q]); }
+  if (typeof cellMeshes === 'undefined') {} // (draw distance is set when the page loads)
+}
 function applySettings() {
   renderer.toneMappingExposure = 1.35 * Math.sqrt(settings.bright);
-  applyPixelRatio();
+  applyPixelRatio(); applyGraphics();
   if (typeof applyHudScale === 'function') applyHudScale();
   document.documentElement.style.setProperty('--safe', (settings.safe ?? 34) + 'px');
   document.documentElement.classList.toggle('no-xhair', settings.xhair === 0);
@@ -14496,10 +14872,10 @@ function applySettings() {
   show('set-hud-v', Math.round(settings.hud * 100) + '%'); show('set-safe-v', (settings.safe ?? 34) + 'px'); show('set-res-v', Math.round(settings.res * 100) + '%');
 }
 let tuneTimer = null;
-[['set-sens', 'sens'], ['set-bright', 'bright'], ['set-fov', 'fov'], ['set-vol', 'vol'], ['set-bob', 'bob'], ['set-hud', 'hud'], ['set-safe', 'safe'], ['set-res', 'res'], ['set-fps', 'fps'], ['set-xhair', 'xhair'], ['set-dynres', 'dynres'], ['set-map', 'map'], ['set-music', 'music'], ['set-musvol', 'musVol']].forEach(([id, key]) => {
+[['set-sens', 'sens'], ['set-bright', 'bright'], ['set-fov', 'fov'], ['set-vol', 'vol'], ['set-bob', 'bob'], ['set-hud', 'hud'], ['set-safe', 'safe'], ['set-res', 'res'], ['set-fps', 'fps'], ['set-xhair', 'xhair'], ['set-dynres', 'dynres'], ['set-map', 'map'], ['set-music', 'music'], ['set-musvol', 'musVol'], ['set-gfx', 'gfx']].forEach(([id, key]) => {
   const el = document.getElementById(id);
   if (!el) return;
-  el.value = settings[key];
+  el.value = key === 'gfx' ? gfxLevel() : settings[key];
   el.addEventListener('input', () => {
     settings[key] = parseFloat(el.value); saveSettings(); applySettings();
     // see the change while you drag: the journal fades back so the picture shows through
@@ -15006,6 +15382,7 @@ function updateLens(dt, indoors) {
 }
 
 /* ---------- The iris: auto exposure and gain (computers only: it reads a few pixels back) ---------- */
+let cineLift = 1, moonShadowTick = 0;
 let camIris = 1, irisTarget = 1, meterT = 0, camGain = 0, focusHunt = 0, lastIndoor = false;
 const meterBuf = new Uint8Array(16 * 16 * 4);
 function meterScene() {
@@ -15253,18 +15630,19 @@ const LOOK_PAL = {
   hair: [0x141010, 0x2a1c12, 0x4a3018, 0x8a6a3a, 0x6a2a12, 0x7a7670],
   skin: [0xe0bca2, 0xc89a7c, 0xb08066, 0x8a5e44, 0x5e3e2c],
 };
-const LOOK = { name: '', g: 'm', jacket: 0x34402c, legs: 0x1f2633, hair: 0x241a13, skin: 0xb8917a, jt: 'bomber', hs: '', sh: 'boots', saved: false };
+const LOOK = { name: '', g: 'm', jacket: 0x34402c, legs: 0x1f2633, hair: 0x241a13, skin: 0xb8917a, jt: 'bomber', hs: '', sh: 'boots', fh: 'none', ex: 'none', saved: false };
 try { Object.assign(LOOK, JSON.parse(localStorage.getItem('berkhan-char') || '{}')); } catch (e) {}
 function cleanName(n) { return String(n || '').replace(/[<>&"'`\\\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16); }
 function displayName() { return cleanName(LOOK.name) || playerName; }
 const hex6 = c => c.toString(16).padStart(6, '0');
-function lookCode(L = LOOK) { return [L.g, hex6(L.jacket), hex6(L.legs), hex6(L.hair), hex6(L.skin), JACKET_TYPES.indexOf(L.jt || 'bomber'), HAIR_STYLES.indexOf(L.hs || (L.g === 'f' ? 'long' : 'crop')), SHOE_TYPES.indexOf(L.sh || 'boots')].join('.'); }
+function lookCode(L = LOOK) { return [L.g, hex6(L.jacket), hex6(L.legs), hex6(L.hair), hex6(L.skin), JACKET_TYPES.indexOf(L.jt || 'bomber'), HAIR_STYLES.indexOf(L.hs || (L.g === 'f' ? 'long' : 'crop')), SHOE_TYPES.indexOf(L.sh || 'boots') + '-' + Math.max(0, FACE_HAIR.indexOf(L.fh || 'none')) + '-' + Math.max(0, EXTRAS.indexOf(L.ex || 'none'))].join('.'); }
 function decodeLook(code) {
   const p = String(code || '').split('.'); if (p.length !== 5 && p.length !== 8) return null; // older players send five parts: still fine
   const n = x => { const v = parseInt(x, 16); return Number.isFinite(v) ? v & 0xffffff : 0x333333; };
   const pick = (arr, i, d) => arr[parseInt(i, 10)] || d;
   const g = p[0] === 'f' ? 'f' : 'm';
-  return { g, jacket: n(p[1]), legs: n(p[2]), hair: n(p[3]), skin: n(p[4]), jt: pick(JACKET_TYPES, p[5], 'bomber'), hs: pick(HAIR_STYLES, p[6], g === 'f' ? 'long' : 'crop'), sh: pick(SHOE_TYPES, p[7], 'boots') };
+  const sp = String(p[7] || '').split('-');
+  return { g, jacket: n(p[1]), legs: n(p[2]), hair: n(p[3]), skin: n(p[4]), jt: pick(JACKET_TYPES, p[5], 'bomber'), hs: pick(HAIR_STYLES, p[6], g === 'f' ? 'long' : 'crop'), sh: pick(SHOE_TYPES, sp[0], 'boots'), fh: pick(FACE_HAIR, sp[1], 'none'), ex: pick(EXTRAS, sp[2], 'none') };
 }
 function applyLook(s, L) {
   if (!s || !s.mats || !L) return;
@@ -15272,10 +15650,16 @@ function applyLook(s, L) {
   const f = L.g === 'f';
   const hs = L.hs || (f ? 'long' : 'crop'), jtype = L.jt || 'bomber', sh = L.sh || 'boots';
   if (s.hairStyles) Object.entries(s.hairStyles).forEach(([k, gr]) => { gr.visible = k === hs; });
+  const fh = f ? 'none' : (L.fh || 'none'), ex = L.ex || 'none';
+  if (s.faceHair) Object.entries(s.faceHair).forEach(([k, gr]) => { gr.visible = k === fh; });
+  if (s.extras) Object.entries(s.extras).forEach(([k, gr]) => { gr.visible = k === ex; });
+  if (s.extras && s.extras.scarf && s.extras.scarf.userData.mat) s.extras.scarf.userData.mat.color.setHex(L.jacket).offsetHSL(0.5, 0.1, 0.05); // a scarf that goes with the jacket
+  const wantMap = !f && (fh === 'stubble' || fh === 'beard' || fh === 'goatee') ? skinStubbleTex : skinFaceTex;
+  if (s.mats.skin.map !== wantMap) { s.mats.skin.map = wantMap; s.mats.skin.needsUpdate = true; }
   else s.hairLong.visible = f;
   s.body.scale.set(f ? 0.92 : 1, 1, f ? 0.96 : 1);                          // narrower shoulders
   s.head.scale.set(f ? 0.95 : 1, f ? 0.97 : 1, f ? 0.97 : 1);
-  s.leftArm.position.x = f ? -0.198 : -0.215; s.rightArm.position.x = f ? 0.198 : 0.215;
+  s.leftArm.position.x = f ? -0.176 : -0.192; s.rightArm.position.x = f ? 0.176 : 0.192;
   s.leftLeg.position.x = f ? -0.1 : -0.105; s.rightLeg.position.x = f ? 0.1 : 0.105;
   if (s.mats.lip) s.mats.lip.color.setHex(L.skin).lerp(new THREE.Color(0x9a4a44), 0.32).multiplyScalar(0.92); // lips from the skin, a little warmer
   if (s.jt) {
@@ -15338,7 +15722,9 @@ function buildCreator() {
     list.forEach((v, i) => { const b = document.createElement('button'); b.textContent = T(labels[i]); b.className = LOOK[key] === v ? 'on' : '';
       b.onclick = e => { e.stopPropagation(); LOOK[key] = v; el.querySelectorAll('button').forEach(x => x.className = ''); b.className = 'on'; drawLookPreview(); }; el.appendChild(b); }); };
   opts('cr-jt', 'jt', JACKET_TYPES, ['BOMBER', 'PARKA', 'DENIM', 'HOODIE', 'RAINCOAT']);
-  opts('cr-hs', 'hs', HAIR_STYLES, ['CROP', 'BUZZ', 'SIDE PART', 'LONG', 'PONYTAIL', 'CURLY', 'BUN', 'CAP']);
+  opts('cr-hs', 'hs', HAIR_STYLES, ['CROP', 'BUZZ', 'SIDE PART', 'LONG', 'PONYTAIL', 'CURLY', 'BUN', 'CAP', 'SLICKED', 'BOB', 'BEANIE', 'UNDERCUT']);
+  opts('cr-fh', 'fh', FACE_HAIR, ['NONE', 'STUBBLE', 'BEARD', 'MOUSTACHE', 'GOATEE']);
+  opts('cr-ex', 'ex', EXTRAS, ['NONE', 'GLASSES', 'SCARF', 'BACKPACK']);
   opts('cr-sh', 'sh', SHOE_TYPES, ['BOOTS', 'SNEAKERS', 'WORK BOOTS']);
   document.querySelectorAll('#cr-gender button').forEach(b => { b.classList.toggle('on', b.dataset.v === LOOK.g);
     b.onclick = e => { e.stopPropagation(); LOOK.g = b.dataset.v; document.querySelectorAll('#cr-gender button').forEach(x => x.classList.toggle('on', x === b)); drawLookPreview(); }; });
@@ -16010,7 +16396,7 @@ function updateRemotePlayers(dt) {
     const moved = Math.hypot(p.model.position.x - prevX, p.model.position.z - prevZ) / Math.max(dt, 0.001);
     p.moveSpeed = (p.moveSpeed || 0) + (moved - (p.moveSpeed || 0)) * Math.min(1, dt * 3);
     // In the car: sit them in their seat so you can see who's driving
-    if (p.inCar && p.carSeat && !p.dead) { seatBody(p, p.carSeat); placeSeated(p.model, p.carSeat); p.model.visible = !chapCut; p.seated = true; p.beam.visible = false; p.nameTag.lookAt(camera.position); return; }
+    if (p.inCar && p.carSeat && !p.dead) { seatBody(p, p.carSeat); placeSeated(p.model, p.carSeat); if (p.carSeat === 'driver') driverIK(p, p.model); lifeTick(p, 1 / 60, 80); p.model.visible = !chapCut; p.seated = true; p.beam.visible = false; p.nameTag.lookAt(camera.position); return; }
     if (p.seated) { seatBody(p, null); p.seated = false; p.model.rotation.y = p.targetYaw; }
     p.model.visible = !p.inCar && !p.dead && !chapCut; // in a film, their actor stands in for them
 
@@ -16397,7 +16783,10 @@ function updateSky(dt) {
   if (cutsceneActive) hemiLight.intensity *= 1.6;
   moon.intensity = (0.95 - nightState().low * 0.3 + moonFlash * 5) * envScale;
   if (nightVision) hemiLight.intensity *= envScale > 0.5 ? 1.8 : 0.4;
-  renderer.toneMappingExposure = 1.35 * Math.sqrt(settings.bright) * camIris * (nightVision ? 2.4 : 1);
+  cineLift += ((cutsceneActive ? (chapCut ? 1.42 : 1.25) : 1) - cineLift) * Math.min(1, dt * 2); // films are lit to be watched: a little brighter than play
+  if (!IS_TOUCH) { const inside = inAsylumNow && !cutsceneActive; moonShadowTick = (moonShadowTick + 1) % 2;   // (frozen, not switched off: switching would recompile every shader)
+    moon.shadow.autoUpdate = !inside && (gfxLevel() >= 2 || moonShadowTick === 0 || cutsceneActive); }
+  renderer.toneMappingExposure = 1.35 * Math.sqrt(settings.bright) * camIris * (nightVision ? 2.4 : 1) * cineLift;
   const fogTarget = [0.026, 0.028, 0.03, 0.032, 0.034, 0.033, 0.036, 0.036, 0.04][Math.min(storyChapter, 8)] * (IS_TOUCH ? 1 : 0.8) + (amajounNear() ? 0.012 : 0) - (storyDone ? 0.02 : 0)
     + (1 - rainLevel) * 0.008 - (inAsylumNow ? 0.018 : 0) - (nightVision ? 0.012 : 0);
   scene.fog.density += (fogTarget - scene.fog.density) * 0.02;
