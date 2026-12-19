@@ -1,3 +1,6 @@
+/* Berkhan: The Game: multiplayer server
+   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
+   This source code is proprietary and confidential. Unauthorized copying, modification, distribution, or use of this software, via any medium, is strictly prohibited without prior written permission from the copyright holder. */
 /* Berkhan: The Game — multiplayer server with rooms ("nights").
    Each night is its own world: its own players, story, car and edits. Players can host a night
    (public, listed in the browser, or private, reachable only by its code), browse the public ones,
