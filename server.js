@@ -59,8 +59,9 @@ function lobby(room) {
 
 function enterRoom(c, room) {
   if (c.room === room) return true;
+  // check it has space BEFORE leaving the night you're in, so a full room doesn't strand you in neither
+  if (room.members.size >= room.max) { send(c.ws, { type: 'roomErr', reason: 'full', max: room.max }); if (room.members.size === 0) rooms.delete(room.code); return false; }
   leaveRoom(c);
-  if (room.members.size >= room.max) { send(c.ws, { type: 'roomErr', reason: 'full', max: room.max }); return false; }
   room.members.add(c.id); c.room = room; c.joined = false;
   if (room.host == null || !conns.has(room.host)) room.host = c.id;
   send(c.ws, { type: 'room', room: roomInfo(room), you: c.id, host: room.host === c.id });
@@ -104,7 +105,7 @@ wss.on('connection', (ws) => {
       case 'create': {
         if (rooms.size >= MAX_ROOMS) { send(ws, { type: 'roomErr', reason: 'busy' }); return; }
         c.nm = clean(data.nm, 20); c.lk = clean(data.lk, 80); c.name = clean(data.name, 40);
-        enterRoom(c, makeRoom(newCode(), data)); return;
+        { const room = makeRoom(newCode(), data); if (!enterRoom(c, room) && room.members.size === 0) rooms.delete(room.code); } return;
       }
       case 'enter': {
         const code = clean(data.code, 8).toUpperCase();
