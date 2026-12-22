@@ -973,6 +973,39 @@
         linear-gradient(115deg, transparent 62%, rgba(0,0,0,0.07) 62.3%, transparent 64%), var(--paper, #9c9179) center / 420px repeat;
       box-shadow: inset 0 0 70px rgba(40,24,10,0.7); }
     #creator .cr-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; }
+    /* On a phone the character file fills the screen: the photo and the button stay put on the left, the choices scroll on the right.
+       (The rule above that lets the torn edges show also stopped the card from scrolling: everything under the fold was out of reach.)
+       Heights are taken from the screen that is really there (100% of a fixed page), not vh: with the address bar showing, vh is taller than the page. */
+    html.touch #creator { padding: 0; box-sizing: border-box; }
+    html.touch #creator .cr-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 18px; row-gap: 6px; box-sizing: border-box; transform: none;
+      width: min(800px, calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right))); height: calc(100% - 10px); max-height: none; padding: 12px 18px 10px 22px; }
+    html.touch #creator .cr-head, html.touch #creator .cr-row { display: contents; } html.touch #creator .cr-no { display: none; }
+    html.touch #creator .cr-stamp { grid-area: 1 / 1; align-self: center; justify-self: center; font-size: 11px; letter-spacing: 0.16em; padding: 3px 7px 1px; white-space: nowrap; }
+    html.touch #creator .cr-title { grid-area: 1 / 2; margin: 0; padding: 2px 0 6px; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html.touch #creator .cr-photo { grid-area: 2 / 1; align-self: center; justify-self: center; margin: 4px 0 0; padding: 7px 7px 28px; } html.touch #creator .cr-cap { font-size: 21px; bottom: 3px; } html.touch #creator .cr-tape { width: 60px; height: 20px; }
+    html.touch #creator .cr-photo canvas { height: clamp(96px, 44vh, 220px); width: auto; aspect-ratio: 4 / 5; } @supports (height: 1dvh) { html.touch #creator .cr-photo canvas { height: clamp(96px, calc(100dvh - 178px), 220px); } }
+    html.touch #creator .act { grid-area: 3 / 1; margin: 0; padding: 11px 14px 9px; font-size: 15px; letter-spacing: 0.18em; text-align: center; min-width: 128px; }
+    html.touch #creator .cr-form { grid-area: 2 / 2 / 4 / 3; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; align-content: start; gap: 11px 12px; padding: 6px 4px 30px; font-size: 11px; letter-spacing: 0.1em;
+      -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+    html.touch #creator .cr-opts, html.touch #creator .cr-opts.small { display: flex; flex-wrap: wrap; gap: 7px; max-width: none; } html.touch #creator .cr-opts button, html.touch #creator .cr-opts.small button { margin: 0; padding: 9px 11px 7px; font-size: 12px; letter-spacing: 0.06em; }
+    html.touch #creator .cr-sw { gap: 11px; } html.touch #creator .cr-sw i { width: 30px; height: 30px; } html.touch #creator input { width: min(240px, 100%); font-size: 17px; }
+    @media (max-height: 560px) { /* the other pages on a phone: use the width there is, instead of shrinking the page until it fits */
+      html.touch #title .m-top { white-space: nowrap; } html.touch #title .m-rec { font-size: 15px; } html.touch #title .m-srv { font-size: 13px; letter-spacing: 0.06em; } html.touch #title .m-kick { display: none; }
+      html.touch #title .m-pane { padding: 16px 26px 14px; box-sizing: border-box; } html.touch #title .m-pane h2 { font-size: 25px; } html.touch #title .m-pane header { margin-bottom: 6px; padding-bottom: 5px; } html.touch #title .m-pane::after { top: -8px; height: 22px; }
+      html.touch #title .m-pane input { font-size: 18px; } html.touch #title #m-pane-solo { width: min(600px, 94vw); } html.touch #title .m-legal { bottom: 50px; } html.touch #title .m-icon { min-width: 36px; min-height: 34px; }
+      html.touch #title #m-pane-find { width: min(740px, 95vw); display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; column-gap: 22px; }
+      html.touch #m-pane-find header { grid-column: 1 / 3; } html.touch #title #m-pane-find .m-list { grid-area: 2 / 1 / 6 / 2; height: 196px; max-height: none; min-height: 0; overscroll-behavior: contain; } html.touch #m-pane-find .m-row.code { flex-wrap: wrap; } html.touch #m-pane-find .m-row.code > * { flex: 1 1 100%; }
+      html.touch #m-pane-find > label, html.touch #m-pane-find > .m-row, html.touch #m-pane-find > .m-msg { grid-column: 2; } html.touch #title #m-code { font-size: 21px !important; letter-spacing: 0.3em !important; min-width: 0; }
+      html.touch #title #m-pane-set { width: min(680px, 95vw); } html.touch #m-set-slot { max-height: 180px; } html.touch #m-set-slot { max-height: calc(100dvh - 142px); overscroll-behavior: contain; } }
+    html.touch #inventory-panel .inv-hint { display: none; } html.touch #inventory-panel { max-height: calc(100% - 16px); overscroll-behavior: contain; } html.touch #note-paper { max-height: calc(100% - 20px); overscroll-behavior: contain; }
+    @media (max-height: 380px) { html.touch #t-use { right: calc(172px + env(safe-area-inset-right)); bottom: calc(168px + env(safe-area-inset-bottom)); } }   /* above the buttons it sat on your health bar: here it goes beside it */
+    html.touch #journal-close { position: sticky; float: right; top: 0; right: 0; z-index: 3; margin: 0 0 -46px 10px; padding: 9px 14px; background: #d3c9ae; }   /* comes along when you scroll */
+    html.touch #ending .end-bar { bottom: max(4px, env(safe-area-inset-bottom)); gap: 10px; padding: 0 12px; box-sizing: border-box; } html.touch #ending .end-bar .act, html.touch #ending .end-bar .end-skip { margin: 0; padding: 12px 10px; font-size: 12px; letter-spacing: 0.07em; white-space: nowrap; }
+    @media (max-height: 560px) { html.touch #title .m-room b { font-size: 16px; } html.touch #title .m-room { padding: 7px 4px; } } @media (max-height: 320px) { html.touch #creator .cr-cap { font-size: 16px; bottom: 6px; } }
+    @media (max-height: 320px) { html.touch #cam-tr .net { display: none; } html.touch #vitals { transform: translateY(-20px); } }
+    html:not(.touch) #creator .cr-form { max-height: calc(100vh - 226px); overflow-y: auto; padding: 5px 10px 5px 5px; scrollbar-width: thin; scrollbar-color: rgba(29,24,18,0.5) transparent; }   /* a short laptop window had the same trouble */
+    html.touch .settings label { min-height: 36px; } html.touch .set-tabs button { padding: 9px 12px 7px; font-size: 12px; }
+    html.touch .settings input[type=range] { height: 30px; } html.touch .settings select { min-height: 30px; }
     #title .m-pane.wide::before { clip-path: var(--deckle2); }
     #title .m-pane { max-height: none; overflow: visible !important; }
     #m-set-slot { max-height: 58vh; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(29,24,18,0.5) transparent; }
@@ -19389,6 +19422,7 @@ if (IS_TOUCH) {
   // Stop the browser from scrolling, zooming or pulling-to-refresh while you play
   document.addEventListener('touchmove', e => { if (gameStarted && !inventoryOpen && !noteOpen) e.preventDefault(); }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('focusout', () => setTimeout(() => window.scrollTo(0, 0), 60));   // (the iPhone keyboard pushes the page up, and leaves it there)
   document.addEventListener('dblclick', e => e.preventDefault());
 
   const zone = document.getElementById('touch-zone');
