@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', '1b225b88ab')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', '51e5bd1394')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -218,7 +218,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-31';
+const GAME_VERSION = 'update-32';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -14069,16 +14069,31 @@ const _hrQ2 = new THREE.Quaternion(), _hrQ3 = new THREE.Quaternion(), _hrV2 = ne
    collars, belts, badges, scarves, a backpack, hats) was drawn for the old, smooth bodies. Nothing of it is lost: every point of it is carried from the old surface
    to the new one: same direction, the height that corresponds, the same distance off the cloth. The old model stays on as the dress form it was already. */
 const HW_ = HU.unpack(HUMAN_DATA.cloth), HU_WEAR = {}, HU_BUILDS = ['fat', 'thin', 'strong'];
+/* (Update 32) A hem is straight. These clothes were cut out of a mesh along its triangles, and the edge of every sleeve and trouser leg went up and down with them like torn paper: each open edge is laid into one plane.
+   (Not the neck; and not an edge that is meant to swing) */
+function evenHems(pos, idx) { const id = new Map(), rep = [], n = pos.length / 3; for (let i = 0; i < n; i++) { const k = Math.round(pos[i * 3] * 5000) + ',' + Math.round(pos[i * 3 + 1] * 5000) + ',' + Math.round(pos[i * 3 + 2] * 5000); let r = id.get(k); if (r === undefined) id.set(k, r = i); rep.push(r); }
+  const E = new Map(), K = (a, b) => a < b ? a * 65536 + b : b * 65536 + a; for (let t = 0; t < idx.length; t += 3) for (let c = 0; c < 3; c++) { const a = rep[idx[t + c]], b = rep[idx[t + (c + 1) % 3]]; if (a === b) continue; const k = K(a, b); E.set(k, (E.get(k) || 0) + 1); }
+  const next = new Map(), link = (a, b) => { let L = next.get(a); if (!L) next.set(a, L = []); L.push(b); }; E.forEach((v, k) => { if (v !== 1) return; const a = Math.floor(k / 65536), b = k % 65536; link(a, b); link(b, a); });
+  const seen = new Set(), move = new Map(), V = new THREE.Vector3(), Q = new THREE.Vector3(), N = new THREE.Vector3(), C = new THREE.Vector3(); for (const a0 of next.keys()) { if (seen.has(a0)) continue; const L = [a0]; seen.add(a0); for (let q = 0; q < L.length; q++) for (const b of next.get(L[q])) if (!seen.has(b)) { seen.add(b); L.push(b); } if (L.length < 10) continue;
+    C.set(0, 0, 0); L.forEach(i => C.add(V.fromArray(pos, i * 3))); C.multiplyScalar(1 / L.length); if (C.y > 1.38 && Math.abs(C.x) < 0.09) continue;
+    // the plane: across the way from the middle of the edge to the middle of what hangs on it does not serve; its own normal does (Newell, round the middle by angle)
+    let u = new THREE.Vector3().fromArray(pos, L[0] * 3).sub(C), w = null, m = 0; for (const i of L) { V.fromArray(pos, i * 3).sub(C); Q.crossVectors(u, V); if (Q.length() > m) { m = Q.length(); w = Q.clone(); } } if (!w) continue; w.normalize(); u.normalize(); const v2 = new THREE.Vector3().crossVectors(w, u), R = L.map(i => { V.fromArray(pos, i * 3).sub(C); return [Math.atan2(V.dot(v2), V.dot(u)), i]; }).sort((a, b) => a[0] - b[0]); N.set(0, 0, 0); R.forEach(([, i], q) => { V.fromArray(pos, i * 3).sub(C); Q.fromArray(pos, R[(q + 1) % R.length][1] * 3).sub(C); N.add(V.cross(Q)); }); if (N.lengthSq() < 1e-10) continue; N.normalize();
+    const D = L.map(i => V.fromArray(pos, i * 3).sub(C).dot(N)), top = D.slice().sort((a, b) => Math.abs(a) - Math.abs(b))[Math.floor(D.length * 0.9)]; if (Math.abs(top) > 0.028) continue; L.forEach((i, q) => { if (Math.abs(D[q]) < 0.035) move.set(i, N.clone().multiplyScalar(-D[q] * 0.92)); }); }
+  if (move.size) for (let i = 0; i < n; i++) { const d = move.get(rep[i]); if (d) { pos[i * 3] += d.x; pos[i * 3 + 1] += d.y; pos[i * 3 + 2] += d.z; } } }
 /* one garment, cut for a build ([fat, thin, strong], each 0..1) */
 function humanWear(kind, sex, b = [0, 0, 0]) {
   const key = kind + sex + '|' + b.map(v => v.toFixed(2)).join(); if (HU_WEAR[key]) return HU_WEAR[key];
   const n = kind + sex + '_', I = HW_.info[kind + sex], c = I.n, P = HW_[n + 'p'], N = HW_[n + 'n'], U = HW_[n + 'uv'], pos = new Float32Array(c * 3), nor = new Float32Array(c * 3), uv = new Float32Array(c * 2); for (let i = 0; i < c * 3; i++) { pos[i] = P[i] / HU.I.Q; nor[i] = N[i] / 127; } for (let i = 0; i < c * 2; i++) uv[i] = U[i] / 8000 * 3;
   HU_BUILDS.forEach((q, j) => { if (b[j] < 0.01) return; const d = HW_[n + q], s = I.s[j] * b[j]; for (let i = 0; i < c * 3; i++) pos[i] += d[i] * s; });
-  return (HU_WEAR[key] = { n: c, pos, nor, uv, si: HW_[n + 'si'], sw: HW_[n + 'sw'], ao: HW_[n + 'ao'], idx: HW_[n + 'i'] }); }
+  evenHems(pos, HW_[n + 'i']);
+  let si = HW_[n + 'si'], sw = HW_[n + 'sw']; if (!/^(shorts|trousers|briefs|skirt)/.test(kind)) { si = si.slice(); sw = sw.slice(); const B = HU.BONE, th = new Set(['thL1', 'thL2', 'thR1', 'thR2'].map(k => B[k]));
+    for (let i = 0; i < c; i++) { const x = Math.abs(pos[i * 3]), j = i * 4; let g = 0; const k = 0.12 + 0.88 * smoothstep(0.015, 0.105, x); for (let q = 0; q < 4; q++) if (th.has(si[j + q])) { const w = Math.round(sw[j + q] * k); g += sw[j + q] - w; sw[j + q] = w; } if (!g) continue;
+      let t = -1; for (let q = 0; q < 4; q++) if (sw[j + q] > 0 && si[j + q] === B.pelvis) t = q; if (t < 0) { t = 0; for (let q = 1; q < 4; q++) if (sw[j + q] < sw[j + t]) t = q; g += sw[j + t]; sw[j + t] = 0; si[j + t] = B.pelvis; } sw[j + t] += g; } }   // (the front of a shirt hangs from the hips: each thigh used to take its own half along, and it tore open in the middle)
+  return (HU_WEAR[key] = { n: c, pos, nor, uv, si, sw, ao: HW_[n + 'ao'], idx: HW_[n + 'i'] }); }
 /* what is worn over a skirt lies over it: the lower edge of a cardigan goes out to where the skirt is (a skirt is wider at the hip than the trousers these clothes were laid on) */
 function overSkirt(top, low, P, key) { if (HU_WEAR[key]) return HU_WEAR[key]; const S = humanSurface(low, [], P), pos = new Float32Array(top.pos), arm = new Set(['uaL1', 'uaL2', 'faL1', 'faL2', 'handL', 'uaR1', 'uaR2', 'faR1', 'faR2', 'handR'].map(k => HU.BONE[k])); for (let i = 0; i < top.n; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (y > 1.10 || arm.has(top.si[i * 4])) continue; const r = Math.hypot(x, z), a = Math.atan2(x, -z); let m = 0; for (const d of [-0.1, 0, 0.1]) for (const e of [-0.02, 0, 0.02]) m = Math.max(m, S.r(a + d, y + e)); m += 0.008; const k = smoothstep(1.10, 1.04, y); if (r < m) { const q = 1 + (m / r - 1) * k; pos[i * 3] *= q; pos[i * 3 + 2] *= q; } } return (HU_WEAR[key] = Object.assign({}, top, { pos })); }
 /* and what nobody sees is not there: trousers under a jacket or a long coat end a hand above its hem (a thigh that swings out used to come through the coat at the hip) */
-function underTop(low, top, key) { if (HU_WEAR[key]) return HU_WEAR[key]; let hem = 9; const arm = new Set(['faL1', 'faL2', 'handL', 'faR1', 'faR2', 'handR', 'uaL1', 'uaL2', 'uaR1', 'uaR2'].map(k => HU.BONE[k])), Y = []; for (let i = 0; i < top.n; i++) if (!arm.has(top.si[i * 4])) Y.push(top.pos[i * 3 + 1]); Y.sort((a, b) => a - b); hem = Y[Math.floor(Y.length * 0.03)] + 0.075; const I = low.idx, P = low.pos, out = []; for (let t = 0; t < I.length; t += 3) if (Math.min(P[I[t] * 3 + 1], P[I[t + 1] * 3 + 1], P[I[t + 2] * 3 + 1]) < hem) out.push(I[t], I[t + 1], I[t + 2]); return (HU_WEAR[key] = Object.assign({}, low, { idx: new Uint16Array(out) })); }
+function underTop(low, top, key) { if (HU_WEAR[key]) return HU_WEAR[key]; let hem = 9; const arm = new Set(['faL1', 'faL2', 'handL', 'faR1', 'faR2', 'handR', 'uaL1', 'uaL2', 'uaR1', 'uaR2'].map(k => HU.BONE[k])), Y = []; for (let i = 0; i < top.n; i++) if (!arm.has(top.si[i * 4])) Y.push(top.pos[i * 3 + 1]); Y.sort((a, b) => a - b); hem = Y[Math.floor(Y.length * 0.03)] + 0.17;   /* (Update 32: it was a hand; when somebody ran the shirt rode up and one looked into nothing) */ const I = low.idx, P = low.pos, out = []; for (let t = 0; t < I.length; t += 3) if (Math.min(P[I[t] * 3 + 1], P[I[t + 1] * 3 + 1], P[I[t + 2] * 3 + 1]) < hem) out.push(I[t], I[t + 1], I[t + 2]); return (HU_WEAR[key] = Object.assign({}, low, { idx: new Uint16Array(out) })); }
 /* the heights that correspond: old body → new (metres, resting) */
 const HU_Y = [[-1, -1.0], [0.50, 0.50], [0.76, 0.80], [0.868, 0.888], [0.955, 0.962], [1.06, 1.070], [1.20, 1.180], [1.36, 1.302], [1.45, 1.386], [1.495, 1.428], [1.545, 1.474], [1.575, 1.504], [1.594, 1.508], [1.64, 1.558], [3, 2.918]];
 function huY(y) { let i = 1; while (i < HU_Y.length - 1 && y > HU_Y[i][0]) i++; const A = HU_Y[i - 1], C = HU_Y[i]; return A[1] + (C[1] - A[1]) * (y - A[0]) / (C[0] - A[0]); }
@@ -14146,7 +14161,7 @@ function humanGeo(G) { const g = new THREE.BufferGeometry(), A = (n, a, k, z) =>
 /* What is worn underneath stays underneath. When somebody runs or bends, the trousers came through the hem of the shirt and the shoulders through a thin jacket, because every layer bends in its own way.
    Their place stays as it is; only their DEPTH is set back by three to five centimetres, so that the cloth lying over them always wins (Update 23) */
 function HU_BEHIND(k) { return 'vec4 bk = projectionMatrix * vec4( mvPosition.xy, mvPosition.z - ' + k + ', 1.0 ); gl_Position.z = bk.z / bk.w * gl_Position.w;'; }
-function humanCloth(m) { const back = m.userData.back = { value: 0 }; const own = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null; m.onBeforeCompile = function (s, r) { if (own) own.call(this, s, r); s.uniforms.uBack = back; s.vertexShader = 'attribute float ao; varying float vAo; uniform float uBack;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = ao;').replace('#include <project_vertex>', '#include <project_vertex>\n if ( uBack > 0.0 && position.y > 0.60 ) { ' + HU_BEHIND('uBack * smoothstep( 0.60, 0.77, position.y )') + ' }'); s.fragmentShader = 'varying float vAo;\n' + s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix( 0.22, 1.0, vAo ); reflectedLight.directDiffuse *= mix( 0.62, 1.0, smoothstep( 0.0, 0.6, vAo ) );'); }; m.customProgramCacheKey = () => 'huCloth'; m.userData.folds = 0.42; return m; }
+function humanCloth(m) { const back = m.userData.back = { value: 0 }; const own = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null; m.onBeforeCompile = function (s, r) { if (own) own.call(this, s, r); s.uniforms.uBack = back; s.vertexShader = 'attribute float ao; varying float vAo; uniform float uBack;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = ao;').replace('#include <project_vertex>', '#include <project_vertex>\n if ( uBack > 0.0 && position.y > 0.60 ) { ' + HU_BEHIND('uBack * smoothstep( 0.60, 0.77, position.y )') + ' }'); s.fragmentShader = 'varying float vAo;\n' + s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= mix( 0.22, 1.0, vAo ); reflectedLight.directDiffuse *= mix( 0.62, 1.0, smoothstep( 0.0, 0.6, vAo ) ); if ( ! gl_FrontFacing ) { reflectedLight.directDiffuse *= 0.16; reflectedLight.indirectDiffuse *= 0.22; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }'); }; m.customProgramCacheKey = () => 'huCloth32'; m.userData.folds = 0.42; return m; }
 
 /* ---------- the joints everything moves ---------- */
 function controlRig() {
@@ -16069,7 +16084,7 @@ function fuseGeo(list, o) {
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.8); return g;
 }
 // everything small and solid-coloured goes in one mesh: its colour, roughness and shine are carried by the points
-function miscMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 aRM; varying vec2 vRM;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRM = aRM;'); s.fragmentShader = 'varying vec2 vRM;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;'); }; m.customProgramCacheKey = () => 'misc'; return m; }
+function miscMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n if ( ! gl_FrontFacing ) { reflectedLight.directDiffuse *= 0.16; reflectedLight.indirectDiffuse *= 0.22; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }'); s.vertexShader = 'attribute vec2 aRM; varying vec2 vRM;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRM = aRM;'); s.fragmentShader = 'varying vec2 vRM;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;'); }; m.customProgramCacheKey = () => 'misc'; return m; }
 
 /* o: { look (as in the creator), sex, build {…}, face {…}, age 0..1, wear {…}, h (scale) }
    wear: { top: 'dress'|'suit'|'vest'|'cardigan'|'uniform'|'gown'|undefined (their jacket as it is), fabric, skirt: colour, hem, flare, apron, shirt, tie, hat: [kind, colour, band], badge, belt, name } */
@@ -19062,6 +19077,8 @@ function armIK(pivot, targetW, L1 = ARM_L1, L2 = ARM_L2, pole = null) { markReac
   const j = pivot.userData.joint; if (j) j.rotation.set(bend, 0, 0);
 }
 const _gripW = [new THREE.Vector3(), new THREE.Vector3()], _shWL = new THREE.Vector3(), _shWR = new THREE.Vector3();
+/* (Update 32) the arms in one piece take over when the card can draw them, not before: until then the body keeps its own. (There used to be a moment after getting in with a hand on the lever and no arm behind it) */
+function armsReady() { for (const h of wheelHands) { const B = h.sleeve.userData.bare; if (!B || !Array.isArray(B.material)) return false; for (const m of B.material) { const p = renderer.properties.get(m).currentProgram; if (!p || p.isReady && !p.isReady()) return false; } } return true; }
 function driverIK(s, root) {
   if (!s || !s.leftArm || !wheelHands[0].gripLocal) return;
   const live = s.H && s.H.on && WHO.s === s && WHO.k > 0; if (live) (root || s.group).updateWorldMatrix(true, false); else (root || s.group).updateMatrixWorld(true); steeringWheel.updateMatrixWorld(true);
@@ -19085,7 +19102,7 @@ function driverIK(s, root) {
   wheelHands.forEach((hd, i) => { const n = (i === 0) === !s.gripSwap ? 0 : 1; (s.H && s.H.on ? s.group.localToWorld(_whF.copy(s.H.pos.elb[n])) : elbowOf(s, n, _whF)).sub(_gripW[i]).normalize(); hd.rig.getWorldQuaternion(_whQ).invert(); hd.H.fore.quaternion.setFromUnitVectors(_UPY, _whF.applyQuaternion(_whQ)); });
   /* Bare arms, or a tee: the body's own hand has a hand's breadth of forearm on it, and with the hand that piece was gone; there was air between the wrist and the arm. It is put back, laid from this wrist to this elbow (05_bare.js) */
   if (s.H && s.H.on) wheelHands.forEach((hd, i) => { const D = hd.sleeve.userData, B = D.bare; if (D.style === 'long' || !B) return; const n = (i === 0) === !s.gripSwap ? 0 : 1, sg = hd.sleeve.geometry; hd.upper.visible = true; if (hd.cuff.visible) hd.cuff.visible = false; sg.setDrawRange(0, 0); hd.sleeve.userData.cut = true;
-    steeringWheel.worldToLocal(s.group.localToWorld(_whE.copy(s.H.pos.elb[n]))); steeringWheel.worldToLocal(s.group.localToWorld(_whS.copy(s.H.pos.sho[n]))); B.userData.set(_whS, _whE, hd.rig.position, hd.palm); { const R = armRest(armSexOf(B), hd.side); B.geometry.setDrawRange(0, s === me && ownArms ? R.most : R.seam); } });
+    steeringWheel.worldToLocal(s.group.localToWorld(_whE.copy(s.H.pos.elb[n]))); steeringWheel.worldToLocal(s.group.localToWorld(_whS.copy(s.H.pos.sho[n]))); B.userData.set(_whS, _whE, hd.rig.position, hd.palm); { if (s !== me && s.M && s.M.hand && s.M.body) B.material = [s.M.hand, s.M.body]; else if (s === me) B.material = armSkinOf(wheelSkin, armSexOf(B));   /* (somebody else's bit of forearm is lit the way the rest of them is) */ const R = armRest(armSexOf(B), hd.side); B.geometry.setDrawRange(0, s === me && ownArms ? R.most : R.seam); } });
 }
 
 /* Car horn (H) and putting the car back on the road when it's stuck (R) */
@@ -19174,7 +19191,7 @@ function updateCar(dt) {
   seatBody(me, carSeat);
   placeSeated(playerGroup, carSeat);
   // looking out of your own eyes your body only casts its shadow; from the outside view you see yourself in the seat
-  const own = carCockpit && !WEAK; ownArms = own && carSeat === 'driver' && armStyle(LOOK) !== 'long'; playerGroup.visible = true; setBodyShadowOnly(carCockpit, own); ownSeat(dt, own);
+  const own = carCockpit && !WEAK; ownArms = own && carSeat === 'driver' && armStyle(LOOK) !== 'long' && armsReady(); playerGroup.visible = true; setBodyShadowOnly(carCockpit, own); ownSeat(dt, own);
   seatedLife(me, dt, heartRate, carSeat);
   if (carSeat === 'driver') driverIK(me, playerGroup);
   // the realistic first-person hands: only for the driver looking out of their own eyes; everyone else sees the body's arms
@@ -26043,6 +26060,9 @@ function castLooks(stage) {
     out.push({ look: decodeLook(p.lk) || { g: 'm', jacket: 0x4a3c2a, legs: 0x1f2633, hair: 0x241a13, skin: 0xb8917a }, name: p.nm || k, pos: q.clone(), inCar: !!p.inCar, seat: p.carSeat }); });
   return out;
 }
+/* (Update 32) A face that looks into the lens and is large in the picture is what the shot is about, wherever it stands: the lens goes to it. It used to go to the middle of the picture, so the wall was sharp and the person before it a blur */
+const _ffP = new THREE.Vector3(), _ffN = new THREE.Vector3(), _ffO = new THREE.Vector3();
+function filmFace(C) { let best = 0.075; const tan = Math.tan(camera.fov * Math.PI / 360); C.actors.forEach(a => { const s = a && (a.s || a), h = s && s.headG; if (!h || !s.group || s.group.visible === false) return; _ffN.set(0, 0, -1).transformDirection(h.matrixWorld); _ffP.setFromMatrixPosition(h.matrixWorld).addScaledVector(_ffN, 0.08); const d = _ffP.distanceTo(camera.position); if (d < 0.3 || d > 6 || _ffN.dot(_ffO.subVectors(camera.position, _ffP)) < d * 0.1) return; const k = 0.24 / (2 * d * tan); if (k <= best) return; _ffO.copy(_ffP).project(camera); if (_ffO.z < 1 && Math.abs(_ffO.x) < 0.95 && Math.abs(_ffO.y) < 0.95) { best = k; _ffP.y += 0.06; C.face = (C.face || new THREE.Vector3()).copy(_ffP); } }); return best > 0.075 ? C.face : null; }
 function makeActors(stage) {
   return castLooks(stage).map((c, i) => { const s = shadeSurvivor(buildSurvivor(c.look.jacket)); applyLook(s, c.look); { const w = c.self ? me : [...otherPlayers.values()].find(o => (o.nm || '') === c.name) || me; s.wet.value = w.wet.value; s.wetS.value = w.wetS.value; s.wetJ.value = s.wet.value * (REPEL[s.lookJt] ?? 1); } scene.add(s.group); return { s, i, wetT: 0, name: c.name, real: c, speed: 0, pose: null, poseK: 0, look: 0, torch: false, last: null }; });
 }
@@ -26224,7 +26244,7 @@ function updateChapterCut(dt) {
   if (sh !== C.lastShot) { C.lastShot = sh; poseCut++; cineCamPull = 0; scene.updateMatrixWorld(); gatherBlockers(sh); clearView(sh); }
   if (sh[7] && sh[7].free) cineCamPull = 0; else cineUnblock(_cc, _cl2);
   camera.position.copy(_cc); camera.lookAt(_cl2);
-  if (!(sh[7] && sh[7].still)) handHeld(nowSec, 0.35 + hand * 0.45); camFocusAt = (D.focus && D.focus(t)) || _cl2;   // somebody is holding it (09c_cinematic.js), and the lens is on what the shot is about
+  if (!(sh[7] && sh[7].still)) handHeld(nowSec, 0.35 + hand * 0.45); camFocusAt = (D.focus && D.focus(t)) || filmFace(C) || _cl2;   // somebody is holding it (09c_cinematic.js), and the lens is on what the shot is about
   const fovW = sh[6] * (sh[7] && sh[7].still ? 1 : 1 - 0.045 * k);                                                                        // a slow creep in through every shot
   if (Math.abs(camera.fov - fovW) > 0.02) { camera.fov = fovW; camera.updateProjectionMatrix(); }
   if (!(sh[7] && sh[7].still)) tallTilt(C, Math.min(1, dt * 4));
@@ -31226,7 +31246,7 @@ function camLook(src, depth, cam, w, h) {
   if (k) { const u = M.focus.uniforms; u.tD.value = depth; u.tF.value = C.foc[C.fi].texture; u.uDt.value = dt; let ax = 0.5, ay = 0.5; if (camFocusAt) { _cfv.copy(camFocusAt).project(cam); if (_cfv.z < 1 && Math.abs(_cfv.x) < 0.98 && Math.abs(_cfv.y) < 0.98) { ax = _cfv.x * 0.5 + 0.5; ay = _cfv.y * 0.5 + 0.5; } } u.uAt.value.set(ax, ay); u.uR.value.set(0.055 * h / w * 1.4, 0.055); u.uKick.value = C.kick || 0; u.uMn.value = film ? 0.16 : noteOpen ? 0.30 : road ? 5 : 0.35; u.uMx.value = !film && noteOpen ? 0.42 : 140;   // (a sheet of paper held up: the lens goes to it, and the night behind it goes soft)
     C.kick = 0; pass(M.focus, C.foc[1 - C.fi]); C.fi = 1 - C.fi;
     // a hand's length of glass, open at 2.8: how big the disc of an unsharp dot is, in dots of the half-size picture. Zoomed in, much bigger. Your own hands stay readable
-    const S = k * H * 0.026 * Math.min(3, 0.55 / tanH) * (nightVision ? 1.35 : 1), near = inCar ? 0.05 : film ? 0.8 : 0.32, mx = H * 0.024 * (0.6 + k * 0.5); const p = M.pre.uniforms; p.tD.value = depth; p.tC.value = src; p.tF.value = C.foc[C.fi].texture; p.uPx.value.set(1 / w, 1 / h); p.uDof.value.set(S, near, mx, 0); pass(M.pre, C.half[0]); const g = M.gather.uniforms; g.tP.value = C.half[0].texture; g.uPx.value.set(1 / C.half[0].width, 1 / C.half[0].height); g.uDof.value.copy(p.uDof.value); pass(M.gather, C.half[1]); }
+    const S = k * H * 0.026 * Math.min(3, 0.55 / tanH) * (nightVision ? 1.35 : 1), near = inCar ? 0.05 : film ? 0.6 : 0.22, mx = H * 0.024 * (0.6 + k * 0.5); const p = M.pre.uniforms; p.tD.value = depth; p.tC.value = src; p.tF.value = C.foc[C.fi].texture; p.uPx.value.set(1 / w, 1 / h); p.uDof.value.set(S, near, mx, 0); pass(M.pre, C.half[0]); const g = M.gather.uniforms; g.tP.value = C.half[0].texture; g.uPx.value.set(1 / C.half[0].width, 1 / C.half[0].height); g.uDof.value.copy(p.uDof.value); pass(M.gather, C.half[1]); }
   if (LDROP.L.length || C.dropWas) { M.drops.material.uniforms.uAs.value = w / h; R.setRenderTarget(C.drop); const a0 = R.getClearAlpha(); R.getClearColor(_cc0); R.setClearColor(0x000000, 0); R.clear(true, false, false); if (LDROP.L.length && !film) R.render(M.ds, M.cam); R.setClearColor(_cc0, a0); C.dropWas = LDROP.L.length > 0; }
   const u = M.last.uniforms, calm = settings.calm ? 0.35 : 1, g = C.grade; u.tC.value = src; u.tB.value = C.half[1].texture; u.tS.value = C.small.texture; u.tW.value = C.drop.texture; u.uPx.value.set(1 / w, 1 / h); u.uEm.value.set(1 / C.small.width, 1 / C.small.height, DEEP.on || nightVision ? 0 : VIEWP.k); u.uDofOn.value = k ? 1 : 0; const jump = C.nvT < 0.2 ? Math.sin(C.nvT * 70) * 0.012 * (1 - C.nvT / 0.2) * calm : 0;
   u.uLens.value.set(film ? 0.0 : 0.028, film ? 0.0012 : 0.0040, film ? 0 : Math.max(-0.02, Math.min(0.02, C.yawV * 0.0036)), jump); u.uGrade.value.set(g.x, g.y, g.z, film ? 0.10 : 0.27); const gain = Math.min(1.4, camGain + (envScale < 0.5 ? 0.15 : 0)); u.uNoise.value.set((film ? 0.013 : 0.017 + 0.040 * Math.pow(gain, 1.3)) * (settings.grain ?? 1), C.frame, settings.grain ?? 1, 0);
@@ -31571,7 +31591,7 @@ document.getElementById('cr-go').addEventListener('click', e => {
   LOOK.name = cleanName(document.getElementById('cr-name').value); LOOK.saved = true;
   try { localStorage.setItem('berkhan-char', JSON.stringify(LOOK)); } catch (err) {}
   ovShow('creator', false); stopPreview3D();
-  applyMyLook(); updateMultiplayerUI();
+  applyMyLook(); updateMultiplayerUI(); SHQ.mine();
   if (creatorThen) { const f = creatorThen; creatorThen = null; f(); }
 });
 document.getElementById('t-char').addEventListener('click', e => { e.stopPropagation(); showCreator(null); });
@@ -32655,6 +32675,8 @@ const SHQ = { L: [], far: [], busy: new Set(), known: { c: new Map(), s: new Map
     if (T) for (const p of [T.me, T.car]) if (p && isFinite(p.x)) at.push([p.x, p.z]);
     for (const j of L) { const P = new Map(); j.d = Infinity; for (const o of j.at || []) { if (!o.isMesh) { j.d = 0; break; } let q = o; while (q && !always.has(q)) q = q.parent; if (q) { j.d = 0; break; } const b = o.geometry && o.geometry.boundingSphere; if (b) V.copy(b.center).applyMatrix4(o.matrixWorld); else V.setFromMatrixPosition(o.matrixWorld); const r = b ? Math.min(60, b.radius) : 0; P.set((V.x / 32 | 0) + ',' + (V.z / 32 | 0), [V.x, V.z, r]); } j.P = [...P.values()]; for (const [x, z] of at) j.d = Math.min(j.d, this.dist(j, x, z)); j.at = null; }
     L.sort((a, b) => a.d - b.d); this.L = [...S.map(j => [j, 1]), ...L.filter(j => j.d < this.reach).map(j => [j, 0])]; this.far = L.filter(j => j.d >= this.reach); this.known = null; if (!this.raf) this.raf = requestAnimationFrame(shqTick); },
+  // you have changed: what you wear now, and your arms at the wheel, before anything else
+  mine() { if (!this.staged() || BOOT.on || glLost) return; try { rigLookFrom(me); const [L, S] = shaderJobs({ traverse: f => { me.group.traverse(f); wheelHands.forEach(h => { h.rig.traverse(f); h.upper.traverse(f); }); } }); this.L.unshift(...S.map(j => [j, 1]), ...L.map(j => [j, 0])); if (!this.raf) this.raf = requestAnimationFrame(shqTick); } catch (e) { reportGameError('mine', e); } },
   dist: (j, x, z) => { let d = Infinity; for (const p of j.P) d = Math.min(d, Math.max(0, Math.hypot(p[0] - x, p[1] - z) - p[2])); return d; },
   // somebody is (or will be) here: what stands round this place comes next
   near(x, z) { if (!this.far.length) return; const N = [], F = []; for (const j of this.far) { j.d = this.dist(j, x, z); (j.d < this.reach ? N : F).push(j); } if (!N.length) return; N.sort((a, b) => a.d - b.d); this.far = F; this.L.unshift(...N.map(j => [j, 0])); },
