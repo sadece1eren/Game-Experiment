@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', '195ab93312')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', '5063f4c477')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -67,6 +67,8 @@ const settings = { night: 0, autoLights: 1, padSens: 1, padInvert: 0, padVib: 1,
   g: {}, showFps: 0, autoGfx: null };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('berkhan-settings') || '{}')); } catch (e) {}
 if (!settings.g || typeof settings.g !== 'object') settings.g = {};
+// (Update 34) sixty pictures a second unless somebody asks for something else. Whoever has settings from before gets it once, and can still switch it off
+if (!settings.fps60) { settings.fps60 = 1; if (!settings.fps) settings.fps = 60; }
 function saveSettings() { try { localStorage.setItem('berkhan-settings', JSON.stringify(settings)); } catch (e) {} }
 // Crash-loop guard (Update 7): this flag is set while a night is running and cleared when the page closes normally.
 // If it is still set when the page loads, the browser killed the last night (iOS does this to memory-heavy pages and
@@ -157,7 +159,7 @@ const TEX_ANISO = () => [1, 4, 8, 16][gq('tex')];
    size of the picture is itself a small hitch, so it goes down at once but comes back up slowly, and if coming back up
    turns out to be too much it stays down. (It used to go up and down every two seconds, all night.)
    On Auto, if even the smallest picture is too slow, the preset steps down by one and says so. */
-const PACE = { js: 0, cpu: false, fps: 60, ms: 16, worst: 16, t: 0, n: 0, slow: 0, good: 0, upAt: 0, hold: 0, low: 0, told: false };
+const PACE = { js: 0, cpu: false, fps: 60, ms: 16, worst: 16, t: 0, n: 0, slow: 0, good: 0, upAt: 0, hold: 0, low: 0, told: false, ease: 0, easeAt: 0 };   // (ease, Update 34: 0 to 2. How much of what is only a few dots large, and how many of the shadows' new pictures, are left out while the machine can't keep up)
 /* ---- 01_core.js ---- */
 /* ================= CORE: renderer, night sky, shared randomness, input ================= */
 if (IS_TOUCH) document.documentElement.classList.add('touch');
@@ -218,7 +220,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-33';
+const GAME_VERSION = 'update-34';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -394,6 +396,11 @@ function rebuildKeyMap() {
 }
 function keyRemap(code) { return code in keyMap ? keyMap[code] : code; }
 rebuildKeyMap();
+/* (Update 34) While a film runs there is nothing to press but the key that skips it. FILM: what was held down is let go of when it begins and again when it ends, papers and menus are put away, and nothing that is pressed meanwhile is kept */
+const FILM = { hid: false };
+const filmRuns = () => cutsceneActive && !(chapCut && chapCut.wait !== undefined);
+function filmLetGo() { for (const k in keys) keys[k] = false; joy.active = false; joy.x = joy.y = 0; zoomed = false; try { RUNK.on = false; padLetGo(true); } catch (e) {} }
+function filmClears() { filmLetGo(); try { if (noteOpen) closeNote(); if (inventoryOpen) { inventoryOpen = false; ovShow('inventory-overlay', false); } if (SH.open && !SH.leaving) closePause(false); ovShow('paused', false); } catch (e) { reportGameError('film-clear', e); } }
 document.addEventListener('keyup', e => { keys[keyRemap(e.code)] = false; if (e.code === 'ShiftRight') keys.ShiftRight = false; });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -439,12 +446,12 @@ const moonReach = () => MSH.on ? MSH.near * MSH.K : moon.shadow.camera.right;
 		return s; }
 	vec2 cubeToUV(`); } else MSH.no = true; }
 { const sh = moon.shadow, P = Object.getPrototypeOf(sh), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), M = new THREE.Matrix4(), T4 = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), near = [0, 0, 0.5, 1], quad = [0, 1, 2, 3].map(q => [0.5 + (q & 1) * 0.25, (q >> 1) * 0.5, 0.25, 0.5]);
-  const F = MSH.F = { ok: false, D: new THREE.Vector3(), u: 0, v: 0, w: 0, t: 0, q: 0, map: null, plan: [], bias: sh.bias, radius: sh.radius, n: 0 }, V = new THREE.Vector4(), S = new THREE.Sphere(), wide = new THREE.Frustum(); let cur = sh._frustum;
+  const F = MSH.F = { ok: false, again: false, Dn: new THREE.Vector3(), D: new THREE.Vector3(), u: 0, v: 0, w: 0, t: 0, q: 0, map: null, plan: [], bias: sh.bias, radius: sh.radius, n: 0 }, V = new THREE.Vector4(), S = new THREE.Sphere(), wide = new THREE.Frustum(); let cur = sh._frustum;
   wide.intersectsObject = function (o) { if (o.boundingSphere !== undefined && o.boundingSphere !== null) S.copy(o.boundingSphere); else { const g = o.geometry; if (g.boundingSphere === null) g.computeBoundingSphere(); S.copy(g.boundingSphere); } S.applyMatrix4(o.matrixWorld); return (S.radius > 2.7 || o.isInstancedMesh) && this.intersectsSphere(S); };
   sh.getFrustum = function () { return cur; };
   const axes = l => { A.setFromMatrixPosition(l.matrixWorld); B.setFromMatrixPosition(l.target.matrixWorld); D.subVectors(A, B).normalize(); X.set(0, 1, 0).cross(D).normalize(); Y.crossVectors(D, X); };
   // asked by three.js once before each drawing: what has to be drawn this time?
-  sh.getFrameExtents = function () { if (MSH.on) { axes(moon); const T = 2 * MSH.near * MSH.K / this.mapSize.y, u = Math.round(B.dot(X) / T) * T, v = Math.round(B.dot(Y) / T) * T, turn = F.D.dot(D), now = typeof nowSec === 'number' ? nowSec : 0; F.un = u; F.vn = v; F.wn = B.dot(D);
+  sh.getFrameExtents = function () { if (MSH.on && F.again) { F.plan = ['n']; F.part = true; return P.getFrameExtents.call(this); }   /* (once more on the same sheet: 13b_pipeline.js) */ if (MSH.on) { axes(moon); const T = 2 * MSH.near * MSH.K / this.mapSize.y, u = Math.round(B.dot(X) / T) * T, v = Math.round(B.dot(Y) / T) * T, turn = F.D.dot(D), now = typeof nowSec === 'number' ? nowSec : 0; F.un = u; F.vn = v; F.wn = B.dot(D);
       const lost = !F.ok || F.map !== this.map || !this.map, flash = !lost && turn < 0.9995 && typeof moonFlash !== 'undefined' && moonFlash > 0.02; F.far = true;
       if (flash) { F.far = false; F.plan = ['n']; }   // (lightning: the shadows leap round; only the near ones, for as long as it lasts)
       else if (lost || turn < 0.99996 || Math.abs(u - F.u) > 60 || Math.abs(v - F.v) > 60 || Math.abs(F.wn - F.w) > 90) { F.D.copy(D); F.u = u; F.v = v; F.w = F.wn; F.ok = true; F.t = now; F.plan = ['f', 'n']; F.n++; }
@@ -455,7 +462,7 @@ const moonReach = () => MSH.on ? MSH.near * MSH.K : moon.shadow.camera.right;
   // the parts that are kept must not be wiped
   { const wipe = renderer.clear; renderer.clear = function (c, d, st) { if (!F.part) return wipe.call(this, c, d, st); F.part = false; const W = sh.mapSize.x, H = sh.mapSize.y, s = this.state; s.setScissorTest(true); for (const k of F.plan) { const r = k === 'n' ? near : quad[k]; s.scissor(V.set(r[0] * W, r[1] * H, r[2] * W, r[3] * H)); wipe.call(this, true, true, false); } s.setScissorTest(false); }; }
   sh.getViewportCount = function () { return MSH.on ? F.plan.length : P.getViewportCount.call(this); }; sh.getViewport = function (i) { if (!MSH.on) return P.getViewport.call(this, i); const k = F.plan[i], r = k === 'n' ? near : k === 'f' ? [0.5, 0, 0.5, 1] : quad[k]; return V.set(r[0], r[1], r[2], r[3]).clone(); };
-  sh.updateMatrices = function (light, vp) { if (!MSH.on) { cur = this._frustum; return P.updateMatrices.call(this, light); } setBodyCast(true); bodyMute(false);   /* (Update 24: bodies always throw a shadow in the moon. Before, it hung on which lamp had been drawn last) */ const cam = this.camera, k = F.plan[vp], isN = k === 'n', R = isN ? MSH.near : MSH.near * MSH.K; F.map = this.map; axes(light); if (!isN) D.copy(F.D); X.set(0, 1, 0).cross(D).normalize(); Y.crossVectors(D, X); const u = isN ? F.un : F.u, v = isN ? F.vn : F.v, w = F.far ? F.w : F.wn;
+  sh.updateMatrices = function (light, vp) { if (!MSH.on) { cur = this._frustum; return P.updateMatrices.call(this, light); } setBodyCast(true); bodyMute(false);   /* (Update 24: bodies always throw a shadow in the moon. Before, it hung on which lamp had been drawn last) */ const cam = this.camera, k = F.plan[vp], isN = k === 'n', R = isN ? MSH.near : MSH.near * MSH.K; F.map = this.map; axes(light); if (!isN) D.copy(F.D); else if (F.again) D.copy(F.Dn); else F.Dn.copy(D); X.set(0, 1, 0).cross(D).normalize(); Y.crossVectors(D, X); const u = isN ? F.un : F.u, v = isN ? F.vn : F.v, w = F.far ? F.w : F.wn;
     let l = -R, r = R, b = -R, t = R; if (typeof k === 'number') { if (k & 1) l = 0; else r = 0; if (k >> 1) b = 0; else t = 0; } cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 1; cam.far = MSH.deep; cam.updateProjectionMatrix();
     B.copy(X).multiplyScalar(u).addScaledVector(Y, v).addScaledVector(D, w); cam.position.copy(B).addScaledVector(D, MSH.back); cam.up.set(0, 1, 0); cam.lookAt(B); cam.updateMatrixWorld(); M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); cur = isN ? this._frustum : wide; cur.setFromProjectionMatrix(M); if (isN) this.matrix.copy(T4).multiply(M); }; }
 function setMoonShadow(q) { const far = q >= 2 && !WEAK && !MSH.no && renderer.capabilities.maxTextureSize >= 8192, s = moon.shadow, w = far ? [0, 0, 4096, 5120, 6144][q] : [512, 1024, 2048, 3072, 4096][q], h = far ? w / 2 : w,   /* (Update 22: Medium and High as well: before, the shadows of the moon ended 46 and 54 metres from you, in a line you could walk towards) */
@@ -3495,8 +3502,12 @@ function updateWorldCells(maxNew = 3) {
   const pcx = Math.floor(focus.x / CELL), pcz = Math.floor(focus.z / CELL), missing = [];
   for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) if (!worldCells.has(cellKey(pcx + dx, pcz + dz))) missing.push([pcx + dx, pcz + dz, dx * dx + dz * dz]);
   missing.sort((a, b) => a[2] - b[2]);
-  missing.slice(0, maxNew).forEach(([cx, cz]) => generateCell(cx, cz));
-  if (!missing.length || maxNew > 20) { // the undergrowth, for the squares right round you (one at a time: it is the slowest part)
+  /* (Update 34) the undergrowth had to wait until every square of the woods was there. Whoever drove never got that far: there were always new ones at the edge, and the ferns came up all at once where you stopped. Now the square you are in, and the
+     one you are coming to, take turns with the far ones */
+  let bare = false; const vx = inCar ? Math.sin(car.heading) * car.speed * 1.6 : 0, vz = inCar ? Math.cos(car.heading) * car.speed * 1.6 : 0; if (missing.length && maxNew <= 20) for (const [x, z] of [[focus.x, focus.z], [focus.x + vx, focus.z + vz]]) { const c = worldCells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))); if (c && !c.under) { bare = true; break; } }
+  updateWorldCells.odd = !updateWorldCells.odd; const under = bare && updateWorldCells.odd;
+  if (!under) missing.slice(0, maxNew).forEach(([cx, cz]) => generateCell(cx, cz));
+  if (!missing.length || maxNew > 20 || under) { // the undergrowth, for the squares right round you (one at a time: it is the slowest part)
     let n = maxNew > 20 ? 99 : 1; const L = []; worldCells.forEach(c => { if (c.under) return; const d = Math.hypot(c.x0 + CELL / 2 - focus.x, c.z0 + CELL / 2 - focus.z); if (d < CELL * 1.75) L.push([d, c]); }); L.sort((a, b) => a[0] - b[0]);
     L.slice(0, n).forEach(([, c]) => { growUnder(c, c.x0, c.z0, c.seed, (x, z) => Math.abs(x) < PLAY_LIMIT + 10 && Math.abs(z) < PLAY_LIMIT + 10 && groundY(x, z) > WATER_LEVEL + 0.2 && !tooCloseToAnyHouse(x, z)); FO.rev = (FO.rev | 0) + 1; FO.key = ''; }); }
   worldCells.forEach((c, key) => { if (Math.abs(c.x0 / CELL - pcx) > K || Math.abs(c.z0 / CELL - pcz) > K) unloadCell(key); });
@@ -3839,15 +3850,19 @@ const _fm = new THREE.Matrix4(), _ff = new THREE.Frustum(), _fs = new THREE.Sphe
 function forestChanged() { FO.key = ''; worldCells.forEach(c => { c.under = null; }); coverReset(); }
 // (films: 09e_chapcut.js, clearView)
 function inTheWay(x, y, z, h) { const R = h > 5 ? 1.3 + h * 0.19 : 1.6; for (const s of FO.clear) { if (y > s[4] + 1 || y + h * 1.1 < s[4] - 4) continue; const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1e-6, t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L2)), a = x - s[0] - dx * t, b = z - s[1] - dz * t; if (a * a + b * b < R * R) return true; } return false; }
-function updateForest(cam) {
+/* (Update 34) There was room for so many ferns and no more, and which of them got it hung on where you looked: turn your head in thick woods, and some went and others came. Now a kind that runs out of room gets more, and is counted again at once */
+function foRoom(L) { const cap = Math.ceil((L.cap + L.over) * 1.25); L.cap0 = L.cap0 || L.cap; L.over = 0; if (L.cap >= L.cap0 * 6) return false; L.cap = Math.min(cap, L.cap0 * 6); L.ms.forEach(m => m.dispose()); const mat = new THREE.InstancedBufferAttribute(new Float32Array(L.cap * 16), 16), col = new THREE.InstancedBufferAttribute(new Float32Array(L.cap * 3).fill(1), 3); mat.setUsage(THREE.DynamicDrawUsage); col.setUsage(THREE.DynamicDrawUsage);
+  L.ms.forEach(m => { m.instanceMatrix = mat; m.instanceColor = col; }); L.mat = mat; L.col = col; L.A = new Int32Array(L.cap * 2); L.W = new Int32Array(L.cap); return true; }
+function updateForest(cam, again) {
   if (underNow !== !!FO.und) { FO.und = underNow; FO.key = ''; FO.P.forEach(p => p.L.forEach(L => L && L.ms.forEach(m => { m.visible = false; }))); COV.cells.forEach(c => c.ms.forEach(m => { m.visible = false; })); } if (underNow) return;   // (nothing grows under a lake)
   const e = cam.matrixWorld.elements, px = e[12], py = e[13], pz = e[14], key = `${Math.round(px * 2)},${Math.round(pz * 2)},${Math.round(py * 2)},${Math.round(e[8] * 60)},${Math.round(e[9] * 60)},${Math.round(e[10] * 60)},${cam.fov | 0},${FO.rev | 0}`; if (key === FO.key) return; FO.key = key;
   _fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _ff.setFromProjectionMatrix(_fm); const pl = _ff.planes, R0 = FO.near[gq('view')] * (WEAK ? 0.7 : 1), hr2 = Math.pow(FOH.R[gq('forest')] || 0, 2), far = Math.min(cam.far, viewFar()), sun = moonReach() + 6, P = FO.P, vk = viewK();
   for (let i = 0; i < P.length; i++) for (let l = 0; l < P[i].L.length; l++) if (P[i].L[l]) { P[i].L[l].see = P[i].L[l].all = 0; }
   const take = S => { const B = S.B, n = S.n, pp = S.p; for (let k = 0; k < n; k++) { const o = k * 4, dx = B[o] - px, dz = B[o + 2] - pz, d2 = dx * dx + dz * dz, p = P[pp[k]], mx = p.max ? Math.min(p.max * vk, far) : far; if (d2 > mx * mx) continue; const h = B[o + 3]; if (FO.clear && p.h > 0.9 && inTheWay(B[o], B[o + 1], B[o + 2], h)) continue; const y = B[o + 1] + h * 0.5, r = h * 0.62 + 0.8; let see = true; for (let q = 0; q < 5; q++) { const w = pl[q].normal; if (w.x * B[o] + w.y * y + w.z * B[o + 2] + pl[q].constant < -r - 0.6) { see = false; break; } }
-      const nr = p.near ? Math.min(p.near, R0 * 1.4) : R0, l = p.hi && d2 < hr2 && p.L[2].all < p.L[2].cap ? 2 : d2 < nr * nr ? 0 : 1, L = p.L[l]; if (!L) continue; if (!see && ((l === 1 && !(MSH.on && p.h > 2.5)) || !p.sh || d2 > sun * sun)) continue; if (L.all + 1 > L.cap) continue; if (see) { L.A[L.see++] = FO.src.length * 65536 + k; L.all++; } else { L.W[L.all - L.see] = FO.src.length * 65536 + k; L.all++; } } };
+      const nr = p.near ? Math.min(p.near, R0 * 1.4) : R0, l = p.hi && d2 < hr2 && p.L[2].all < p.L[2].cap ? 2 : d2 < nr * nr ? 0 : 1, L = p.L[l]; if (!L) continue; if (!see && ((l === 1 && !(MSH.on && p.h > 2.5)) || !p.sh || d2 > sun * sun)) continue; if (L.all + 1 > L.cap) { L.over = (L.over || 0) + 1; continue; } if (see) { L.A[L.see++] = FO.src.length * 65536 + k; L.all++; } else { L.W[L.all - L.see] = FO.src.length * 65536 + k; L.all++; } } };
   FO.src = []; const cells = []; worldCells.forEach(c => { const dx = Math.max(0, Math.abs(c.x0 + CELL / 2 - px) - CELL / 2), dz = Math.max(0, Math.abs(c.z0 + CELL / 2 - pz) - CELL / 2), d = dx * dx + dz * dz; if (d < far * far) cells.push([d, c]); }); cells.sort((a, b) => a[0] - b[0]);
   take(FO.fixed); FO.src.push(FO.fixed); for (const [d, c] of cells) { take(c.T); FO.src.push(c.T); if (c.under && d < 5200) { take(c.under); FO.src.push(c.under); } }
+  { let more = false; for (const p of P) for (const L of p.L) if (L && L.over) { if (!WEAK && foRoom(L)) more = true; L.over = 0; } if (more && !again) { FO.key = ''; return updateForest(cam, true); } }
   for (let i = 0; i < P.length; i++) for (let l = 0; l < P[i].L.length; l++) { const L = P[i].L[l]; if (!L) continue; const M = L.mat.array, C = L.col.array; if (!L.all) { L.ms.forEach(m => { m.count = 0; m.visible = false; }); continue; }
     for (let j = 0; j < L.all; j++) { const code = j < L.see ? L.A[j] : L.W[j - L.see], S = FO.src[Math.floor(code / 65536)], k = code % 65536, a = k * 16, b = j * 16; for (let q = 0; q < 16; q++) M[b + q] = S.M[a + q]; C[j * 3] = S.C[k * 3]; C[j * 3 + 1] = S.C[k * 3 + 1]; C[j * 3 + 2] = S.C[k * 3 + 2];
       const mx = P[i].max * vk; if (mx) { const dx = S.B[k * 4] - px, dz = S.B[k * 4 + 2] - pz, f = Math.min(1, (Math.min(mx, far) - Math.hypot(dx, dz)) / (mx * 0.16)); if (f < 1) for (let q = 0; q < 11; q++) if (q % 4 !== 3) M[b + q] *= f; } }   // (small things grow out of the ground as you come near, instead of popping up)
@@ -3859,6 +3874,9 @@ function updateForest(cam) {
 const COV = { S: 12, cells: new Map(), geo: null, n: [0, 0.7, 1.7, 3, 5.4], R: [0, 14, 24, 36, 56] };
 COV.geo = WEAK ? [tuft(50, 6, 1, 0.42, 0.4, 0.016), tuft(51, 4, 1, 0.42, 0.45, 0.028)] : [tuft(50, 13, 3, 0.4, 0.46, 0.011), tuft(51, 7, 2, 0.4, 0.5, 0.021)];
 COV.tall = WEAK ? null : [tuft(54, 11, 3, 0.95, 0.4, 0.012), tuft(55, 5, 2, 0.95, 0.4, 0.024)];
+/* (Update 34) the last metres of the grass grow out of the ground too. A square of twelve metres used to be there, or not */
+COV.u = { value: 30 };
+{ const m = FO.mat.grass, was = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = function (s, r) { was.call(this, s, r); s.uniforms.uGR = COV.u; s.vertexShader = 'uniform float uGR;\n' + s.vertexShader.replace('vec4 wPos = modelMatrix * mvPosition;', '#ifdef USE_INSTANCING\n mvPosition.xyz = mix( instanceMatrix[3].xyz, mvPosition.xyz, 1.0 - smoothstep( uGR - 9.0, uGR - 2.5, distance( wRoot.xz, cameraPosition.xz ) ) );\n#endif\n vec4 wPos = modelMatrix * mvPosition;'); }; m.customProgramCacheKey = function () { return key.call(this) + 'G34'; }; }
 function coverReset() { COV.cells.forEach(c => c.ms.forEach(m => { scene.remove(m); m.dispose(); })); COV.cells.clear(); }
 function coverMake(i, j) { const S = COV.S, x0 = i * S, z0 = j * S, r = mulberry32((i * 92837111) ^ (j * 689287499) ^ 77), n = Math.round(COV.n[gq('grass')] * S * S * (WEAK ? 0.5 : 1)), A = [[], []], C = [[], []], g = _fg, c = { x: x0 + S / 2, z: z0 + S / 2, ms: [] }; let lo = 1e9, hi = -1e9;
   if (Math.abs(x0) < WORLD_SIZE / 2 - 14 && Math.abs(z0) < WORLD_SIZE / 2 - 14) for (let k = 0; k < n; k++) { const x = x0 + r() * S, z = z0 + r() * S, q = r(), t = r(), yaw = r() * 6.283; GU.at(x, z, g); const vg = vergeAt(x, z), lawn = vg !== null ? 0.97 : lawnAt(x, z), nz = fbm(x / 5.5, z / 5.5, 612, 2), open = 1 - smoothstep(0.3, 0.54, g.woods), verge = 1 - smoothstep(3.4, 8, g.road), w = lawn > 0 ? lawn : Math.max(0.1 + 0.9 * open, verge * 0.95) * (0.35 + smoothstep(0.36, 0.6, nz)); if (q > w) continue;
@@ -3868,7 +3886,7 @@ function coverMake(i, j) { const S = COV.S, x0 = i * S, z0 = j * S, r = mulberry
   [0, 1].forEach(q => { const m = A[q].length / 6; if (!m) return; const I = new THREE.InstancedMesh((q ? COV.tall : COV.geo)[0], FO.mat.grass, m), M = I.instanceMatrix.array; for (let k = 0; k < m; k++) { const o = k * 6, a = A[q][o + 3], s = A[q][o + 4], b = k * 16, cs = Math.cos(a) * s, sn = Math.sin(a) * s, tl = A[q][o + 5]; M[b] = cs; M[b + 1] = 0; M[b + 2] = -sn; M[b + 3] = 0; M[b + 4] = tl * s; M[b + 5] = s; M[b + 6] = tl * s * 0.6; M[b + 7] = 0; M[b + 8] = sn; M[b + 9] = 0; M[b + 10] = cs; M[b + 11] = 0; M[b + 12] = A[q][o]; M[b + 13] = A[q][o + 1]; M[b + 14] = A[q][o + 2]; M[b + 15] = 1; }
     I.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(C[q]), 3); I.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, (lo + hi) / 2, c.z), S * 0.75 + (hi - lo) / 2 + 0.6); I.receiveShadow = true; I.matrixAutoUpdate = false; I.userData.g = q ? COV.tall : COV.geo; scene.add(I); c.ms.push(I); }); return c; }
 let lawnAt = () => 0, vergeAt = () => null;   // (the town says where its lawns are; and how high the grass beside its kerbs stands)
-function updateCover(px, pz, all) { if (underNow) return; const S = COV.S, R = COV.R[gq('grass')] * (WEAK ? 0.7 : 1); if (!R) return; const ci = Math.floor(px / S), cj = Math.floor(pz / S), n = Math.ceil(R / S), want = []; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const x = (ci + i + 0.5) * S - px, z = (cj + j + 0.5) * S - pz, d = Math.hypot(x, z); if (d < R + S * 0.5 && !COV.cells.has(cellKey(ci + i, cj + j))) want.push([d, ci + i, cj + j]); } want.sort((a, b) => a[0] - b[0]); want.slice(0, all ? 999 : 1).forEach(([, i, j]) => COV.cells.set(cellKey(i, j), coverMake(i, j)));
+function updateCover(px, pz, all) { if (underNow) return; const S = COV.S, R = COV.R[gq('grass')] * (WEAK ? 0.7 : 1); if (!R) return; COV.u.value = R; const ci = Math.floor(px / S), cj = Math.floor(pz / S), n = Math.ceil(R / S), want = []; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const x = (ci + i + 0.5) * S - px, z = (cj + j + 0.5) * S - pz, d = Math.hypot(x, z); if (d < R + S * 0.5 && !COV.cells.has(cellKey(ci + i, cj + j))) want.push([d, ci + i, cj + j]); } want.sort((a, b) => a[0] - b[0]); want.slice(0, all ? 999 : 1).forEach(([, i, j]) => COV.cells.set(cellKey(i, j), coverMake(i, j)));
   COV.cells.forEach((c, k) => { const d = Math.hypot(c.x - px, c.z - pz); if (d > R + S * 1.6) { c.ms.forEach(m => { scene.remove(m); m.dispose(); }); COV.cells.delete(k); return; } const l = d > S * 1.15 ? 1 : 0; c.ms.forEach(m => { m.visible = d < R + S * 0.6; const g = m.userData.g[l]; if (m.geometry !== g) m.geometry = g; }); }); }
 scene.onBeforeRender = (r, s, cam, rt) => { bodyShadeHook(); if ((rt && rt !== DEEP.rt) || !cam.isPerspectiveCamera) return; glassFrame++; updateForest(cam); };
 /* ---- 04_treesclose.js ---- */
@@ -5784,9 +5802,11 @@ function updateAsylum(dt) {
   const inReach = q => lamps.some(p => p.light.position.distanceTo(q) < p.light.distance);
   let busy = false;
   if (lamps.length) { busy = monsters.some(m => !m.dead && m.group.visible && m.group.position.distanceTo(cam) < 14 && inReach(m.group.position));
-    if (!busy) otherPlayers.forEach(o => { if (!busy && o.group && o.group.visible && o.group.position.distanceTo(cam) < 14 && inReach(o.group.position)) busy = true; }); }
+  }
   // (Update 22: whoever is worked out in the materials, 01d_bodyshade.js, is not in these pictures any more. So as long as nobody else walks about near the lamp it is a picture of a room standing still, and one lamp a second is plenty)
-  let some = false; if (lamps.length && !busy) for (const H of BDY.all) { if (BDY.list.includes(H) || nowSec - (H.seenAt ?? -9) > 0.25) continue; const e = H.s.group.matrixWorld.elements; if (inReach(_shQ.set(e[12], e[13] + 1, e[14]))) { some = true; break; } }
+  // (Update 34: people are in these pictures again, as they are. What stands still is only copied, ShadowPasses in 13b_pipeline.js, so it costs a few drawings: the nearest lamp at every picture, the other one at every second)
+  let some = false, who = false; if (lamps.length) for (const H of BDY.all) { if (nowSec - (H.seenAt ?? -9) > 0.25) continue; const e = H.s.group.matrixWorld.elements; if (H.s.group.visible && inReach(_shQ.set(e[12], e[13] + 1, e[14]))) { some = true; if (_shQ.distanceTo(cam) < 16) { who = true; break; } } }
+  if (who && !busy && shadowRefreshT > 0 && (!inCar || PIC.n % 3 === 0)) { const N = lamps.length > 1 && lamps[1].light.position.distanceToSquared(cam) < lamps[0].light.position.distanceToSquared(cam) ? 1 : 0; lamps[N].light.shadow.needsUpdate = true; if (lamps.length > 1 && (shadowTurn = (shadowTurn + 1) % 1024) & 1) lamps[1 - N].light.shadow.needsUpdate = true; }
   if (lamps.length && (shadowRefreshT <= 0 || busy)) { shadowRefreshT = some ? 0.12 : 0.6; if (busy || some) lamps.forEach(p => { p.light.shadow.needsUpdate = true; }); else lamps[shadowTurn++ % lamps.length].light.shadow.needsUpdate = true; }
   bounceFills.forEach((b, i) => {
     const p = asylumLights[i];
@@ -6654,7 +6674,8 @@ const TL_FRAG = `
       vec3 d = (viewMatrix * vec4(p.xyz, 1.0)).xyz - geometryPosition; float L = length(d); if (L > p.w) continue;
       float f = pow(max(0.0, 1.0 - pow(L / p.w, 4.0)), 2.0) / max(pow(L, c.w), 0.01);
       tl.direction = d / L; tl.color = c.rgb * f * k; if (h > 0) tl.color *= h == 1 ? tlSh.x : tlSh.y;
-      if (uBd[0].w > 0.0 && L < 17.0) tl.color *= bodyShade(tlW, p.xyz, 0.12);   // (somebody in between: 01d_bodyshade.js)
+      // (somebody in between: 01d_bodyshade.js. Update 34: the two lamps with pictures have the real person in them, clothes, hair and all; what is worked out from round-ended rods is only for the others now, softer and paler)
+      if (uBd[0].w > 0.0 && L < 17.0) { float bq = h > 0 ? clamp(1.0 - (h == 1 ? uTHk[0] : uTHk[1]), 0.0, 1.0) : 0.6; if (bq > 0.02) tl.color *= mix(1.0, bodyShade(tlW, p.xyz, h > 0 ? 0.14 : 0.30), bq); }
       RE_Direct(tl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
       if (room) reflectedLight.indirectDiffuse += c.rgb * material.diffuseColor * uHz.w * smoothstep(1.0, 0.55, L / p.w);      // light bounced round the room
     }
@@ -8779,9 +8800,10 @@ const SCHOOL2 = civic({ name: 'Verity High School', id: 'highschool', sign: 'VER
     // the middle bay stands a little proud: a stone surround, a motto, a clock, a bell cote
     const F = faceSite(S, W / 2, -0.35, 0); F.span(m, -3.6, y0, 0, 3.6, y1 + 2.0, 0.3); [-3.6, 3.2].forEach(x => F.span(LIME, x, y0, -0.12, x + 0.4, y1 + 2.0, 0)); F.span(LIME, -3.7, y1 + 2.0, -0.2, 3.7, y1 + 2.3, 0.4); polyWall(F, LIME, [[-3.7, y1 + 2.3], [3.7, y1 + 2.3], [0, y1 + 3.7]], -0.1, 0.4); [-1.8, 0, 1.8].forEach(x => sash(F, x, y0 + 0.9, 1.3, 2.3, true, 'arch')); F.span(signMat('ENTER TO LEARN · GO FORTH TO SERVE', { w: 1024, h: 72, bg: '#b8b0a0', fg: '#2a261f', size: 38, border: false, lit: 0.1 }), -2.9, y1 - 0.42, -0.14, 2.9, y1 - 0.02, 0); ringFrame(F, LIME, 0, y1 + 1.05, 1.2, 0, -0.14, 0.16, 0.14, 'disc'); pane(F, clockMat, 0, y1 + 1.05, 1.2, 0, -0.06, 'disc', true); S.span(TM.steel, W * 0.3, y1 + 0.5, D * 0.4, W * 0.3 + 2, y1 + 1.6, D * 0.4 + 2); S.span(m, W * 0.72, y1, D * 0.6, W * 0.72 + 1.2, y1 + 3.6, D * 0.6 + 1.2); },
   inside(I, p, i, r) {
-    const cls = (x0, words) => { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) FUR.schoolDesk(I, x0 + 1.6 + a * 1.6, 2.2 + b * 1.25); I.at(x0 + 4.5, 7.9, PI, J => { J.b(0x3a2a1a, -2.6, 0.85, 0, 2.6, 2.35, 0.03, 'w'); J.mesh(picSign('bb' + x0, words, { w: 768, h: 230, bg: '#1c2c24', fg: '#e0e4dc', size: 58, size2: 40 }), sharedBox, 0, 1.6, 0.035, 5.0, 1.36, 0.01); FUR.clock(J, 0, 2.75, 0); }); I.at(x0 + 6.6, 7.1, PI, J => FUR.desk(J, 1.4)); };
+    // (Update 34: the board hung on the wall towards the corridor, across the upper half of the door. It is on the side wall now, the teacher's desk beside it, and the class sits facing it)
+    const cls = (x0, words) => { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) I.at(x0 + 3.2 + a * 1.45, 1.35 + b * 1.35, -HP, J => FUR.schoolDesk(J, 0, 0)); I.at(x0 + 0.1, 3.6, HP, J => { J.b(0x3a2a1a, -2.6, 0.85, 0, 2.6, 2.35, 0.03, 'w'); J.mesh(picSign('bb' + x0, words, { w: 768, h: 230, bg: '#1c2c24', fg: '#e0e4dc', size: 58, size2: 40 }), sharedBox, 0, 1.6, 0.035, 5.0, 1.36, 0.01); FUR.clock(J, 0, 2.75, 0); }); I.at(x0 + 0.95, 5.9, HP, J => FUR.desk(J, 1.4)); };
     cls(0, 'WHAT WE OWE|1.  2.  3.  …  13.'); cls(9, 'ESSAY: MY GUEST|DUE SEPT 15'); cls(26, 'f(12) + 1 = 13|SHOW YOUR WORK');
-    I.at(20, 7.9, PI, J => { J.b(0x5a3820, -1.4, 0, 0, 1.4, 2.4, 0.5, 'w'); J.b(0x9ab0b8, -1.3, 0.9, 0.5, 1.3, 2.3, 0.51, 'g'); for (let k = 0; k < 7; k++) { J.cy(0xc8a040, -1.05 + k * 0.35, 1.12 + (k % 3) * 0.08, 0.3, 0.07, 0.24, 'g', 0, 0, GEO.cone); J.b(0x2a1a10, -1.12 + k * 0.35, 0.95, 0.24, -0.98 + k * 0.35, 1.0, 0.36, 'w'); } J.hit(-1.4, 0, 1.4, 0.5, 2.4, 'trophies'); }); I.at(25.9, 3, -HP, J => J.mesh(pic('class', 640, 384, (g, w, h) => { g.fillStyle = '#2a2018'; g.fillRect(0, 0, w, h); text(g, 'CLASS OF 1971', w / 2, 26, 'bold 26px Georgia', '#d8c890'); for (let k = 0; k < 24; k++) { const x = 60 + (k % 8) * 74, y = 90 + (k / 8 | 0) * 104; g.fillStyle = '#c8b898'; g.fillRect(x - 28, y - 36, 56, 72); g.fillStyle = '#4a3a30'; g.beginPath(); g.ellipse(x, y + 26, 22, 14, 0, 0, 7); g.fill(); g.fillStyle = k === 12 ? '#0a0806' : '#b09078'; g.beginPath(); g.ellipse(x, y - 4, 13, 17, 0, 0, 7); g.fill(); } }), sharedBox, 0, 1.7, 0.02, 2.4, 1.44, 0.03));
+    I.at(19.5, 7.9, PI, J => { J.b(0x5a3820, -1.4, 0, 0, 1.4, 2.4, 0.5, 'w'); J.b(0x9ab0b8, -1.3, 0.9, 0.5, 1.3, 2.3, 0.51, 'g'); for (let k = 0; k < 7; k++) { J.cy(0xc8a040, -1.05 + k * 0.35, 1.12 + (k % 3) * 0.08, 0.3, 0.07, 0.24, 'g', 0, 0, GEO.cone); J.b(0x2a1a10, -1.12 + k * 0.35, 0.95, 0.24, -0.98 + k * 0.35, 1.0, 0.36, 'w'); } J.hit(-1.4, 0, 1.4, 0.5, 2.4, 'trophies'); }); I.at(25.9, 3, -HP, J => J.mesh(pic('class', 640, 384, (g, w, h) => { g.fillStyle = '#2a2018'; g.fillRect(0, 0, w, h); text(g, 'CLASS OF 1971', w / 2, 26, 'bold 26px Georgia', '#d8c890'); for (let k = 0; k < 24; k++) { const x = 60 + (k % 8) * 74, y = 90 + (k / 8 | 0) * 104; g.fillStyle = '#c8b898'; g.fillRect(x - 28, y - 36, 56, 72); g.fillStyle = '#4a3a30'; g.beginPath(); g.ellipse(x, y + 26, 22, 14, 0, 0, 7); g.fill(); g.fillStyle = k === 12 ? '#0a0806' : '#b09078'; g.beginPath(); g.ellipse(x, y - 4, 13, 17, 0, 0, 7); g.fill(); } }), sharedBox, 0, 1.7, 0.02, 2.4, 1.44, 0.03));
     [[1, 5], [10.5, 5], [32.5, 5], [38, 4]].forEach(([x, n]) => I.at(x + 1.2 + (x > 25 ? 0.6 : 0), 10.4, PI, J => FUR.lockers(J, n))); FUR.tubes(I, [[6, 9.2], [15, 9.2], [29, 9.2], [38, 9.2]], 3.6);
     I.at(39.5, 5.4, PI, J => { FUR.desk(J, 1.9, 0x3a2416); FUR.papers(J, r, 0, 0.77, 0.4, 5); }); FUR.chair(I, 39.5, 6.2, PI, 0x3a2416, 0x5a2420); I.at(43.9, 4, -HP, J => FUR.bookcase(J, r, 2.6, 2.3)); [38.6, 40.4].forEach(x => FUR.chair(I, x, 4.0, 0, 0x4a2e1a)); FUR.rug(I, 39.5, 4.6, 3, 2.2, 2);
     for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) { const x = 3.4 + b * 7, z = 13.4 + a * 3.4; FUR.table(I, x, z, 3.0, 1.0, { h: 0.92, col: 0x1a1c1c }); [-1, 0, 1].forEach(k => { FUR.stool(I, x + k, z + 0.85, 0.6, 0x4a3a2a); I.cy(0x9ab0b0, x + k * 0.9, 1.02, z, 0.05, 0.18, 'g'); }); } I.at(8, 23.9, PI, J => { FUR.shelf(J, r, 5, 2.2, 0.4, 5, 'bottles'); }); I.at(15.2, 12.0, -0.6, J => { J.cy(0x2a2a2a, 0, 0.9, 0, 0.02, 1.8, 'g'); J.ba(0xd8d0b8, 0, 1.68, 0, 0.1, 'g'); J.so(0xd8d0b8, 0, 1.3, 0, 0.26, 0.34, 0.16, 0.08); for (let k = 0; k < 5; k++) J.b(0x3a342a, -0.13, 1.18 + k * 0.06, 0.075, 0.13, 1.195 + k * 0.06, 0.085); [-1, 1].forEach(s => { J.cy(0xd8d0b8, s * 0.18, 1.12, 0, 0.018, 0.6, 'g'); J.cy(0xd8d0b8, s * 0.08, 0.62, 0, 0.022, 0.85, 'g'); }); J.so(0xd8d0b8, 0, 1.04, 0, 0.24, 0.13, 0.14, 0.05); });
@@ -15060,10 +15082,14 @@ const OWN_CUT = new WeakMap(), OWN_NECK = 1.545, ownDraw = THREE.SkinnedMesh.pro
 /* (Update 31) three heaps: the body, then the skin of the two arms up to half-way to the shoulder, then what is above the throat. At the wheel the arms are one piece from the hand to under the sleeve
    (05_bare.js) and the body leaves its own away; until then the two met in the middle of the forearm, and one saw the patch. Hair belongs to the head, however long it is: none of it hangs before your eyes */
 let ownArms = false; const _ocA = new THREE.Vector3(), _ocP = new THREE.Vector3();
-function ownOnArm(x, y, z) { const R = HU_REST[me.H.sex].arm[x < 0 ? 0 : 1]; _ocP.set(x, y, z); const seg = (a, b, f) => { _ocA.subVectors(b, a); const l = _ocA.length(), t = (_ocP.x - a.x) * _ocA.x / l + (_ocP.y - a.y) * _ocA.y / l + (_ocP.z - a.z) * _ocA.z / l; if (t < l * f) return false; const d2 = _ocP.distanceToSquared(a) - t * t; return d2 < 0.0055; }; return seg(R.S, R.E, 0.55) || seg(R.E, R.W, -0.1); }
+function ownOnArm(x, y, z, sex = me.H.sex) { const R = HU_REST[sex].arm[x < 0 ? 0 : 1]; _ocP.set(x, y, z); const seg = (a, b, f) => { _ocA.subVectors(b, a); const l = _ocA.length(), t = (_ocP.x - a.x) * _ocA.x / l + (_ocP.y - a.y) * _ocA.y / l + (_ocP.z - a.z) * _ocA.z / l; if (t < l * f) return false; const d2 = _ocP.distanceToSquared(a) - t * t; return d2 < 0.0055; }; return seg(R.S, R.E, 0.55) || seg(R.E, R.W, -0.1); }
 function ownCut(g, m0) { let c = OWN_CUT.get(g); if (c === undefined) { const I = g.index, P = g.attributes.position, M = me.M || {}; if (!I || !P) c = [Infinity, Infinity]; else if (m0 === M.hair || m0 === M.hairSoft || m0 === M.fur) c = [0, 0]; else { const a = I.array, m = I.count, skin = m0 === M.body || m0 === M.hand, A = [], B = [], C = [];
       for (let i = 0; i < m; i += 3) { const v = [a[i], a[i + 1], a[i + 2]], y = Math.max(P.getY(v[0]), P.getY(v[1]), P.getY(v[2])); (y >= OWN_NECK + 0.02 ? C : skin && v.every(q => ownOnArm(P.getX(q), P.getY(q), P.getZ(q))) ? B : A).push(v[0], v[1], v[2]); }
       if (A.length < m) { a.set(A, 0); a.set(B, A.length); a.set(C, A.length + B.length); I.needsUpdate = true; } c = [A.length, A.length + B.length]; } OWN_CUT.set(g, c); } return c[ownArms ? 0 : 1]; }
+/* (Update 34) the same for a friend at the wheel, and for whoever drives in a film: seen from the next seat their forearms had a seam across them, half-way up, where the arm of the body met the one that ends in the fine hand */
+const ONE_CUT = new WeakMap();
+function oneCut(g, sex) { let c = ONE_CUT.get(g); if (c === undefined) { const I = g.index, P = g.attributes.position; if (!I || !P) c = Infinity; else { const a = I.array, m = I.count, A = [], B = []; for (let i = 0; i < m; i += 3) { const v = [a[i], a[i + 1], a[i + 2]]; (v.every(q => ownOnArm(P.getX(q), P.getY(q), P.getZ(q), sex)) ? B : A).push(v[0], v[1], v[2]); } if (B.length) { a.set(A, 0); a.set(B, A.length); I.needsUpdate = true; } c = A.length; } ONE_CUT.set(g, c); } return c; }
+function oneArms(s) { const m = s.H && s.H.meshes.body; if (!m) return false; if (m._one !== s) { m._one = s; m.onBeforeRender = function (r, sc, cam, g) { if (cam === camera && nowSec - (s.oneT ?? -9) < 0.15) g.setDrawRange(0, oneCut(g, s.H.sex)); ownDraw.call(this, r); }; m.onAfterRender = ownAfter; } s.oneT = nowSec; return true; }
 function ownBefore(r, sc, cam, g, mat) { if (cam === camera && (ownPart || bodyShadowOnly)) g.setDrawRange(0, bodyShadowOnly ? 0 : ownCut(g, mat)); if (this.isSkinnedMesh) ownDraw.call(this, r); }
 function ownAfter(r, sc, cam, g) { g.setDrawRange(0, Infinity); }
 /* Who your body shadows for. In three.js the shadow pass filters objects by the *viewing* camera's layers, not
@@ -15085,7 +15111,7 @@ function setupSelfShadowLights() {
     for (let P = Object.getPrototypeOf(sh); P && P !== Object.prototype; P = Object.getPrototypeOf(P)) {
       if (!Object.prototype.hasOwnProperty.call(P, 'updateMatrices') || P.__bodyCast) continue;
       const f = P.updateMatrices; P.__bodyCast = true;
-      P.updateMatrices = function (light, vi) { const lamp = !!light.isPointLight && !BDY.no; setBodyCast(light !== flashlight && !lamp); bodyMute(lamp); return f.call(this, light, vi); };   // (Update 22: always yes, whatever you hold in your hand; from lamps by 01d_bodyshade.js)
+      P.updateMatrices = function (light, vi) { setBodyCast(light !== flashlight); bodyMute(false); return f.call(this, light, vi); };   // (Update 22: always yes, whatever you hold in your hand. Update 34: into the pictures of the two nearest lamps as well. A person made of eleven rods stood in for you there, and it looked like it)
     }
   });
   selfShadowLights = n; selfShadowOn = true;
@@ -15705,35 +15731,100 @@ function animateHands(dt) {
 /* ================= THE HEART AND THE BREATH (Update 23) =================
    exertion   goes up in the first ten seconds of a run, and comes down when you stand. It was all there was
    tired      grows only while the heart stays fast, over a minute and more, and goes away much more slowly than it came. It makes the heart climb higher, come down later, the run a little slower,
-              the breath louder and rougher, and now and then it pushes a sound out of you
-   the mouth  one person has one mouth: a breath in, a breath out, one after the other, and nothing on top of anything. All of it is the same man or the same woman (tools/breathvoice.py): ten breaths in and
-              ten out, put together anew each time; the grunts of somebody who has run too far, of somebody who is hurt and walks on, of somebody who is afraid; and a cry when you are hit
+              the breath louder and rougher, and it pushes a sound out of you
+   the lungs  (Update 34) what drives the breath is no longer the heart but the air you owe. Legs that run want more air than you can take in; what is missing is written down (`debt`), and has to be breathed back afterwards, standing still:
+              that is why one pants on after a run, and why a second run after a short rest is so much worse than the first. Out of the want, the debt and the fear comes one number, the drive, and out of that everything else:
+              how often, how deep, how long in against how long out, the pause before the next one, through the nose or the mouth, how wide the throat is, how much voice is in it
+   the mouth  one person has one mouth: a breath in, a breath out, one after the other, and nothing on top of anything. The takes there were before were drawn out and pressed together to fit the heart, and that is what one
+              heard: a tape at the wrong speed, and each time somebody else. Now it is air: a few seconds of it, blown through the resonances of this one man's or woman's throat, worked out once and then only opened and shut
+              like a tap. A breath may be as long as it likes and it stays the same throat. The resonances are those of the recorded cries (measured), so that whoever pants is also whoever is hit
    too fast   a heart above 178 for ten seconds: HIGH BPM. If it goes on, it begins to cost you health, a little at a time, and never the last third of it. Stand still. Hide. Breathe */
-const HEART = { tired: 0, hot: 0, warn: false, ache: 0, run: false, moving: false, T: 4, ph: 0, fear0: 0, gaspAt: -99, seat: 0 };
-const VOICE_N = { mIn: 6, mOut: 6, fIn: 4, fOut: 5 };   // (that many at the speed they were breathed; after them the same ones drawn out)
-class Mouth {
-  constructor() { this.busy = 0; this.since = 0; this.groan = 0; this.last = {}; }
-  pick(k, a, b) { let i = a + Math.floor(Math.random() * (b - a)); if (i === this.last[k] && b - a > 1) i = a + (i - a + 1 + Math.floor(Math.random() * (b - a - 1))) % (b - a); this.last[k] = i; return i; }
-  // one of the sounds a mouth makes. o: pos for somebody else's
-  say(her, k, take, o) { const key = (her ? 'f' : 'm') + k, pos = o.pos || null; return playS(key, { take, pos, gain: (pos ? 3.2 : 1) * o.gain, rate: o.rate || 1, jit: 0.025, at: o.at || 0, fout: 0.06, wet: pos ? 0.10 : 0.02, ref: 0.9, rolloff: 1.4, bus: 'sfx', lp: o.lp }); }
-  /* one breath, in and out, T seconds long. how: tired 0..1, pant 0..1, hurt 0..1, fear 0..1 */
-  breath(her, T, how, gain, pos = null) {
-    const now = actx.currentTime; if (now < this.busy) return 'busy'; this.since++; this.groan++; const g = her ? 'f' : 'm', nI = VOICE_N[g + 'In'], nO = VOICE_N[g + 'Out'], len = k => { const b = SNDBANK[k]; return i => b[0].t[Math.min(i, b[0].t.length - 1)][1]; }, r = Math.random();
-    // afraid, and not from running: the breath catches
-    if (how.fear > 0.42 && how.pant < 0.62 && this.since > 2 && r < 0.18 + how.fear * 0.3) { this.since = 0; const q = this.pick('Fear', how.fear > 0.62 ? 0 : 4, 7), h = this.say(her, 'Fear', q, { gain: gain * (q < 4 ? 1.25 : 1.05), pos }); if (h) this.busy = h.at + h.dur + 0.12; return 'fear'; }
-    const slow = T > 2.1, i = slow ? this.pick('In', nI, nI + 4) : this.pick('In', 0, nI), ri = Math.max(0.86, Math.min(1.18, len(g + 'In')(i) / (T * 0.36))), a = this.say(her, 'In', i, { gain: gain * (0.62 + 0.25 * how.pant), rate: ri, pos }); if (!a) return 'none';
-    const at = Math.max(a.dur * 0.94, T * 0.40); let kind = 'breath', b = null;
-    if (how.hurt > 0.42 && this.groan > 4 && r < 0.10 + how.hurt * 0.22) { this.groan = this.since = 0; kind = 'groan'; b = this.say(her, 'Groan', this.pick('Groan', 0, 3), { at, gain: gain * 1.15, pos }); }
-    else if (how.tired > 0.3 && how.pant > 0.5 && this.since > (how.tired > 0.75 ? 1 : 2) && r < how.tired * 0.52) { this.since = 0; kind = 'grunt'; const L = how.tired > 0.65 ? [0, 6] : [[0, 3, 5], 0]; b = this.say(her, 'Gr', Array.isArray(L[0]) ? L[0][this.pick('Gr3', 0, 3)] : this.pick('Gr', 0, 6), { at, gain: gain * (1.0 + 0.25 * how.tired), rate: 0.97 + 0.06 * how.pant, pos }); }
-    else { const j = slow ? this.pick('Out', nO, nO + 4) : this.pick('Out', 0, nO); b = this.say(her, 'Out', j, { at, gain, rate: Math.max(0.86, Math.min(1.2, len(g + 'Out')(j) / (T * 0.54))), pos }); }
-    this.busy = (b ? b.at + b.dur : a.at + a.dur) - 0.05; return kind; }
-  // the cry comes at once, whatever the breath was doing; the breath goes on after it
-  cry(her, k, take, gain, pos) { const h = this.say(her, k, take, { gain, pos }); if (h) { this.busy = h.at + h.dur + 0.1; this.since = 0; } return h; }
+const HEART = { tired: 0, hot: 0, warn: false, ache: 0, run: false, moving: false, T: 4, ph: 0, fear0: 0, gaspAt: -99, seat: 0, pant: 0, L: null };
+/* a throat: [Hz, how wide, how loud in dB] of each resonance, for the air on its way in (lips and teeth: bright), on its way out (the whole throat: dark), through the nose, and for the voice */
+const THROAT = {
+  m: { f0: 122, in: [[480, 150, -5], [1050, 500, -12], [1720, 260, 0], [2750, 420, -8], [3600, 500, -9], [5500, 1300, -13]], out: [[330, 200, 1], [500, 170, 0], [980, 400, -11], [1700, 240, -3], [2800, 380, -15], [3600, 480, -15], [5500, 1300, -21]],
+    nose: [[270, 160, -5], [900, 500, -8], [1720, 500, -3], [2750, 700, -7], [4300, 1400, -13]], voice: [[490, 110, 0], [1000, 170, -5], [1700, 200, -7], [2800, 300, -17], [3600, 380, -19]] },
+  f: { f0: 212, in: [[420, 170, -7], [790, 200, -5], [1400, 300, -4], [1850, 280, 0], [3150, 600, -5], [3900, 420, -3], [5500, 1300, -9]], out: [[390, 190, -3], [780, 210, 0], [1400, 260, -1], [1850, 260, -4], [3100, 450, -14], [3900, 330, -11], [5500, 1200, -19]],
+    nose: [[300, 180, -7], [1050, 500, -7], [1850, 550, -2], [3200, 800, -6], [4600, 1500, -11]], voice: [[600, 130, 0], [1180, 200, -4], [1850, 240, -8], [3100, 340, -16], [3900, 400, -16]] } };
+/* one person's throat. `who`: a name, or anything that stays the same: from it, once, how long the throat is (three percent more or less) and how deep the voice */
+class Throat {
+  constructor(her, who) { const r = mulberry32([...String(who)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)); this.her = her; this.r = r; this.k = 1 + (r() * 2 - 1) * 0.032; this.f0 = THROAT[her ? 'f' : 'm'].f0 * (1 + (r() * 2 - 1) * 0.07); this.B = {}; this.SR = WEAK ? 22050 : 32000; }
+  // resonances side by side, as in a real mouth, every second one the other way round. x: what goes in; `turn`: it goes round for ever (then the end runs into the beginning)
+  tract(x, R, turn) { const n = x.length, y = new Float32Array(n), SR = this.SR, pre = turn ? Math.min(n, 3000) : 0; R.forEach(([hz, bw, dB], q) => { const f = Math.min(hz * this.k, SR * 0.45), p = Math.exp(-Math.PI * bw / SR), a = 2 * p * Math.cos(2 * Math.PI * f / SR), b = -p * p, g = Math.pow(10, dB / 20) * (1 - p) * (q & 1 ? -1 : 1); let y1 = 0, y2 = 0, x2 = 0, x1 = 0; for (let i = -pre; i < n; i++) { const v = x[i < 0 ? n + i : i], o = v - x2 + a * y1 + b * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; if (i >= 0) y[i] += o * g; } }); return y; }
+  buf(y, rms) { let e = 0; for (const v of y) e += v * v; let g = rms / Math.sqrt(e / y.length + 1e-12), pk = 0; for (const v of y) pk = Math.max(pk, Math.abs(v)); g = Math.min(g, 0.95 / (pk + 1e-9)); for (let i = 0; i < y.length; i++) y[i] *= g; const b = actx.createBuffer(1, y.length, this.SR); b.copyToChannel(y, 0); return b; }
+  // three seconds of moving air that has no end. It is not even: it flutters a little, quickly and slowly, as air does that has to go round corners
+  air(k) { if (this.B[k]) return this.B[k]; const n = Math.round(this.SR * (WEAK ? 2 : 3.1)), x = new Float32Array(n), r = this.r, m = 23, w = Array.from({ length: m }, () => 0.86 + r() * 0.28), m2 = 90, w2 = Array.from({ length: m2 }, () => 0.9 + r() * 0.2), at = (W, u) => { const i = Math.floor(u), f = u - i, s = f * f * (3 - 2 * f); return W[i % W.length] * (1 - s) + W[(i + 1) % W.length] * s; }; for (let i = 0; i < n; i++) x[i] = (r() + r() - 1) * at(w, i / n * m) * at(w2, i / n * m2); return (this.B[k] = this.buf(this.tract(x, THROAT[this.her ? 'f' : 'm'][k], true), 0.16)); }
+  /* the voice in a breath out: the cords, not quite closed, pushed by air that has to get out. i: which of them; 0 to 3 only colour a hard breath ("hah"), 4 to 7 are what is pressed out of somebody who cannot any more ("hnh", "ugh") */
+  voice(i) { const K = 'v' + i; if (this.B[K]) return this.B[K]; const SR = this.SR, r = mulberry32(977 + i * 131), hard = i > 3, len = hard ? 0.42 + r() * 0.24 : 0.30 + r() * 0.16, n = Math.round(len * SR), x = new Float32Array(n), up = hard ? 1.10 + r() * 0.16 : 1.0 + r() * 0.06, dn = hard ? 0.70 + r() * 0.10 : 0.80 + r() * 0.08, open = hard ? 0.50 : 0.72, hold = hard ? 0.18 + r() * 0.12 : 0.05; let ph = 0, j = 0, am = 1, was = 0;
+    for (let q = 0; q < n; q++) { const u = q / n, f = this.f0 * (u < hold ? 0.94 + (up - 0.94) * u / hold : up + (dn - up) * Math.pow((u - hold) / (1 - hold), 0.8)); if (q % 64 === 0) j = j * 0.9 + (r() - 0.5) * 0.02; ph += f * (1 + j) / SR; if (ph >= 1) { ph -= 1; am = 1 - r() * (0.12 + 0.5 * Math.max(0, u - 0.6)); }   /* (no two pulses are alike, and towards the end some hardly come) */
+      const g = (ph < open ? Math.pow(Math.sin(Math.PI * Math.pow(ph / open, 1.4)), 2) : 0) * am, d = g - was; was = g; const a = Math.min(1, u / (hard ? 0.035 : 0.12)), z = Math.pow(1 - u, hard ? 0.9 : 1.5); x[q] = (d * SR / 2600 + (r() + r() - 1) * (hard ? 0.10 : 0.16) * (0.35 + g)) * a * z; }
+    return (this.B[K] = this.buf(this.tract(x, THROAT[this.her ? 'f' : 'm'].voice, false), hard ? 0.16 : 0.12)); }
+  // worked out ahead, one piece at a time (a few thousandths of a second each), so that the first breath costs nothing
+  ready() { const L = WEAK ? ['nose', 'in', 'out'] : ['nose', 'in', 'out', 0, 1, 2, 3, 4, 5, 6, 7]; for (const k of L) if (!this.B[typeof k === 'number' ? 'v' + k : k]) { if (typeof k === 'number') this.voice(k); else this.air(k); return false; } return true; }
 }
-const MY_MOUTH = new Mouth();
-const breathGain = (pant, tired) => pant < 0.14 ? 0 : 0.014 + 0.105 * Math.pow((pant - 0.14) / 0.86, 1.35) + 0.05 * tired * pant;
+const THROATS = new Map();   // (whoever has been heard tonight. More than eight: the oldest is forgotten)
+function throatOf(her, who) { const k = (her ? 'f' : 'm') + who; let V = THROATS.get(k); if (!V) { if (THROATS.size > 7) THROATS.delete(THROATS.keys().next().value); THROATS.set(k, V = new Throat(her, who)); } return V; }
+const myName = () => cleanName(LOOK.name || '') || 'me';
+/* How much air somebody needs, and how much they owe. o: run, walk (0..1), fear, bpm (your own; the others' is guessed), hurt. -> drive, 0 asleep .. 1 can't any more */
+class Lungs {
+  constructor() { this.o2 = 0.1; this.debt = 0; this.drive = 0; this.peak = 0; this.sick = 0; }
+  step(dt, o) { const want = o.run ? 1 : 0.1 + 0.24 * (o.walk || 0), can = 0.84; this.o2 += (Math.min(want, can) - this.o2) * Math.min(1, dt / (want > this.o2 ? 13 : 16)); const lack = want - this.o2;   /* (the lungs take a quarter of a minute to get going: that is the first debt) */
+    this.debt = Math.max(0, Math.min(1, this.debt + dt * (o.run ? lack * 0.044 : -(0.013 + 0.020 * this.debt) * (o.walk > 0.5 ? 0.55 : 1)))); const heart = o.bpm ? smoothstep(150, 196, o.bpm) : this.debt * 0.6;
+    const to = Math.max(0, Math.min(1, 0.62 * smoothstep(0.1, 0.9, this.o2) + 0.52 * this.debt + 0.14 * heart + 0.10 * (o.hurt || 0) - 0.02)); this.drive += (to - this.drive) * Math.min(1, dt / (to > this.drive ? 2.2 : 3.5)); this.peak = Math.max(this.drive, this.peak - dt / 70); return this.drive; } }
+class Mouth {
+  constructor(who) { this.who = who; this.busy = 0; this.since = 0; this.groan = 0; this.last = {}; this.now = null; this.L = new Lungs(); this.t = 0; this.T = 0; this.Ti = 1; this.n = 0; this.gulp = 0; }
+  pick(k, a, b) { let i = a + Math.floor(Math.random() * (b - a)); if (i === this.last[k] && b - a > 1) i = a + (i - a + 1 + Math.floor(Math.random() * (b - a - 1))) % (b - a); this.last[k] = i; return i; }
+  voice(her) { return throatOf(!!her, this.who || myName()); }
+  // one of the recorded cries, at the size of this throat and never at any other
+  say(her, k, take, o) { const pos = o.pos || null; return playS((her ? 'f' : 'm') + k, { take, pos, gain: (pos ? 3.2 : 1) * o.gain, rate: this.voice(her).k, jit: 0.008, at: o.at || 0, fout: 0.06, wet: pos ? 0.10 : 0.02, ref: 0.9, rolloff: 1.4, bus: 'sfx' }); }
+  // everything that is still sounding of this mouth, shut (somebody is hit, jumps, is frightened)
+  hush(t = 0.05) { const N = this.now, q = actx.currentTime; this.now = null; if (!N || N.end < q) return; try { N.g.gain.cancelScheduledValues(q); N.g.gain.setTargetAtTime(0.0001, q, t / 3); N.src.forEach(s => s.stop(q + t * 2)); } catch (e) {} }
+  // the tap everything of one breath runs through: where it is, how loud
+  open(gain, pos) { const g = actx.createGain(); g.gain.value = (pos ? 3.2 : 1) * gain; routeOut(g, { pos, wet: pos ? 0.10 : 0.02, ref: 0.9, rolloff: 1.4, bus: 'sfx' }); return (this.now = { g, src: [], end: 0, left: 0 }); }
+  done(N, s, end) { N.src.push(s); N.left++; N.end = Math.max(N.end, end); s.onended = () => { try { s.disconnect(); } catch (e) {} if (--N.left <= 0) try { N.g.disconnect(); } catch (e) {} }; }
+  /* a piece of air: k in, out or nose; from `at`, `len` long, shaped by f(0..1); the throat opens from lo to hi (Hz) and shuts again */
+  puff(N, V, k, at, len, vol, f, lo, hi) { const b = V.air(k), s = actx.createBufferSource(), g = actx.createGain(), C = new Float32Array(WEAK ? 24 : 48); for (let i = 0; i < C.length; i++) C[i] = Math.max(0, vol * f(i / (C.length - 1))); C[0] = C[C.length - 1] = 0; s.buffer = b; s.loop = true; s.playbackRate.value = 1 + (Math.random() - 0.5) * 0.02; let n = s; if (!WEAK && lo) { const q = filt('lowpass', lo, 0.4), F = q.frequency; F.setValueAtTime(lo, at); F.linearRampToValueAtTime(hi, at + len * (k === 'out' ? 0.10 : 0.55)); F.linearRampToValueAtTime(k === 'out' ? lo : hi * 0.8, at + len); n.connect(q); n = q; } g.gain.value = 0; g.gain.setValueCurveAtTime(C, at, len); n.connect(g); g.connect(N.g); s.start(at, Math.random() * b.duration); s.stop(at + len + 0.02); this.done(N, s, at + len); }
+  hum(N, V, i, at, vol) { const b = V.voice(i), s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; s.playbackRate.value = 1 + (Math.random() - 0.5) * 0.03; g.gain.value = vol; s.connect(g); g.connect(N.g); s.start(at); this.done(N, s, at + b.duration); return b.duration; }
+  // the throat is dry: it swallows, two small wet knocks far down
+  swallow(N, V, at, vol) { [[0, 0.050, 520], [0.11, 0.035, 1100]].forEach(([d, l, hz]) => this.puff(N, V, 'out', at + d, l, vol, u => Math.sin(Math.PI * Math.sqrt(u)), hz, hz * 1.5)); }
+  /* one breath, in and out. T: how long in all (s); how: drive 0..1 (or pant, from whoever still says it like that), tired, hurt, fear 0..1. -> what kind it was */
+  breath(her, T, how, gain, pos = null) {
+    const now = actx.currentTime; if (now < this.busy - 0.4) return 'busy'; const V = this.voice(her), d = how.drive ?? how.pant ?? 0.5, fear = how.fear || 0, r = Math.random(), at0 = Math.max(now + 0.012, this.busy), N = this.open(gain, pos); let kind = 'breath', Ti = T * (0.40 + 0.06 * d), Te = T - Ti, rest = 0; this.since++; this.groan++;
+    if (d < 0.5) { rest = T * 0.30 * (1 - d * 2) * (0.7 + Math.random() * 0.5); Ti -= rest * 0.35; Te -= rest * 0.65; }   // (at rest the air goes out by itself, and for a moment nothing happens at all)
+    const mouth = d > 0.30 || fear > 0.5 && d > 0.1, scared = fear > 0.42 && d < 0.55 && this.since > 1 && r < 0.35 + fear * 0.45, wide = 3800 + 5200 * d; let at = at0;
+    // --- in
+    if (scared) { kind = 'fear'; this.since = 0; const a = 0.16 + Math.random() * 0.06, b = 0.34 + Math.random() * 0.12, v = 0.62 + 0.4 * fear; this.puff(N, V, 'in', at, a, v * 0.8, u => Math.pow(Math.sin(Math.PI * Math.pow(u, 1.3)), 0.8), 3000, 7000); at += a + 0.05; this.puff(N, V, 'in', at, b, v, u => Math.pow(Math.sin(Math.PI * Math.pow(u, 1.6)), 0.7), 3200, 8000); at += b + 0.25 + (0.35 + Math.random() * 0.5) * fear; }   // twice, short, and held
+    else { const p = 1.0 + 0.9 * d; this.puff(N, V, mouth ? 'in' : 'nose', at, Ti, (mouth ? 0.46 : 0.70) + 0.31 * d, u => Math.pow(Math.sin(Math.PI * Math.pow(u, p)), 0.75 - 0.2 * d) * (0.8 + 0.2 * u), wide * 0.6, wide); at += Ti * (d > 0.6 ? 0.985 : 1.02); }
+    // --- out
+    const hard = d > 0.72 || how.tired > 0.35 && d > 0.55, press = hard && this.since > 1 && r < 0.20 + 0.40 * smoothstep(0.7, 1, d) + 0.2 * (how.tired || 0), sore = !press && (how.hurt || 0) > 0.42 && this.groan > 4 && r < 0.10 + how.hurt * 0.22;
+    if (scared) { const L = Math.max(0.7, Te * 0.9), w = 6 + Math.random() * 2, p0 = Math.random() * 6; this.puff(N, V, 'out', at, L, 0.72, u => Math.min(1, u / 0.08) * Math.pow(1 - u, 0.9) * (0.62 + 0.38 * Math.sin(p0 + u * L * w * 6.283)), 2200, 5200); at += L; }   // and it shakes on its way out
+    else if (press || sore) { kind = press ? 'grunt' : 'groan'; this.since = 0; if (sore) this.groan = 0; const L = Math.max(Te, 0.5), v = press ? 0.75 + 0.5 * d : 0.95; if (WEAK) { const h = this.say(her, press ? 'Gr' : 'Groan', this.pick('Gr', 0, press ? 6 : 3), { at: at - now, gain: gain * v, pos }); this.puff(N, V, 'out', at, h ? h.dur : L, h ? 0.35 : 1, u => Math.min(1, u / 0.06) * Math.pow(1 - u, 1.2)); at += h ? h.dur : L; } else {
+      // the cords shut for a blink, the air piles up behind them, and then it all comes: voice first, and the rest of the air after it
+      const l = this.hum(N, V, this.pick('V', 4, 8), at + 0.02, v), l2 = Math.max(L, l + 0.08); this.puff(N, V, 'out', at + 0.03, l2 - 0.03, 0.55 + 0.35 * d, u => Math.min(1, u / 0.22) * Math.pow(1 - u, 1.1), wide * 0.5, wide * 0.8); at += l2; } }
+    else { const slow = 1.6 - 0.75 * d; this.puff(N, V, mouth && d > 0.2 ? 'out' : 'nose', at, Te, (mouth ? 0.62 : 0.6) + 0.42 * d, u => Math.min(1, u / (0.20 - 0.13 * d)) * Math.pow(1 - u, slow), wide * 0.42, wide * 0.85); if (!WEAK && d > 0.48 && r < 0.75) this.hum(N, V, this.pick('H', 0, 4), at + 0.015, 0.75 * smoothstep(0.45, 0.95, d)); at += Te; }
+    // --- getting it back: the mouth is dry, now and then it swallows, and the next one comes a little late and deep
+    if (!scared && how.back && d > 0.22 && d < 0.62 && ++this.gulp > 4 + Math.random() * 5) { this.gulp = 0; kind = 'gulp'; this.swallow(N, V, at + 0.06, 0.55); rest = Math.max(rest, 0.36); }
+    this.busy = at + rest; this.Ti = Ti; this.T = this.busy - at0; return kind; }
+  /* the breath that goes on by itself: every picture. o: her, run, walk, fear, bpm, hurt, tired, gain (how loud, all in all), pos, step ([steps a second, how far into this one]), still: nothing is to be heard, the air is counted all the same */
+  live(dt, o) { const d = this.L.step(dt, o), fear = Math.max(0, (o.fear || 0) - 0.25) / 0.75; this.t += dt; if (o.run && this.T - this.t > 1.1 && (!this.now || this.now.end < actx.currentTime)) { this.T = this.t + 0.5; this.busy = 0; }   /* (you start to run: the long pause of somebody who stands about is over) */ if (this.t < this.T) return null; this.t = Math.min(dt, this.t - this.T); this.n++;
+    // fourteen in a minute asleep on your feet, thirty at a steady run, close to fifty when there is nothing left
+    let rate = 13.5 + 20 * smoothstep(0.05, 0.62, d) + 15 * smoothstep(0.58, 1, d); if (d < 0.5) rate += (26 - rate) * fear * 0.85; let T = 60 / rate * (0.94 + Math.random() * 0.12); if (o.back && d < 0.3 && d > 0.12 && Math.random() < 0.10) T *= 1.45;   // (and once it is nearly over, a sigh)
+    // running, the breath falls in with the feet: so many steps in, so many out
+    if (o.step && o.run && o.step[0] > 1.5) { const [c, f] = o.step, n = Math.max(3, Math.round(T * c + f)); T = (n - f) / c; }
+    this.T = T; this.Ti = T * 0.43; const e = Math.max(d, fear * 0.5); if (o.still || e < 0.10) return null; const g = o.gain * breathGain(e, d), k = this.breath(o.her, T, { drive: d, tired: o.tired || 0, hurt: o.hurt || 0, fear: o.fear || 0, back: !o.run && this.L.peak > d + 0.12 }, g, o.pos || null); return k; }
+  // a breath is a wave: -> how far through it, 0 at the bottom, 1/2 with the lungs full
+  phase() { const u = Math.min(1, this.t / Math.max(0.1, this.T)), i = Math.min(0.9, this.Ti / Math.max(0.1, this.T)); return u < i ? u / i * 0.5 : 0.5 + (u - i) / (1 - i) * 0.5; }
+  // the cry comes at once, whatever the breath was doing; the breath goes on after it
+  cry(her, k, take, gain, pos) { this.hush(); const h = this.say(her, k, take, { gain, pos }); if (h) { this.busy = h.at + h.dur + 0.1; this.since = 0; this.t = 0; this.T = h.dur + 0.15; this.Ti = 0.1; } return h; }
+  /* the air goes in all at once, stays there, and comes out shaking */
+  gasp(her, gain, pos) { this.hush(); const V = this.voice(her), t = Math.max(actx.currentTime + 0.01, 0), N = this.open(gain, pos), a = 0.34 + Math.random() * 0.08, hold = 0.45 + Math.random() * 0.4, L = 1.0 + Math.random() * 0.3, p0 = Math.random() * 6; this.puff(N, V, 'in', t, a, 1.25, u => Math.pow(u, 1.5) * Math.min(1, (1 - u) / 0.10), 3200, 9500); this.puff(N, V, 'out', t + a + hold, L, 0.55, u => Math.min(1, u / 0.1) * Math.pow(1 - u, 0.9) * (0.62 + 0.38 * Math.sin(p0 + u * L * 42)), 2200, 5000); this.busy = t + a + hold + L + 0.1; this.since = 0; this.t = 0; this.T = a + hold + L + 0.1; this.Ti = a; return { at: t, dur: a + hold + L }; }
+  // the short push of air when you leave the ground
+  huff(her, gain, pos) { this.hush(); const V = this.voice(her), t = actx.currentTime + 0.008, N = this.open(gain, pos); this.puff(N, V, 'out', t, 0.24, 1, u => Math.min(1, u / 0.08) * Math.pow(1 - u, 1.4), 2600, 6500); if (!WEAK && this.L.drive > 0.45) this.hum(N, V, this.pick('H', 0, 4), t, 0.5); this.busy = t + 0.26; this.t = 0; this.T = 0.3; this.Ti = 0.02; return 'huff'; }
+}
+const MY_MOUTH = new Mouth(null);   // (null: whoever you are: your name, your look)
+const breathGain = (d, hard) => 0.010 + 0.118 * Math.pow(Math.max(0, d - 0.08) / 0.92, 1.25) + 0.05 * hard * hard;
 function heartBeat(dt) { // every frame, on foot and in the car
-  const H = HEART, seated = !!inCar, run = H.run && !seated && !cutsceneActive; H.run = false; const hpLoss = 1 - Math.max(0, playerHealth) / 100, rest = seated ? 0.055 : H.moving ? 0.025 : 0.045; H.moving = false;
+  const H = HEART, seated = !!inCar, run = H.run && !seated && !cutsceneActive, walk = H.moving && !seated ? 1 : 0; H.run = false; const hpLoss = 1 - Math.max(0, playerHealth) / 100, rest = seated ? 0.055 : H.moving ? 0.025 : 0.045; H.moving = false;
   exertion = Math.max(0, Math.min(1, exertion + (run ? dt * 0.08 : -dt * rest * (1 - 0.55 * H.tired))));
   const load = Math.max(0, Math.min(1, (heartRate - 126) / 58)); H.tired = Math.max(0, Math.min(1, H.tired + dt * (load > 0 && (run || fearShake > 0.4) ? load / 58 : -(heartRate < 118 ? 1 : 0.45) / (seated ? 80 : 105))));
   const want = Math.min(208, 66 + exertion * 88 + fearShake * 48 + hpLoss * 28 + (run ? 10 : 0) + H.tired * 27); heartRate += (want - heartRate) * Math.min(1, dt * (want > heartRate ? 0.55 : 0.115 * (1 - 0.6 * H.tired)));
@@ -15741,22 +15832,28 @@ function heartBeat(dt) { // every frame, on foot and in the car
   // too fast for too long
   H.hot = heartRate >= 178 ? Math.min(24, H.hot + dt) : Math.max(0, H.hot - dt * (heartRate < 160 ? 3 : 1)); const was = H.warn; H.warn = H.hot > 10; if (H.warn && !was) { sfxHeartbeat(1.1); if (!H.told || nowSec - H.told > 240) { H.told = nowSec; subtitle('My heart. I have to slow down.', 4); } }
   if (H.hot > 20 && playerHealth > 34 && !cutsceneActive) { H.ache += dt; if (H.ache > 3) { H.ache = 0; playerHealth = Math.max(34, playerHealth - 1); lastHurtTime = nowSec; updateHealthDisplay(); camShake = Math.max(camShake, 0.05); if (Math.random() < 0.3) MY_MOUTH.groan = 9; } } else H.ache = 0;
-  // the breath itself
-  const pant = Math.max(0, Math.min(1, (heartRate - 78) / 92)), f = Math.max(0, fearShake - 0.25) / 0.75; H.pant = pant; H.T = 4.3 - 3.2 * Math.pow(Math.min(1, pant + 0.12 * H.tired), 0.72); if (f > 0.3 && exertion < 0.4) H.T = Math.min(H.T, 2.9 - 1.1 * f);
-  breathT += dt / H.T * Math.PI * 2; const k = Math.floor(breathT / (Math.PI * 2)); if (k !== H.ph) { H.ph = k; const g = breathGain(Math.max(pant, f * 0.55), H.tired); if (g > 0 && !cutsceneActive) H.kind = MY_MOUTH.breath(isHer(), H.T, { tired: H.tired, pant, hurt: hpLoss, fear: fearShake }, g * (seated ? 0.8 : 1)); }
+  // the breath itself. (H.pant: what the camera, the hands and the others see of it)
+  const M = MY_MOUTH, L = M.L, her = isHer(); const V = M.voice(her); if (V !== H.who) { H.who = V; H.set = 0; } if (H.set !== true && (H.set = (H.set || 0) - dt) <= 0) H.set = V.ready() || 0.2;   // (one piece of the throat five times a second, until all of it is there)
+ 
+  const c = run ? (walkCycle - (H.wc ?? walkCycle)) / Math.PI / Math.max(dt, 1e-3) : 0; H.wc = walkCycle; H.cad = (H.cad || 0) + ((c > 0 && c < 6 ? c : 0) - (H.cad || 0)) * Math.min(1, dt * 3); const s = walkCycle / Math.PI;
+  const kind = M.live(dt, { her, run, walk, fear: fearShake, bpm: heartRate, hurt: hpLoss, tired: H.tired, gain: seated ? 0.8 : 1, step: [H.cad, s - Math.floor(s)], still: cutsceneActive }); if (kind) H.kind = kind;
+  H.pant = Math.max(0, Math.min(1, L.drive * 0.8 + 0.2 * Math.max(0, (heartRate - 78) / 92))); H.T = M.T; { const k = M.phase(); let q = (M.n + k) * Math.PI * 2 - Math.PI / 2 + 0.5 - breathT; q -= Math.floor(q / (Math.PI * 2)) * Math.PI * 2; if (q > Math.PI * 1.7) q = 0; breathT += q * Math.min(1, dt * 12); }   // (the picture rises while the air goes in: 05_player.js)
   // a fright: the air goes in, and stays there
   const jump = fearShake - H.fear0; H.fear0 += (fearShake - H.fear0) * Math.min(1, dt * 1.6); if (jump > 0.34 && nowSec - H.gaspAt > 14 && !cutsceneActive) { H.gaspAt = nowSec; sfxGasp(Math.min(1, 0.6 + jump)); } }
 // what is left of your speed when you have run too long
 const tiredPace = () => 1 - 0.11 * smoothstep(0.5, 1, HEART.tired);
-function heartRest() { Object.assign(HEART, { tired: 0, hot: 0, warn: false, ache: 0, fear0: 0 }); MY_MOUTH.busy = 0; }
+function heartRest() { Object.assign(HEART, { tired: 0, hot: 0, warn: false, ache: 0, fear0: 0 }); MY_MOUTH.hush(); MY_MOUTH.L = new Lungs(); MY_MOUTH.busy = MY_MOUTH.T = MY_MOUTH.t = 0; }
 
 /* what the rest of the game calls */
-function sfxGasp(k = 1, o = {}) { const her = o.her ?? isHer(), M = o.mouth || MY_MOUTH; return M.cry(her, 'Fear', M.pick('Fear', 0, 4), (o.pos ? 0.5 : 0.17) * k, o.pos || null); }
-function sfxBreath(amount, o = {}) { const her = o.her ?? isHer(), M = o.mouth || new Mouth(); return M.breath(her, 1.5, { tired: 0, pant: 0.5, hurt: 0, fear: o.kind === 'scared' ? 0.9 : 0 }, 0.13 * amount, o.pos || null); }
+const mouthFor = o => o.mouth || (o.pos || o.her !== undefined ? STRANGER : MY_MOUTH), STRANGER = new Mouth('somebody else');   // (a breath at your ear that is not yours: one and the same man, every time)
+function sfxGasp(k = 1, o = {}) { return mouthFor(o).gasp(o.her ?? isHer(), (o.pos ? 0.42 : 0.15) * k, o.pos || null); }
+/* one single breath. Your own runs through your own mouth: what it was doing is cut short, and it goes on from there */
+function sfxBreath(amount, o = {}) { const her = o.her ?? isHer(), M = mouthFor(o), g = 0.13 * amount; if (M === MY_MOUTH && amount < 0.8) return M.huff(her, g, null); if (M === MY_MOUTH || M === STRANGER) { M.hush(); M.busy = 0; } const k = M.breath(her, M === STRANGER ? 2.1 : 1.5, { drive: M === STRANGER ? 0.45 : 0.5, tired: 0, hurt: 0, fear: o.kind === 'scared' ? 0.9 : 0 }, g, o.pos || null); M.t = 0; return k; }
 let lastPain = -9;
-function sfxPain(k = 1, o = {}) { if (nowSec - lastPain < 0.7 && !o.pos) return; if (!o.pos) lastPain = nowSec; const M = o.mouth || (o.pos ? new Mouth() : MY_MOUTH); M.cry(o.her ?? isHer(), 'Hurt', M.pick('Hurt', 0, 6), (o.pos ? 0.8 : 0.32) * Math.min(1.2, 0.5 + k * 0.6), o.pos || null); }
+function sfxPain(k = 1, o = {}) { if (nowSec - lastPain < 0.7 && !o.pos) return; if (!o.pos) lastPain = nowSec; const M = o.mouth || mouthFor(o); M.cry(o.her ?? isHer(), 'Hurt', M.pick('Hurt', 0, 6), (o.pos ? 0.8 : 0.32) * Math.min(1.2, 0.5 + k * 0.6), o.pos || null); }
 function othersBreath(dt) { otherPlayers.forEach(o => { if (!o.model || o.dead) return; const p = o.model.position, v = o.bx === undefined ? 0 : Math.hypot(p.x - o.bx, p.z - o.bz) / Math.max(dt, 0.004); o.bx = p.x; o.bz = p.z; o.bv = (o.bv || 0) + ((v < 9 ? v : 0) - (o.bv || 0)) * Math.min(1, dt * 4); const run = o.bv > 3.4 && !o.inCar; o.ex = Math.max(0, Math.min(1, (o.ex || 0) + (run ? dt * 0.08 : -dt * 0.045 * (1 - 0.5 * (o.tr || 0))))); o.tr = Math.max(0, Math.min(1, (o.tr || 0) + dt * (run && o.ex > 0.6 ? 1 / 60 : -1 / 105)));
-  const her = String(o.lk || '')[0] === 'f', hit = (o.hurt || 0) > (o.hz ?? o.hurt ?? 0) + 0.08; o.hz = o.hurt || 0; if (o.inCar !== inCar || p.distanceToSquared(camera.position) > 64) return; const M = o.mouth = o.mouth || new Mouth(), at = () => p.clone().setY(p.y + 1.6); if (hit) sfxPain(1, { her, pos: at(), mouth: M }); o.bt = (o.bt || 0) - dt; if (o.ex > 0.3 && o.bt <= 0) { const T = 2.5 - 1.3 * o.ex; o.bt = T; M.breath(her, T, { tired: o.tr, pant: o.ex, hurt: Math.min(1, o.hurt || 0), fear: 0 }, 0.05 + 0.09 * o.ex, at()); } }); }
+  const her = String(o.lk || '')[0] === 'f', hit = (o.hurt || 0) > (o.hz ?? o.hurt ?? 0) + 0.08; o.hz = o.hurt || 0; const M = o.mouth = o.mouth || new Mouth(o.nm || o.name || 'friend'), far = o.inCar !== inCar || p.distanceToSquared(camera.position) > 64, at = () => p.clone().setY(p.y + 1.6); M.who = o.nm || M.who; if (hit && !far) sfxPain(1, { her, pos: at(), mouth: M }); if (!far && M.L.drive > 0.12 && M.set !== true && (M.set = (M.set || 0) - dt) <= 0) M.set = M.voice(her).ready() || 0.2;
+  M.live(dt, { her, run, walk: o.bv > 0.8 ? 1 : 0, fear: 0, bpm: 0, hurt: Math.min(1, o.hurt || 0), tired: o.tr, gain: M.L.drive > 0.22 ? 0.8 : 0.0001, pos: far ? null : at(), still: far || M.L.drive < 0.22 }); }); }
 /* ---- 05j_third.js ---- */
 /* ================= THIRD PERSON, AND THE TORCH IN THE HAND (update 14) =================
    The old view stood 4.2 m straight behind you, looked at your back whatever you did with the mouse, went through every wall,
@@ -18009,7 +18106,7 @@ let keyVX = 0, keyVZ = 0;
    Tilted back toward your chest (not down at your lap), the column runs
    forward and down into the dash. About 230 degrees each way, and your hands
    slide round the rim the way people really steer: push-pull. */
-const STEER_WHEEL_TURN = 6.9; // about 1.1 turns each way to full lock: hand over hand
+const STEER_WHEEL_TURN = 4.2; // two thirds of a turn each way to full lock. (Update 34: it was more than a whole turn, and a tap on a key sent the wheel round so fast that the hands did nothing but jump from grip to grip)
 const steeringWheel = new THREE.Group();
 steeringWheel.position.set(DRV_X, 1.232, 0.165); steeringWheel.rotation.x = 0.44;
 const wheelSpin = new THREE.Group(); steeringWheel.add(wheelSpin);
@@ -18085,22 +18182,25 @@ function poseWheelHands(rot) {
     const S = arm.st;
     let a, grip = 0.92, lift = 0;
     if (S.mode === 'hold') {
+      { const o0 = angDiff(S.g + rot, arm.base); if (o0 * vel > 0) S.g -= vel * dt * THREE.MathUtils.smoothstep(Math.abs(o0), 1.0, 1.75); }   // (Update 34: the further round a hand has been carried, the more the rim runs through it. It used to be carried right round, elbow and all, while the other one was in the air)
       a = S.g + rot;
       const off = angDiff(a, arm.base);
       const otherHolds = !other.st || other.st.mode === 'hold';
       S.idleT = Math.abs(vel) < 0.3 ? S.idleT + dt : 0;
       // too far round to hold: let go and take a new grip ahead (in the direction the wheel is going)
       const up = off * (Math.cos(arm.base) > 0 ? 1 : -1);   // (Update 31: over the top a hand goes far, down towards the lap it lets go early; it used to end palm up under the rim)
-      if (otherHolds && (up > HAND_REACH || up < -0.7 || (S.idleT > 0.8 && Math.abs(off) > 0.45 && Math.abs(rot) < 0.4))) {
-        S.mode = 'move'; S.t = 0; S.from = a;
+      if (otherHolds && (up > HAND_REACH || up < -0.95 || (S.idleT > 0.8 && Math.abs(off) > 0.45 && Math.abs(rot) < 0.4))) {
+        S.mode = 'move'; S.t = 0; S.from = a; S.run = -vel * dt; { const o0 = angDiff(a, arm.base); S.w0 = o0 * vel > 0 ? 1 - THREE.MathUtils.smoothstep(Math.abs(o0), 1.0, 1.75) : 1; S.run *= S.w0; }
         S.to = arm.base - (Math.abs(vel) > 0.3 ? Math.sign(vel) * 0.5 : 0);   // (Update 31: back to where the turn comes from, so that it can carry the wheel all the way through)
       }
     }
     if (S.mode === 'move') {
-      S.t += dt / HAND_MOVE_T;
-      const k = Math.min(1, S.t), e = k * k * (3 - 2 * k);
-      a = S.from + angDiff(S.to, S.from) * e;
-      lift = Math.sin(Math.PI * k); grip = 0.92 - lift * 0.7;
+      S.t += dt / (HAND_MOVE_T + 0.085 * Math.abs(angDiff(S.to, S.from)));   // (Update 34: a long way takes longer. It was always the same fifth of a second, and a hand that crossed the whole rim flew)
+      const k = Math.min(1, S.t), e = k * k * k * (k * (k * 6 - 15) + 10);
+      /* (Update 34) it leaves the rim at the speed the rim has, and takes hold of it at the speed the rim has: a hand that stood still in the air and was then torn along was a jolt at both ends */
+      S.run = (S.run || 0) + vel * dt * Math.max((S.w0 ?? 1) * (1 - THREE.MathUtils.smoothstep(k, 0, 0.5)), THREE.MathUtils.smoothstep(k, 0.5, 1));
+      a = S.from + angDiff(S.to, S.from) * e + S.run;
+      lift = Math.sin(Math.PI * k) ** 2; grip = 0.92 - lift * 0.7;
       if (k >= 1) { S.mode = 'hold'; S.g = a - rot; S.idleT = 0; }
     }
     if (CARNET.o && WHO.s && WHO.s !== me) { const c = idx ? CN.a1 : CN.a0; a = CARNET.o[c] + rot; lift = Math.max(0, Math.min(1, CARNET.o[c + 1])); grip = 0.92 - lift * 0.7; S.mode = 'hold'; S.g = a - rot; } arm.aNow = a; arm.liftNow = lift;
@@ -18658,7 +18758,9 @@ function shiftTo(g) {
   sfxGearShift(g < 0 || from < 0 ? 'reverse' : g === 0 ? 'neutral' : g > from ? 'up' : 'down', carGroup.position);
 }
 let crashCooldown = 0;
+const NO_INPUT = { gas: 0, full: false, brake: 0, steerIn: 0, cruise: false, hand: false };
 function driverInput() {
+  if (cutsceneActive) return NO_INPUT;   // (Update 34)
   if (PAD.on) return { gas: PAD.gas, full: PAD.gas > 0.9, brake: PAD.brake, steerIn: PAD.steer, cruise: false, hand: PAD.hand };   // (a controller: pedals you can press half way. 10w_gamepad.js)
   const jy = joy.active ? -joy.y : 0, jx = joy.active ? joy.x : 0;
   const full = keys.ShiftLeft || keys.ShiftRight || jy > 0.9;
@@ -18689,7 +18791,8 @@ function driveCar(dt) {
   const spd0 = Math.abs(car.speed), LW = WHEEL_POS[0][1] - WHEEL_POS[2][1], beta = spd0 > 3 ? Math.atan2(car.slip || 0, spd0) : 0;
   const most = Math.min(0.55, Math.atan(LW * (car.mu || 0.8) * 9.81 / Math.max(1, spd0 * spd0)) + 0.045), into = inp.steerIn * beta > 0 ? Math.min(1, Math.abs(beta) * 4) : 0;
   const want = THREE.MathUtils.clamp(inp.steerIn * THREE.MathUtils.lerp(most, 0.55, into) / 0.55 + THREE.MathUtils.clamp(beta * 1.5, -0.6, 0.6), -1, 1), rate = (inp.steerIn ? 1.8 : 2.4) * (Math.abs(beta) > 0.1 ? 1.8 : 1);
-  car.steer += Math.max(-rate * dt, Math.min(rate * dt, want - car.steer));
+  /* (Update 34) hands do not start and stop a wheel in no time: the speed it is turned with grows and dies away too. (It was one constant speed, on or off: that was the jerk at both ends of every bend) */
+  { const go = THREE.MathUtils.clamp((want - car.steer) * 9, -rate * 1.15, rate * 1.15); for (let n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n; n--;) { car.steerV = (car.steerV || 0) + (go - (car.steerV || 0)) * (1 - Math.exp(-h * 16)); const left = want - car.steer, st = car.steerV * h; car.steer += Math.abs(st) > Math.abs(left) && st * left > 0 ? left : st; } car.steer = THREE.MathUtils.clamp(car.steer, -1, 1); }
 
   const before = car.speed;
   car.shiftT = Math.max(0, car.shiftT - dt);
@@ -18823,7 +18926,7 @@ function updateCarVisuals(dt, someoneDriving) {
   const rotWant = -car.steer * STEER_WHEEL_TURN;  // counter-clockwise for left, as you see it
   // (a damped spring, not a constant-rate step: hands ease into a turn and out of it instead of jerking)
   if (CARNET.o) { wheelVisRot = CARNET.o[CN.w]; wheelVisVel = CARNET.o[CN.vw]; }   // (theirs, not a guess at it)
-  else for (let n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; n--;) { wheelVisVel += ((rotWant - wheelVisRot) * 90 - wheelVisVel * 19) * h; wheelVisVel = Math.max(-8, Math.min(8, wheelVisVel)); wheelVisRot += wheelVisVel * h; }
+  else for (let n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; n--;) { wheelVisVel += ((rotWant - wheelVisRot) * 130 - wheelVisVel * 23) * h; wheelVisVel = Math.max(-5.8, Math.min(5.8, wheelVisVel)); wheelVisRot += wheelVisVel * h; }
   const rot = wheelVisRot;
   wheelSpin.rotation.z = rot;
   if (FINE.s && nowSec - FINE.t > 0.12) fineHands(null);
@@ -18861,7 +18964,7 @@ function updateCarVisuals(dt, someoneDriving) {
   const hlNear = headlightsOn && carGroup.position.distanceTo(camera.position) < 90;
   /* No shadow work for lamps that are off or far away. And the two of them take turns (Update 30): each draws its shadows in every other picture, a thousand things less. A shadow map goes together with the place it was drawn
      from, so what stands in the world throws exactly the shadow it threw before; the two lamps are an arm's length from each other */
-  if (!WEAK) { headlightSpots.forEach((s, i) => { s.shadow.needsUpdate = hlNear && (!HLT.was || HLT.fresh > 0 || (PIC.n + i) % 2 === 0); }); if (hlNear && !HLT.was) HLT.fresh = 2; else if (HLT.fresh > 0) HLT.fresh--; HLT.was = hlNear; }
+  if (!WEAK) { headlightSpots.forEach((s, i) => { s.shadow.needsUpdate = hlNear && (!HLT.was || HLT.fresh > 0 || (PIC.n + i) % (3 + Math.floor(PACE.ease)) === 0); }); if (hlNear && !HLT.was) HLT.fresh = 2; else if (HLT.fresh > 0) HLT.fresh--; HLT.was = hlNear; }
   setTailLights(car.brake, car.reversing && someoneDriving, dt);
   hornTick();
   // tyres on whatever is under them; a skid when you brake hard or yank the wheel
@@ -19107,8 +19210,9 @@ function driverIK(s, root) {
   if (s.H && s.H.on) s.group.updateMatrixWorld(true);   // (the body is worked out once, for both elbows)
   wheelHands.forEach((hd, i) => { const n = (i === 0) === !s.gripSwap ? 0 : 1; (s.H && s.H.on ? s.group.localToWorld(_whF.copy(s.H.pos.elb[n])) : elbowOf(s, n, _whF)).sub(_gripW[i]).normalize(); hd.rig.getWorldQuaternion(_whQ).invert(); hd.H.fore.quaternion.setFromUnitVectors(_UPY, _whF.applyQuaternion(_whQ)); });
   /* Bare arms, or a tee: the body's own hand has a hand's breadth of forearm on it, and with the hand that piece was gone; there was air between the wrist and the arm. It is put back, laid from this wrist to this elbow (05_bare.js) */
+  const one = s !== me && s.H && s.H.on && s.H.lod === 0 && s.group.position && armsReady() && _whF.setFromMatrixPosition(s.group.matrixWorld).distanceTo(camera.position) < 6 && armStyle(s.armLook || LOOK) !== 'long' && oneArms(s);
   if (s.H && s.H.on) wheelHands.forEach((hd, i) => { const D = hd.sleeve.userData, B = D.bare; if (D.style === 'long' || !B) return; const n = (i === 0) === !s.gripSwap ? 0 : 1, sg = hd.sleeve.geometry; hd.upper.visible = true; if (hd.cuff.visible) hd.cuff.visible = false; sg.setDrawRange(0, 0); hd.sleeve.userData.cut = true;
-    steeringWheel.worldToLocal(s.group.localToWorld(_whE.copy(s.H.pos.elb[n]))); steeringWheel.worldToLocal(s.group.localToWorld(_whS.copy(s.H.pos.sho[n]))); B.userData.set(_whS, _whE, hd.rig.position, hd.palm); { if (s !== me && s.M && s.M.hand && s.M.body) B.material = [s.M.hand, s.M.body]; else if (s === me) B.material = armSkinOf(wheelSkin, armSexOf(B));   /* (somebody else's bit of forearm is lit the way the rest of them is) */ const R = armRest(armSexOf(B), hd.side); B.geometry.setDrawRange(0, s === me && ownArms ? R.most : R.seam); } });
+    steeringWheel.worldToLocal(s.group.localToWorld(_whE.copy(s.H.pos.elb[n]))); steeringWheel.worldToLocal(s.group.localToWorld(_whS.copy(s.H.pos.sho[n]))); B.userData.set(_whS, _whE, hd.rig.position, hd.palm); { if (s !== me && !one && s.M && s.M.hand && s.M.body) B.material = [s.M.hand, s.M.body]; else if (s === me || one) B.material = armSkinOf(wheelSkin, armSexOf(B));   /* (somebody else's bit of forearm is lit the way the rest of them is) */ const R = armRest(armSexOf(B), hd.side); B.geometry.setDrawRange(0, s === me && ownArms || one ? R.most : R.seam); } });
 }
 
 /* Car horn (H) and putting the car back on the road when it's stuck (R) */
@@ -19166,7 +19270,8 @@ function updateCar(dt) {
   if (carSeat === 'passenger' && !getRemoteDriver()) { // driver got out: slide over
     carSeat = 'driver'; carSnap = null; carVersion += 1000;
   }
-  if (carSeat === 'driver') driveCar(dt); else if (PCAR.mode === 'GAMEPLAY') PCAR.setMode('CUTSCENE');
+  if (carSeat === 'driver' && filmRuns()) { if (PCAR.mode === 'GAMEPLAY') PCAR.setMode('CUTSCENE'); if (!cutsceneDriving) { car.throttle = 0; car.brake = false; car.reversing = false; } }   /* (Update 34: in a film the car goes where the film puts it, or stands. The driver's own code moved it as well, every picture, before the film put it back) */
+  else if (carSeat === 'driver') driveCar(dt); else if (PCAR.mode === 'GAMEPLAY') PCAR.setMode('CUTSCENE');
   else if (!getRemoteDriver() && !cutsceneDriving) { car.brake = false; car.reversing = false; car.throttle = 0; }
   carSpray(dt);
   updateCarDirt(dt, carSeat === 'driver' || getRemoteDriver() || cutsceneDriving);
@@ -19190,6 +19295,7 @@ function updateCar(dt) {
     });
   }
 
+  if (inCar && chapCut && filmRuns()) { playerGroup.visible = handGroup.visible = windRain.visible = false; updateSideRain(dt, false); wheelHands.forEach(h => { h.rig.visible = h.upper.visible = false; }); return; }   /* (somebody plays you in there; you yourself sat in the same seat, one body inside the other) */
   if (!inCar || cutsceneActive) ownSeat(dt, false);
   if (!inCar) { if (!cutsceneActive || RIDE.cur) { windRain.visible = false; updateSideRain(dt, false); } return; }
   handGroup.visible = false;
@@ -19424,7 +19530,7 @@ const SHIFT = { k: 0, want: 0, show: 0, from: [0, 0], to: [0, 0], p: 1, lx: 0, l
 const GATE = g => g === 0 ? [0, 0] : [g === -1 || g === 5 ? -1 : g <= 2 ? 1 : 0, g === -1 || g === 2 || g === 4 ? -1 : 1];
 const KNOB = new THREE.Vector3(...CAB.knob), KNOB_R = CAB.knobR, LEVER_K = 0.3828 / Math.hypot(...CAB.knob);   // (in the lever's own space; LEVER_K: the lever of Update 21 is shorter, the knob travels as far as it always did)
 // the gearbox asks before it changes: is the hand there yet? (only when it is you at the wheel of the Jeep; anybody else's hand follows)
-function shiftReady(g) { if (RIDE.cur || carSeat !== 'driver' || !inCar || cutsceneActive || g === 0 && Math.abs(car.speed) > 1.5) return true; if (SHIFT.ask !== g || nowSec - SHIFT.askT > 0.5) { SHIFT.askT0 = nowSec; SHIFT.ask = g; } SHIFT.askT = nowSec; return SHIFT.k > 0.93 && SHIFT.p >= 1 || nowSec - SHIFT.askT0 > 0.34; }
+function shiftReady(g) { if (RIDE.cur || carSeat !== 'driver' || !inCar || cutsceneActive || g === 0 && Math.abs(car.speed) > 1.5) return true; if (SHIFT.ask !== g || nowSec - SHIFT.askT > 0.5) { SHIFT.askT0 = nowSec; SHIFT.ask = g; } SHIFT.askT = nowSec; return SHIFT.k > 0.93 && SHIFT.p >= 1 || nowSec - SHIFT.askT0 > 0.38; }
 function updateShift(dt, driving) { if (CARNET.o) { const o = CARNET.o, S = SHIFT; S.k = Math.max(0, Math.min(1, o[CN.sk])); S.want = S.k > 0.5 ? 1 : 0; S.lx = o[CN.sx]; S.lz = o[CN.sz]; S.roll = o[CN.sr]; S.push = o[CN.sp]; S.clutch = o[CN.sc]; S.look = o[CN.sl]; S.show = S.seenG = o[CN.ss]; S.p = 1; S.linger = 0; return; }   // (a friend drives: their hand, their lever, their moment)
   const S = SHIFT, g = car.gear, v = Math.abs(car.speed), mine = carSeat === 'driver' && inCar;
   if (g !== S.show && driving && (S.k > 0.93 || nowSec - S.seenT > 0.5) && S.p >= 1) { S.from = GATE(S.show); S.to = GATE(g); S.T = S.from[0] === S.to[0] ? 0.24 : 0.32; if (g === -1) S.T = 0.42; S.p = 0; S.was = S.show; S.show = g; S.linger = 0.45; S.look = 1; }
@@ -19433,9 +19539,9 @@ function updateShift(dt, driving) { if (CARNET.o) { const o = CARNET.o, S = SHIF
   if (S.p < 1) { S.p = Math.min(1, S.p + dt / S.T); const p = S.p, e = THREE.MathUtils.smoothstep, cross = S.from[0] !== S.to[0], a = cross ? 0.36 : 0.44, b = cross ? 0.64 : 0.56; S.lz = p < a ? S.from[1] * (1 - e(p, 0, a)) : p > b ? S.to[1] * (e(p, b, 0.96) + 0.06 * Math.sin(e(p, b, 1) * Math.PI)) : 0; S.lx = S.from[0] + (S.to[0] - S.from[0]) * e(p, a * 0.8, b * 1.08); if (p >= 1) { S.lz = S.to[1]; S.lx = S.to[0]; } S.linger = Math.max(S.linger, 0.32); }
   // is another one coming? the revs say so
   let soon = false; if (driving && car.gear > 0 && car.throttle > 0) { const n = DRV.top.length - 1, full = car.throttle > 0.7, rpm = gearRPM(car.gear, car.speed), up = full ? 5300 : 2900; soon = car.gear < n && rpm > up - (full ? 480 : 300) && (car.accel || 0) > 0.4; }
-  S.still = driving && v < 0.7 ? S.still + dt : 0; S.linger = Math.max(0, S.linger - dt); const asked = nowSec - S.askT < 0.12, turning = Math.abs(car.steer) > 0.32 && v > 1.5 && !asked && S.p >= 1;
+  S.still = driving && v < 0.7 ? S.still + dt : 0; S.linger = Math.max(0, S.linger - dt); const asked = nowSec - S.askT < 0.12, turning = (Math.abs(car.steer) > 0.2 && v > 0.8 || Math.abs(car.steerV || 0) > 0.35) && !asked && S.p >= 1;
   S.want = driving && !RIDE.cur && !(cutsceneActive && cinePhone.visible) && (asked || S.p < 1 || g !== S.show || (S.linger > 0 || soon || S.still > 0.5) && !turning) ? 1 : 0;
-  S.k = Math.max(0, Math.min(1, S.k + (S.want ? dt / 0.24 : -dt / 0.34)));
+  S.k = Math.max(0, Math.min(1, S.k + (S.want ? dt / 0.30 : -dt / 0.42)));
   const cl = driving && (S.p < 0.9 || asked && S.k > 0.5) ? 1 : 0; S.clutch += (cl - S.clutch) * Math.min(1, dt * (cl ? 17 : 6.5)); S.look += ((S.p < 1 ? (g === -1 ? 1 : 0.8) : 0) - S.look) * Math.min(1, dt * (S.p < 1 ? 7 : 4));
   S.roll += (S.lx * 0.62 - S.roll) * Math.min(1, dt * 12); S.push += ((S.p < 1 ? S.to[1] : S.lz * 0.35) - S.push) * Math.min(1, dt * 11); }
 /* The right hand between the wheel and the lever. Changes what poseWheelHands (06_car.js) has worked out for the rim: _whB _whY _whZ (the hand's axes), _whW (its wrist),
@@ -19543,18 +19649,21 @@ const PCAR = {
   free() { if (!this.b) return; PHYS.sys.RemoveStepListener(this.lis); PHYS.sys.RemoveConstraint(this.c); PHYS.J.destroy(this.lis); PHYS.J.destroy(this.cb); PHYS.drop(this.b); this.b = this.c = this.vc = this.lis = this.cb = this.tester = null; this.W = []; this.sig = ''; this.mode = 'OFF'; },
   // where the game has the car now → the body, with the speed it is doing
   take() { if (Math.abs(Math.sin((carGroup.rotation.y - car.heading) / 2)) > 0.002) placeCarOnTerrain(1); const p = carGroup.position, q = carGroup.quaternion, h = car.heading, P = PHYS, r = P.r[0], Q = P.q[0]; r.Set(p.x, p.y + 0.03, p.z); Q.Set(q.x, q.y, q.z, q.w); P.bi.SetPositionAndRotation(this.id, r, Q, P.J.EActivation_Activate); this.p0.copy(p); this.p1.copy(p); this.q0.copy(q); this.q1.copy(q); this.shown = p.clone(); const v = _pcV.set(Math.sin(h) * car.speed + Math.cos(h) * (car.slip || 0), 0, Math.cos(h) * car.speed - Math.sin(h) * (car.slip || 0)); P.v[0].Set(v.x, 0, v.z); P.v[1].Set(0, car.yawRate || 0, 0); P.bi.SetLinearAndAngularVelocity(this.id, P.v[0], P.v[1]); for (const w of this.W) w.SetAngularVelocity(car.speed / this.r); this.vF = this.said = car.speed; this.saidH = h; this.calm = 0; },
+  /* (Update 34) Only its speed was changed, by a little: the boughs of a fir, a bush, a sapling take some of it at every picture. That used to pick the car up and put it down again, three centimetres higher and without the speed it was
+     falling with: in thick forest, with the throttle down, it went up like a lift, the faster the more pictures a second. Now it is a push along the way it is going, and nothing else */
+  nudge(d) { const h = car.heading, V = this.b.GetLinearVelocity(); PHYS.v[0].Set(V.GetX() + Math.sin(h) * d, V.GetY(), V.GetZ() + Math.cos(h) * d); PHYS.bi.SetLinearVelocity(this.id, PHYS.v[0]); this.vF += d; this.said = car.speed; },
   // only moved sideways by somebody: everything else goes on as it was
   shift() { const d = _pcV.copy(carGroup.position).sub(this.shown); this.p0.add(d); this.p1.add(d); PHYS.r[0].Set(this.p1.x, this.p1.y, this.p1.z); PHYS.bi.SetPosition(this.id, PHYS.r[0], PHYS.J.EActivation_Activate); this.shown.copy(carGroup.position); },
   setMode(m) { if (m === this.mode) return; const J = PHYS.J; if (m === 'GAMEPLAY') { this.make(); PHYS.bi.SetMotionType(this.id, J.EMotionType_Dynamic, J.EActivation_Activate); this.mode = m; this.take(); } else if (this.b) { PHYS.bi.SetMotionType(this.id, J.EMotionType_Kinematic, J.EActivation_DontActivate); PHYS.r[0].Set(0, -200, 0); PHYS.q[0].Set(0, 0, 0, 1); PHYS.bi.SetPositionAndRotation(this.id, PHYS.r[0], PHYS.q[0], J.EActivation_DontActivate); this.mode = m; if (m !== 'GAMEPLAY') bodyRoot.position.y = susp.y; } },   // (parked, filmed or driven by a friend it is one of the solid boxes of PHYS.carBodies)
   surfaces() { const wet = Math.max(rainLevel, typeof groundWet !== 'undefined' ? groundWet : 0), soft = DRV.soft; let roll = 0; for (let i = 0; i < 4; i++) { const w = this.wheel[i], [wx, wz] = WHEEL_POS[i]; _pcV.set(wx, 0, wz).applyQuaternion(this.q1).add(this.p1); w.x = _pcV.x; w.z = _pcV.z; const tar = onAsphalt(w.x, w.z); let k = tar ? 'asphalt' : surfaceAt(w.x, w.z, this.p1.y); if (!SURF[k]) k = 'dirt'; w.surf = k; const S = SURF[k], off = S.loose > 1.2 && k !== 'gravel'; w.S = S; w.mu = DRV.mu * (S.mu - (k === 'asphalt' ? 0.23 : off ? 0.10 : 0.06) * wet) * (off ? 0.55 + 0.45 * soft + (DRV === DRV_JEEP ? 0.12 : 0) : 1); roll += S.roll * (off && DRV !== DRV_JEEP ? 1.4 : 1) / 4; } this.roll = roll; },
-  drive(dt, cmd) { if (this.mode !== 'GAMEPLAY') this.setMode('GAMEPLAY'); else { this.make(); if (this.mode !== 'GAMEPLAY') this.setMode('GAMEPLAY'); } if (Math.abs(car.speed - this.said) > 1e-6 || Math.abs(car.heading - this.saidH) > 1e-4) this.take(); else if (this.shown.distanceToSquared(carGroup.position) > 1e-6) this.shift();   // (somebody else put it there, or gave it a speed)
+  drive(dt, cmd) { if (this.mode !== 'GAMEPLAY') this.setMode('GAMEPLAY'); else { this.make(); if (this.mode !== 'GAMEPLAY') this.setMode('GAMEPLAY'); } if (Math.abs(car.speed - this.said) > 1e-6 || Math.abs(car.heading - this.saidH) > 1e-4) { if (Math.abs(car.heading - this.saidH) > 1e-4 || Math.abs(car.speed - this.said) > 6 || this.shown.distanceToSquared(carGroup.position) > 0.25) this.take(); else this.nudge(car.speed - this.said); } else if (this.shown.distanceToSquared(carGroup.position) > 1e-6) this.shift();   // (somebody else put it there, or gave it a speed)
     this.cmd = cmd; this.live = true; this.crash = 0; PHYS.frame(dt, true); this.live = false; this.back(dt); },
   pre(h) { if (this.mode !== 'GAMEPLAY' || !this.live) return; const c = this.cmd, P = PHYS, m = this.mass, r = this.r; this.p0.copy(this.p1); this.q0.copy(this.q1); this.surfaces(); const fwd = _pcV.set(0, 0, 1).applyQuaternion(this.q1), v = this.vF, held = c.hold && Math.abs(v) < 0.35;
     // the engine: exactly the pull the gearbox code asks for, as torque at the crank of this gear
     const g = c.gear, R = g > 0 ? this.ratio[g] : g < 0 ? this.rev : 1, pull = Math.max(0, g < 0 ? -c.a : c.a); this.eng.mMaxTorque = g ? pull * m * r / R : 0; this.gear.Set(g > 0 ? g : g < 0 ? -1 : 0, g ? Math.max(0.0, c.bite) : 0); this.eng.SetCurrentRPM(Math.max(0, Math.abs(v) / r * 9.5493 * R)); this.vc.SetDriverInput(g && pull > 0 ? (g < 0 ? -1 : 1) : 0, -c.steer, Math.min(1, held ? 1 : c.brake), c.hand ? 1 : 0);
     // what holds it back: the ground, the air, the engine when the foot is off
     const back = -Math.sign(v) * Math.min(Math.abs(v) / h * 0.5, this.roll + 0.0016 * v * v + c.drag); if (Math.abs(v) > 0.02) { P.v[0].Set(fwd.x * back * m, 0, fwd.z * back * m); P.bi.AddForce(this.id, P.v[0], P.J.EActivation_Activate); }
-    if (c.climb) { P.v[0].Set(fwd.x * c.climb * m, fwd.y * c.climb * m, fwd.z * c.climb * m); P.bi.AddForce(this.id, P.v[0], P.J.EActivation_Activate); } else P.bi.ActivateBody(this.id);
+    let down = 0; for (const w of this.wheel) if (w.contact) down++; if (c.climb && down > 1) {   /* (a push up a slope is a push from wheels on the ground) */ P.v[0].Set(fwd.x * c.climb * m, fwd.y * c.climb * m, fwd.z * c.climb * m); P.bi.AddForce(this.id, P.v[0], P.J.EActivation_Activate); } else P.bi.ActivateBody(this.id);
     // washboard and potholes: small knocks under the wheels
     const bump = Math.min(1, Math.abs(v) / 5); if (bump > 0.05) for (let i = 0; i < 4; i++) { const w = this.wheel[i], k = roughness(w.x, w.z), d = (k - (w.k0 ?? k)) / h; w.k0 = k; if (w.contact) { P.v[0].Set(0, Math.max(-1.6, Math.min(1.6, d * 0.9)) * m * 0.25 * h * 9 * bump, 0); P.r[0].Set(w.x, this.p1.y + 0.5, w.z); P.bi.AddImpulse(this.id, P.v[0], P.r[0]); } }
     // never into deep water, never off the map: the nose is turned back there
@@ -21911,7 +22020,32 @@ const amajoun = (() => {
 const AMAJOUN_COOLDOWN = [9999, 900, 840, 800, 760, 720, 680, 640, 600], AMAJOUN_GAP = 420;
 let amajounTension = 0;
 function amajounNudge(k) { amajounTension += k; }
+/* (Update 34) How long he may stay at the very most, by himself, on anybody's screen (seconds; what he does ends well before that). In a film he stays as long as the film says.
+   He could stay for ever: a film that began while he was there stopped his clock, and the friends went on being told that he was; a friend who heard nothing more just as he was fading kept him;
+   and the one who is only in the viewfinder of ONE camera stood in the open for everybody else, three quarters of a minute long. */
+const AMA_LONGEST = { watch: 24, lens: 48, road: 16, behind: 9, window: 14 };
+// as he was before he came: his neck, his head, his hands
+function amajounRest() {
+  const A = amajoun; A.stare = 0; A.lensT = 0; A.summoned = false; A.saidStare = false; A.unseenT = 0; A.jumps = 0; A.age = 0; A.bornR = performance.now(); A.over = false; A.faceTo = A.lookAtP = null;
+  if (A.headY !== undefined) A.head.position.y = A.headY; A.head.rotation.set(0, 0, 0); A.torso.rotation.x = 0; A.poseFor = undefined; if (AMAN.P && AMAN.P.H) AMAN.P.H.long = 0;
+}
+// gone, now, whatever he was doing
+function amajounClear() {
+  const A = amajoun; if (A.visible && !A.scripted) A.leftAt = nowSec; A.group.visible = A.visible = false; A.state = 'hidden'; A.timer = 0; A.scripted = false; A.mode = null; amajounRest();
+}
+// looked at first, every picture, on every screen. -> true: there is nothing more to do about him
+function amajounLimit(dt) {
+  const A = amajoun, film = cutsceneActive && A.scripted; if (film) return false;
+  if (!A.visible) { if (A.group.visible) A.group.visible = false; return false; }
+  if (cutsceneActive || A.state === 'hidden') { amajounClear(); return true; }   // (a film has begun and he is not in it)
+  A.age = (A.age || 0) + dt; const most = A.scripted ? 12 : A.proxy ? AMA_LONGEST.watch : AMA_LONGEST[A.mode] || AMA_LONGEST.watch, real = otherPlayers.size ? (performance.now() - (A.bornR ?? performance.now())) / 1000 : 0;   // (with friends the clock on the wall counts too: a tab in the background stands still)
+  if (A.age > most + 1.2 || real > most * 1.6 + 6) { A.deaf = !!A.proxy; amajounClear(); return true; }
+  if (A.age > most && !A.over && !A.proxy) { A.over = true; if (A.state !== 'vanishing') hideAmajoun(false); }
+  return false;
+}
+const amajounPosed = dt => { try { amajounPose(dt); } catch (e) { if (!amajoun.poseErr) { amajoun.poseErr = true; reportGameError('amajoun', e); } } };   // (whatever goes wrong with his hands: he still leaves)
 function showAmajoun(pos, scripted = false, mode = 'watch') {
+  amajounRest(); amajoun.proxy = false;
   amajoun.mode = scripted ? null : mode;
   amajoun.group.position.copy(pos);
   amajoun.group.visible = amajoun.visible = true;
@@ -21926,8 +22060,9 @@ function hideAmajoun(loud) {
   if (loud) { sfxSpark(amajoun.group.position.clone().setY(amajoun.group.position.y + 1.6)); sfxWhisper(undefined, 1); } else sfxWhisper(undefined, 0.6);
 }
 function updateAmajoun(dt) {
-  const A = amajoun;
+  const A = amajoun; if (amajounLimit(dt)) return;
   if (!isAuthority() && !(A.scripted && A.visible) && !cutsceneActive) { updateAmajounProxy(dt); return; }
+  if (A.proxy) { A.proxy = false; A.mode = 'watch'; }   // (whoever ran him has left: he is yours now, from where he stands)
   const focus = amajounFocus(); // the nearest player to him (you, when you're alone)
   if (cutsceneActive && !A.scripted) return;
   if (!A.visible) {
@@ -21952,11 +22087,11 @@ function updateAmajoun(dt) {
   A.head.rotation.z = Math.sin(A.timer * 0.4) * 0.5 + (Math.random() < 0.02 ? (Math.random() - 0.5) * 0.6 : 0);
   // the longer you stare, the longer his neck gets
   if (A.headY === undefined) A.headY = A.head.position.y;
-  A.head.position.y = A.headY + Math.min(0.35, A.stare * 0.18); amajounPose(dt);
+  A.head.position.y = A.headY + Math.min(0.35, A.stare * 0.18); amajounPosed(dt);
 
   if (A.state === 'vanishing') {
     A.group.visible = Math.random() < 0.5;
-    if (A.timer > 0.45) { A.group.visible = A.visible = false; A.state = 'hidden'; }
+    if (A.timer > 0.45) amajounClear();
     return;
   }
   if (A.scripted) {
@@ -22024,7 +22159,7 @@ function amajounArrive() {
   if (!ok(spot)) { mode = 'watch'; spot = amajounSpot(); }
   if (!spot) return;
   showAmajoun(spot, false, mode);
-  if (mode === 'watch') setTimeout(() => say('ama_in', { who: 'amajoun', pos: spot, force: true }), 1800);
+  const visit = amajoun.visit; if (mode === 'watch') setTimeout(() => { if (amajoun.visible && amajoun.visit === visit) say('ama_in', { who: 'amajoun', pos: spot, force: true }); }, 1800);
   if (mode === 'behind') { amajoun.group.visible = true; }
 }
 function checkCollisionAt(v) { _amv.set(v.x, v.y, v.z); return checkCollision(_amv); }
@@ -22036,7 +22171,7 @@ function amajounMode(A, dt, dist, dx, dz) {
     // only the camera sees him: through the zoom, far off, looking straight down the lens
     A.group.visible = zoomAmt > 0.45;
     if (A.group.visible && v.angle < 0.25) { A.lensT = (A.lensT || 0) + dt; if (A.lensT > 1.2 && !A.saidStare) { A.saidStare = true; sfxWhisper(undefined, 0.8); focusHunt = Math.max(focusHunt, 0.6); } }
-    if ((A.lensT || 0) > 3.2 || A.timer > 45) { A.lensT = 0; if (A.group.visible) { glitchLeft = 0.8; sfxAmajounArrive(p); } A.group.visible = A.visible = false; A.state = 'hidden'; A.leftAt = nowSec; }
+    if ((A.lensT || 0) > 3.2 || A.timer > 45 || dist < 22) { A.lensT = 0; if (A.group.visible) { glitchLeft = 0.8; sfxAmajounArrive(p); } amajounClear(); }
     return;
   }
   if (A.mode === 'road') {
@@ -24499,7 +24634,7 @@ let cutFastForward = false; // a skipped film runs on to its end in an instant: 
 function once(key, fn) { if (!cineDone.has(key)) { cineDone.add(key); if (!cutFastForward) fn(); } }
 
 function startCutscene() {
-  cutsceneActive = true; cineT = -PRE; cineDone.clear(); blackTo(1, 0); soundFade(1, 9, 0.0);
+  cutsceneActive = true; filmClears(); cineHold = { t: 0, ok: 0 }; cineT = -PRE; cineDone.clear(); blackTo(1, 0); soundFade(1, 9, 0.0);
   cineSaved = { x: carGroup.position.x, z: carGroup.position.z, h: car.heading, lights: headlightsOn };
   document.documentElement.classList.add('cinema'); cineShow(true);
   setDom('cine-skip', 'text', IS_TOUCH ? 'HOLD TO SKIP' : 'HOLD ANY KEY TO SKIP'); skipHeld = false; skipHold = 0;
@@ -24511,7 +24646,7 @@ function startCutscene() {
 function endCutscene() {
   if (chapCut) { endChapterCut(); return; }
   if (!cutsceneActive) return;
-  cutsceneActive = false; cutsceneDriving = false; voiceStop(); cineClear(null); soundFade(1, 1.2); camFocusAt = null; cineShow(false);
+  cutsceneActive = false; filmLetGo(); cutsceneDriving = false; voiceStop(); cineClear(null); soundFade(1, 1.2); camFocusAt = null; cineShow(false);
   document.documentElement.classList.remove('cinema');
   if (typeof vmPhone === 'function') vmPhone(0); restoreCanvasGrade(); if (typeof cinePhone !== 'undefined') putPhoneAway(); if (cineRim && !cineRigOn) cineRim.intensity = 0;
   cineCaption(''); cineCard('', ''); carScars.forEach(o => { o.visible = true; });
@@ -24593,6 +24728,8 @@ function updateCutscene(dt) {
   cineDt = dt;
   if (chapCut) { if (updateSkipHold(dt)) return; updateChapterCut(dt); return; }
   if (updateSkipHold(dt)) return;
+  /* (Update 34) the film does not begin before its picture is there: the first ones are drawn behind the black, and its clock starts when they come evenly and nothing is missing from them */
+  if (cineHold) { const H = cineHold, now = performance.now(), d = H.at ? now - H.at : 999; H.at = now; H.t += Math.min(0.5, d / 1000); H.ok = d < 70 && LATE.n === H.late ? H.ok + 1 : 0; H.late = LATE.n; if (H.ok >= 4 || H.t > 5 || window.__FILMNOW || window.__AUTO_PLAY) cineHold = null; else { updatePreroll(1e-4, 0); return; } }
   cineT += dt * proPace(dt);
   if (cineT >= CINE_LEN) { endCutscene(); return; }
   if (cineT < 0) { updatePreroll(dt, cineT + PRE); return; }
@@ -24696,14 +24833,16 @@ function updateCutscene(dt) {
   updateSideRain(dt, inside);
 }
 // skip: hold any key (or your finger, or the mouse) for three seconds, so a stray press doesn't throw the intro away
-let skipHeld = false, skipHold = 0;
-document.addEventListener('keydown', e => { if (cutsceneActive && !e.repeat && e.code !== 'Escape') skipHeld = true; });   // (Esc stops the film: 10u_shell.js)
+let skipHeld = false, skipHold = 0, cineHold = null;
+document.addEventListener('keydown', e => { if (cutsceneActive && !e.repeat) { skipHeld = true; filmMouse(); } });
 document.addEventListener('keyup', () => { skipHeld = false; });
 const cineEl = document.getElementById('cine');
 cineEl.addEventListener('pointerdown', e => { e.preventDefault(); if (cutsceneActive) skipHeld = true; });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => cineEl.addEventListener(ev, () => { skipHeld = false; }));
 // with the mouse captured, clicks go to the page, not the film's overlay: hold the mouse button anywhere
-document.addEventListener('mousedown', () => { if (cutsceneActive) skipHeld = true; });
+document.addEventListener('mousedown', () => { if (cutsceneActive) { skipHeld = true; filmMouse(); } });
+// (Update 34: Esc lets the mouse go, that is the browser's own; there is no menu behind it in a film, and the next key or click takes it back, so that the night goes on by itself afterwards)
+function filmMouse() { if (gameStarted && hadPointerLock && !document.pointerLockElement) lockPointer(); }
 document.addEventListener('mouseup', () => { if (cutsceneActive) skipHeld = false; });
 let skipClock = 0;
 function updateSkipHold(dt) {
@@ -26210,7 +26349,7 @@ function playChapterCut(ch, prev) {
   if (inCar) exitCarForCut = true;
   chapCut = { ch, prev, t: 0, fx: [], berk: [], def: null, make: def, saved: { flash: flashlightOn, fov: camera.fov } };
   cineDone.clear();
-  cutsceneActive = true; cineShow(true); sfxChapter();
+  cutsceneActive = true; filmClears(); cineShow(true); sfxChapter();
   // (Update 21) nothing jumps: your own view goes dark first, the people of the film are made while it is, and it comes up on the first picture. (The tests begin at once)
   if (window.__FILMNOW) filmBegin(chapCut); else { chapCut.wait = settings.calm ? 0.15 : 0.36; blackTo(1, chapCut.wait * 0.9); }
 }
@@ -26223,7 +26362,7 @@ function filmBegin(C) {
   humanNearNow([...BDY.all].filter(H => H.s.group.visible && H.s.group.parent && H.src && (Object.values(chapCut.actors || {}).some(q => q && (q === H.s || q.P === H.s || q.S === H.s || q.s === H.s)))));   // (whoever is on the stage: the fine face and hair before the picture comes up)
   if (inCar && carSeat === 'driver') { car.speed = 0; car.accel = 0; } // the car waits while the film plays
   document.documentElement.classList.add('cinema');
-  if (!(D0.sink < 0) && !D0.ownBlack) blackTo(0, 0.65);
+  if (window.__FILMNOW) filmUp(C); else C.hold = { t: 0, n: 0, ok: 0, k: 0, at: 0, late: -1 };
   setDom('cine-skip', 'text', IS_TOUCH ? 'HOLD TO SKIP' : 'HOLD ANY KEY TO SKIP'); skipHeld = false; skipHold = 0;
   // (the mouse stays captured: a film is not a pause, and you shouldn't have to click back in)
   playerGroup.visible = false; handGroup.visible = false; cineLift = 1.42;
@@ -26232,19 +26371,24 @@ function filmBegin(C) {
 /* the black bars, and the dark between your own eyes and the camera's: they come in, and when the film is over they go out again (it used to be: there, and then not there) */
 let cineOutT = 0;
 function cineShow(on) { const e = document.getElementById('cine'); clearTimeout(cineOutT); e.classList.remove('out'); if (on) { e.style.display = 'block'; return; } e.classList.add('out'); blackTo(0, settings.calm ? 0.3 : 0.85); cineOutT = setTimeout(() => { e.style.display = 'none'; e.classList.remove('out'); }, 900); }
-let exitCarForCut = false;
+/* (Update 34) A film used to come up on whatever was ready: half a room, then the rest of it, and the first second in jerks. Now everything it will show is drawn once behind the black, one shot after the other, so that the shaders,
+   the pictures and the shapes are on the card; then its first picture again until a few come evenly, with nothing missing. Only then does its clock start and the black goes. Five seconds at the most */
+function filmUp(C) { C.hold = null; const D = C.def; SHQ.film = false; if (!(D.sink < 0) && !D.ownBlack) blackTo(0, 0.65); }
+function filmHolds(C) { const H = C.hold; if (!H) return false; const D = C.def, now = performance.now(), d = H.at ? now - H.at : 999; H.at = now; H.t += Math.min(0.5, d / 1000); H.n++; SHQ.film = true; if (SHQ.staged()) try { SHQ.near(camera.position.x, camera.position.z); SHQ.poll(8); SHQ.work(12, 6); } catch (e) { reportGameError('film-ready', e); }
+  const whole = LATE.n === H.late; H.late = LATE.n; if (H.k < D.shots.length) { if (whole || (H.stay = (H.stay || 0) + 1) > 14) { H.k++; H.stay = 0; } } else H.ok = whole && d < 90 ? H.ok + 1 : 0;
+  if (H.ok >= 4 || H.t > 5) { filmUp(C); return false; } return true; }
 function updateChapterCut(dt) {
   const C = chapCut; if (dt <= 0) return; if (C.wait !== undefined) { C.wait -= dt; if (C.wait <= 0) filmBegin(C); return; }
   const D = C.def, hold = D.data && D.data.holds && D.data.holds.find(h => C.t < h && C.t + dt >= h);
-  if (hold && storyTalking() && (C.held = (C.held || 0) + dt) < 25) C.halt = 1; else C.halt = 0; // a line is still being said (or, with no voice here, read)
+  const held = filmHolds(C); if (held) C.halt = 1; else if (hold && storyTalking() && (C.held = (C.held || 0) + dt) < 25) C.halt = 1; else C.halt = 0; // a line is still being said (or, with no voice here, read)
   // (Update 22) Only the film's clock waits. The people in it go on breathing, blinking and talking: with their time stopped as well, everything that is put on top of a pose (a bent back, a turned
   // head, a hand on the sill) was put on again at every picture and never taken off, and Hale went head over heels at the window of the car until his line was over
   if (!C.halt) C.t += dt; const t = C.t;
   if (t >= D.len) { endChapterCut(); return; }
-  if (D.sink === undefined && !D.seamless && t > D.len - 0.5) once('~out', () => blackTo(1, 0.42));
+  if (!held && D.sink === undefined && !D.seamless && t > D.len - 0.5) once('~out', () => blackTo(1, 0.42));
   // camera: it is moving when we cut to it and still moving when we leave (a move that starts from rest and comes to rest inside every single shot is how a machine does it), with the hand that holds it
-  const sh = D.shots.find(s => t >= s[0] && t < s[1]) || D.shots[D.shots.length - 1];
-  const kt = Math.min(1, Math.max(0, (t - sh[0]) / (sh[1] - sh[0]))), k = kt + (ease(kt) - kt) * (sh[7] && sh[7].ease !== undefined ? sh[7].ease : 0.35);
+  const sh = held && D.shots[C.hold.k] || D.shots.find(s => t >= s[0] && t < s[1]) || D.shots[D.shots.length - 1], tc = held ? sh[0] : t;
+  const kt = Math.min(1, Math.max(0, (tc - sh[0]) / (sh[1] - sh[0]))), k = kt + (ease(kt) - kt) * (sh[7] && sh[7].ease !== undefined ? sh[7].ease : 0.35);
   _cc.copy(sh[2]).lerp(sh[4], k); _cl2.copy(sh[3]).lerp(sh[5], k);
   const hand = Math.min(1, 6 / Math.max(2, _cc.distanceTo(_cl2)));
   if (sh !== C.lastShot) { C.lastShot = sh; poseCut++; cineCamPull = 0; scene.updateMatrixWorld(); gatherBlockers(sh); clearView(sh); }
@@ -26254,7 +26398,7 @@ function updateChapterCut(dt) {
   const fovW = sh[6] * (sh[7] && sh[7].still ? 1 : 1 - 0.045 * k);                                                                        // a slow creep in through every shot
   if (Math.abs(camera.fov - fovW) > 0.02) { camera.fov = fovW; camera.updateProjectionMatrix(); }
   if (!(sh[7] && sh[7].still)) tallTilt(C, Math.min(1, dt * 4));
-  const cap = capAt(D.captions, t); cineCaption(cap ? typeOut(T(cap[2]), t - cap[0], cap[1] - cap[0]) : '');
+  const cap = held ? null : capAt(D.captions, t); cineCaption(cap ? typeOut(T(cap[2]), t - cap[0], cap[1] - cap[0]) : '');
   C.actors.forEach(weightOff); D.update(t, dt, C.actors);
   autoWalk(C.actors, t, dt); C.actors.forEach(a => weightOn(a, dt));
   // an actor walking into the lens is cut out of the frame (no head filling half the shot)
@@ -26299,7 +26443,7 @@ function placeAfterFilm(C) {
   yaw = g.rotation.y; pitch = 0;
 }
 function endChapterCut(silent = false) {
-  const C = chapCut; if (!C) return; if (C.wait !== undefined) filmBegin(C);   /* (skipped before it had begun) */
+  const C = chapCut; if (!C) return; if (C.wait !== undefined) filmBegin(C); C.hold = null; SHQ.film = false; filmLetGo();   /* (skipped before it had begun) */
   if (!silent && !C.def.seamless) blackTo(1, 0);
   if (C.def.data && C.def.data.holds) voiceStop();
   // skipped part-way: run the rest of the film's blocking in an instant (sound held off for a moment), so everyone
@@ -29995,7 +30139,7 @@ function updateHealthDisplay() {
 }
 
 /* The "use" action (E key, or the hand button on phones) */
-function useAction() {
+function useAction() { if (cutsceneActive) return;
   if (noteOpen) { closeNote(); return; }
   if (inventoryOpen || isDead || cutsceneActive) return;
   const it = currentInteractable();
@@ -30009,10 +30153,10 @@ function useAction() {
 document.addEventListener('keydown', e => {
   if (!gameStarted) return;
   const code = keyRemap(e.code); // the action's default key, whatever key it is bound to now
+  if (cutsceneActive) { if (code === 'Tab' || code === 'Space') e.preventDefault(); return; } // in a film, keys only count toward skipping
   keys[code] = true;
   if (e.repeat) { if (/^Shift/.test(code)) runKey(false); return; }
   if (/^Shift/.test(code) && !cutsceneActive && !noteOpen && !inventoryOpen) runKey(true);
-  if (cutsceneActive) { if (code === 'Tab') e.preventDefault(); return; } // in a film, keys only count toward skipping
 
   if (noteOpen) { if (code === 'KeyE' || code === 'Escape' || (mapOpen && code === 'KeyM')) closeNote(); return; }
   if (code === 'Tab') e.preventDefault();
@@ -30043,6 +30187,7 @@ document.addEventListener('mousemove', e => {
 });
 // Mouse and touch both end up here (dx, dy in radians at sensitivity 1)
 function lookInput(dx, dy) {
+  if (cutsceneActive) return;
   dx *= settings.sens; dy *= settings.sens; if (BOWL.on) { bowlAim(-dx); return; }
   if (carSeat) {
     if (carCockpit) {
@@ -30076,6 +30221,7 @@ function updateDynRes() {
   const ms = PACE.t / PACE.n, cpu = PACE.cpu = PACE.js / PACE.n > ms * 0.75, target = 1000 / (settings.fps > 0 ? settings.fps : 60); PACE.ms = ms; PACE.fps = 1000 / ms;
   if (settings.showFps) fpsBox.textContent = `${Math.round(PACE.fps)} fps · ${ms.toFixed(1)} ms · max ${PACE.worst.toFixed(0)} · ${renderer.info.render.calls} · ${Math.round(dynRes * 100)}%`;
   PACE.t = PACE.n = PACE.worst = PACE.js = 0;
+  if (now - PACE.easeAt > 2500) { if (ms > target * 1.25 && PACE.ease < 2) { PACE.ease += 0.5; PACE.easeAt = now; } else if (ms < target * 1.06 && PACE.ease > 0 && now - PACE.easeAt > 20000) { PACE.ease -= 0.5; PACE.easeAt = now; } }   /* (Update 34) fewer drawings first: it costs nothing one would notice, and it is what a slow picture in town is made of */
   if (settings.dynres === 0) { if (dynRes !== 1) { dynRes = 1; applyPixelRatio(); } } else {
     const lo = SAFE ? 0.6 : 0.65; let nd = dynRes;
     if (cpu && ms > target * 1.1) { PACE.good = 0; if (dynRes < 1 && now > PACE.hold) { nd = Math.min(1, dynRes + 0.1); PACE.upAt = now; PACE.hold = now + 3000; } }
@@ -30102,7 +30248,7 @@ function applyGraphics() {
   const far = viewFar(); if (camera.far !== far && typeof tick === 'function') { camera.far = far; camera.updateProjectionMatrix(); }
   document.documentElement.classList.toggle('no-film', !gq('film'));
   if (typeof applyTextures === 'function') applyTextures();
-  if (typeof forestChanged === 'function') forestChanged();
+  if (typeof forestChanged === 'function') { const k = [gq('forest'), gq('grass'), gq('view')].join(); if (k !== applyGraphics.k) { applyGraphics.k = k; forestChanged(); } }   // (Update 34: only when it is about the plants. Any other setting, the loudness of the music too, took them all away and grew them again)
 }
 function applySettings() {
   renderer.toneMappingExposure = 1.35 * Math.sqrt(settings.bright);
@@ -32513,7 +32659,7 @@ function shNav(root, hint, busy) {
 /* ================= PAUSE ================= */
 const pmEl = shEl('pmenu'), PN = shNav(pmEl, 'p-hint');
 const pauseAlone = () => otherPlayers.size === 0;
-function canPause() { return gameStarted && !isDead && !storyDone && !SH.open && !SH.leaving && !glLost && !endBusy; }
+function canPause() { return gameStarted && !cutsceneActive && !isDead && !storyDone && !SH.open && !SH.leaving && !glLost && !endBusy; }
 function openPause() {
   if (!canPause()) return false; if (noteOpen) closeNote(); if (inventoryOpen) { inventoryOpen = false; ovShow('inventory-overlay', false); }
   Object.keys(keys).forEach(k => { keys[k] = false; }); skipHeld = false; skipHold = 0; SH.open = true; SH.pane = null; if (pauseAlone()) freeze(true);
@@ -32685,7 +32831,7 @@ function bootCompile(batch, depth) { const R = renderer, f = scene.fog, was = R.
 const SHQ = { L: [], far: [], busy: new Set(), known: { c: new Map(), s: new Map() }, asked: 0, done: 0, reach: 300, lost: bootLost, calm: false, raf: 0, tp: 0, tf: 0, tl: 0, tv: 0, tg: 0, lights: [], open: false, colour: false,
   staged: () => LATE.on && !/[?&]allshaders\b/.test(location.search),
   // how many may be out at a time. (After the card was lost once: two)
-  room() { const c = navigator.hardwareConcurrency || 4; return this.lost || (pv3 || pvKept) && (pv3 || pvKept).wait ? 2 : IS_TOUCH ? 3 : gameStarted && !this.open && !BOOT.on ? 3 : Math.max(3, Math.min(10, c)); },
+  room() { const c = navigator.hardwareConcurrency || 4; return this.lost || (pv3 || pvKept) && (pv3 || pvKept).wait ? 2 : IS_TOUCH ? 3 : gameStarted && !this.open && !BOOT.on && !this.film ? 3 : Math.max(3, Math.min(10, c)); },
   note(p) { p._at = performance.now(); this.busy.add(p); this.asked++; },
   // whatever is done is taken in (three.js asks for its list of numbers here; before it is done, that question would stop everything)
   poll(ms = 12) { const t = performance.now(); for (const p of this.busy) { if (p.program === undefined) { this.busy.delete(p); continue; } if (p.isReady && !p.isReady()) { if (!glLost && t - p._at > 120000) this.busy.delete(p); /* (it may come whenever it likes, nobody waits for it any more) */ continue; } try { p.getUniforms(); p.getAttributes(); } catch (e) { if (e !== LATE.why) reportGameError('shader', e); } this.busy.delete(p); this.done++; if (performance.now() - t > ms) break; } },
@@ -32803,7 +32949,7 @@ function padStep(g, dt, now) {
   if (mode === 'play') padPlay(dt, B, val, down, up, lx, ly, lm, rx, ry, rm); else {
     joy.active = false; joy.x = joy.y = 0; PAD.gas = PAD.brake = PAD.steer = 0;
     if (mode === 'boot') { padSay([[0, 'Begin']]); if ([0, 1, 2, 3, 9].some(down)) padKey('Enter', true); }
-    else if (mode === 'film') { padSay(null); const h = [0, 1, 2, 3].some(i => is[i]); if (h) skipHeld = true; else if ([0, 1, 2, 3].some(up)) skipHeld = false; if (down(9)) openPause(); }
+    else if (mode === 'film') { padSay(null); const h = [0, 1, 2, 3].some(i => is[i]); if (h) skipHeld = true; else if ([0, 1, 2, 3].some(up)) skipHeld = false; }
     else if (mode === 'note') { padSay([[1, 'put it down'], [11, 'read on']]); const q = document.querySelector('#note-paper .np-scroll'), s = Math.abs(ry) > Math.abs(ly) ? ry : ly; if (q && s) q.scrollTop += s * dt * 900; if (is[13] && q) q.scrollTop += dt * 500; if (is[12] && q) q.scrollTop -= dt * 500; if (NP && rm < 0.1 && lm < 0.1) { NP.tx = 0.5 + Math.sin(now / 1900) * 0.22; NP.ty = 0.42 + Math.sin(now / 2700) * 0.16; } if (down(0) || down(1) || down(2) || down(9)) closeNote(); }
     else if (mode === 'map') { padSay([[0, CM.big ? 'Whole map' : 'Closer'], [10, 'Move'], [1, 'Back']]); const x = lx + rx, y = ly + ry; if (down(0) || down(2)) { CM.big = !CM.big; if (CM.big) { const p = inCar ? carGroup.position : playerGroup.position; CM.ox = THREE.MathUtils.clamp((p.x - CM.x0) / (CM.x1 - CM.x0) * 100, 0, 100); CM.oy = THREE.MathUtils.clamp((p.z - CM.z0) / (CM.z1 - CM.z0) * 100, 0, 100); } countyZoom(); } if (CM.big && (x || y)) { CM.ox = THREE.MathUtils.clamp(CM.ox + x * dt * 62, 0, 100); CM.oy = THREE.MathUtils.clamp(CM.oy + y * dt * 62, 0, 100); countyZoom(); } if (down(1) || down(12) || down(9)) closeNote(); }
     else if (mode === 'list' || mode === 'menu') padMenus(mode, dt, is, down, lx, ly, lm, rx, ry);
@@ -33456,8 +33602,8 @@ function updateSync(dt) {
   if (auth) {
     msg.m = monsters.filter(m => !m.proxy).map(m => { const p = m.group.position;
       return [m.id, r2(p.x), r2(p.y), r2(p.z), r2(m.group.rotation.y), (m.sprint ? 1 : 0) | (m.dead ? 2 : 0) | (m.chaser ? 4 : 0) | (m.crawling ? 16 : 0) | (m.atk ? 32 : 0) | (m.eyeFlare > 0 ? 64 : 0) | (m.screamT > 0.9 ? 128 : 0) | (m.held ? 256 : 0) | (m.knockT > 0.5 ? 512 : 0) | (m.flinchT > 0 ? 1024 : 0) | (nowSec - (m.doorAt || -9) < 0.3 ? 2048 : 0), r2(m.head.rotation.x), r2(m.head.rotation.z), r2(m.torso.rotation.x), Math.round(m.health), r2(m.arms[0].p.rotation.x), r2(m.nv.vx), r2(m.nv.vz)]; });
-    const A = amajoun, p = A.group.position;
-    msg.a = A.scripted ? null : [A.visible ? 1 : 0, AMA_STATES.indexOf(A.state), r2(p.x), r2(p.y), r2(p.z), r2(A.timer), r2(A.stare), r2(A.head.rotation.z), r2(A.head.position.y), r2(A.group.rotation.y)];
+    const A = amajoun, p = A.group.position;   // (Update 34: he who is only in your viewfinder is nobody else's; and when a film has him, the others are told that he is gone, instead of nothing)
+    msg.a = [A.visible && !A.scripted && A.mode !== 'lens' ? 1 : 0, AMA_STATES.indexOf(A.state), r2(p.x), r2(p.y), r2(p.z), r2(A.timer), r2(A.stare), r2(A.head.rotation.z), r2(A.head.position.y), r2(A.group.rotation.y)];
   }
   msg.an = animals.filter(a => !a.proxy).map(a => { const p = a.group.position; return [a.id, a.type, r2(p.x), r2(p.y), r2(p.z), r2(a.group.rotation.y), r2(a.nv.vx), r2(a.nv.vz)]; });
   sendWorldEdit(msg);
@@ -33557,10 +33703,12 @@ function updateMonsterProxies(dt) {
 let amaNet = null;
 function updateAmajounProxy(dt) {
   const A = amajoun;
-  if (!amaNet || nowSec - amaNet.t > 3) { if (A.visible && A.state !== 'vanishing') { A.group.visible = A.visible = false; A.state = 'hidden'; } return; }
+  // (Update 34: silence lets go of him whatever he was doing, also in the middle of fading; and once he has been here too long he is not believed again until he has been away)
+  if (!amaNet || nowSec - amaNet.t > 3) { if (A.visible) amajounClear(); A.deaf = false; return; }
   const [vis, si, x, y, z, timer, stare, hz, hy, ry] = amaNet.s;
-  const state = AMA_STATES[si] || 'hidden';
-  if (vis && !A.visible) { A.scripted = false; A.group.position.set(x, y, z); sfxAmajounArrive(A.group.position); flickerUntil = nowSec + 1; A.arms.forEach(a => { a.rotation.x = 0; a.rotation.z = 0; }); }
+  const state = AMA_STATES[si] || 'hidden'; if (!vis) A.deaf = false;
+  if (!vis || A.deaf || state === 'hidden' || quietHere()) { if (A.visible) { if (A.state !== 'vanishing' && !A.deaf) sfxWhisper(undefined, 0.6); amajounClear(); } return; }
+  if (!A.visible) { amajounRest(); A.scripted = false; A.proxy = true; A.mode = null; A.state = 'watching'; A.visit = (A.visit || 0) + 1; A.group.position.set(x, y, z); sfxAmajounArrive(A.group.position); flickerUntil = nowSec + 1; A.arms.forEach(a => { a.rotation.x = 0; a.rotation.z = 0; }); }
   if (state === 'calling' && A.state !== 'calling') sfxAmajounCall(A.group.position.clone().setY(A.group.position.y + 1.7));
   if (state === 'vanishing' && A.state !== 'vanishing') {
     const d = Math.hypot(playerGroup.position.x - x, playerGroup.position.z - z);
@@ -33570,8 +33718,8 @@ function updateAmajounProxy(dt) {
   if (A.group.position.distanceTo(_sv.set(x, y, z)) > 3) { A.group.position.copy(_sv); if (vis) sfxWhisper(undefined, 0.45); } // he doesn't walk; he's just closer
   else A.group.position.lerp(_sv, Math.min(1, dt * 10));
   A.group.rotation.y = ry; A.head.rotation.z = hz; A.head.position.y = hy;
-  A.group.visible = vis && (state !== 'vanishing' || Math.random() < 0.5);
-  A.timer = timer; amajounPose(dt);
+  A.group.visible = state !== 'vanishing' || Math.random() < 0.5;
+  A.timer = timer; amajounPosed(dt);
 }
 
 /* ---------- Animals: each player runs the ones near them, the others see them ---------- */
@@ -33900,6 +34048,7 @@ function lampMap(M = TMAP) { if (SAFE) return 0; const W = M.W, H = M.H, E = new
   const D = new Uint8Array(W * H * 4); for (let i = 0; i < W * H; i++) { for (let c = 0; c < 3; c++) D[i * 4 + c] = Math.min(255, Math.round(Math.sqrt(E[i * 3 + c] / M.E) * 255)); D[i * 4 + 3] = slope ? Math.max(0, Math.min(255, Math.round((GY[i] - M.y0) / M.dy * 255))) : 255; }
   const t = new THREE.DataTexture(D, W, H, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; M.tex = t; if (!slope) { TLU.uTM.value = t; TLU.uTMy.value.set(M.y0, 0); } M.on = L.length; M.walls = walls.length; return L.length; }
 /* ---- 13b_pipeline.js ---- */
+const EASE_DOT = [0.36, 0.32, 0.28, 0.25, 0.22];   // (see PACE.ease: a thing smaller than this makes it is left out; from a dot and a half to two and a quarter)
 /* ================= NOTHING IS DRAWN THAT NOBODY SEES (Update 24) =================
    The rule of this file: not one dot of the picture may change. No smaller textures, no shorter view, no simpler light. Only work that ends in nothing is left out.
      VisibilityManager    once a picture, one walk through the world: what is there, how big, where; what has moved. Everything else asks this list instead of walking again
@@ -33993,7 +34142,7 @@ const VisibilityManager = { cap: 0, n: 0, nc: 0, O: [], S: new Float64Array(0), 
         k += n - 1; continue; }
       const f = F[k]; if (f === 16) continue; const o = L[k]; if (o.visible === false) continue; V.mine = f & 2; const i = V.add(o); V.T[i] = k; if ((f & 1) !== 0 && o.castShadow === true && o.isSprite !== true) V.C[V.nc++] = f & 4 ? ~i : i; } V.mine = 0; V.O.length = V.n; V.measure();
     _pvM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); V.planes(_pvM.elements, V.P); const p = V.P, S = V.S; /* (Update 25) the forty knobs on the dashboard of a car a hundred metres away, seven millimetres each, were forty drawings and a twentieth of a dot. Whatever would be smaller than half a dot, corner to corner, is left out. What shines is never left out: a far lamp is a point, and is seen */
-    const px = cam === camera && V.dots ? cam.projectionMatrix.elements[5] * renderer.domElement.height * 2 : 0; V.tiny = 0; let n = 0; for (let i = 0; i < V.n; i++) { const q = i * 4, r = S[q + 3]; let v = 1; if (r !== Infinity) { const x = S[q], y = S[q + 1], z = S[q + 2]; if (r < 0.2 && px > 0) { const a = x - V.ex, b = y - V.ey, c = z - V.ez, t = r * px; if (a * a + b * b + c * c > t * t && dull(V.O[i])) { V.tiny++; V.in[i] = 0; continue; } } for (let o = 0; o < 24; o += 4) if (p[o] * x + p[o + 1] * y + p[o + 2] * z + p[o + 3] < -r) { v = 0; break; } } V.in[i] = v; n += v; } V.inside = n; }; }
+    const px = cam === camera && V.dots ? cam.projectionMatrix.elements[5] * renderer.domElement.height * 2 : 0; V.tiny = 0; let n = 0; for (let i = 0; i < V.n; i++) { const q = i * 4, r = S[q + 3]; let v = 1; if (r !== Infinity) { const x = S[q], y = S[q + 1], z = S[q + 2]; if (r < 0.5 && px > 0) { const a = x - V.ex, b = y - V.ey, c = z - V.ez, t = r * px * EASE_DOT[PACE.ease * 2];   /* (Update 34: smaller than a dot and a half, corner to corner. It was half a dot) */ if (a * a + b * b + c * c > t * t && dull(V.O[i])) { V.tiny++; V.in[i] = 0; continue; } } for (let o = 0; o < 24; o += 4) if (p[o] * x + p[o + 1] * y + p[o + 2] * z + p[o + 3] < -r) { v = 0; break; } } V.in[i] = v; n += v; } V.inside = n; }; }
 const _pvM = new THREE.Matrix4(), _pvP = new THREE.Matrix4(), _pvV = new THREE.Vector3();
 /* somebody asks: can this ball be in the picture at all? (as of the last picture; r: how far round it things still matter) */
 VisibilityManager.near = (x, y, z, r) => { const p = VisibilityManager.P; for (let o = 0; o < 24; o += 4) if (p[o] * x + p[o + 1] * y + p[o + 2] * z + p[o + 3] < -r) return false; return true; };
@@ -34048,7 +34197,7 @@ void main(){ ivec2 t = ivec2(gl_FragCoord.xy), S = ivec2(uS), G = ivec2(${W0}, $
   const box = H.box = (o, R) => { const g = o.geometry; if (g.boundingBox === null) g.computeBoundingBox(); const b = g.boundingBox, e = o.matrixWorld.elements, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2, cz = (b.min.z + b.max.z) / 2, hx = (b.max.x - b.min.x) / 2, hy = (b.max.y - b.min.y) / 2, hz = (b.max.z - b.min.z) / 2, X = e[0] * cx + e[4] * cy + e[8] * cz + e[12], Y = e[1] * cx + e[5] * cy + e[9] * cz + e[13], Z = e[2] * cx + e[6] * cy + e[10] * cz + e[14], ax = Math.abs(e[0]) * hx + Math.abs(e[4]) * hy + Math.abs(e[8]) * hz + 0.02, ay = Math.abs(e[1]) * hx + Math.abs(e[5]) * hy + Math.abs(e[9]) * hz + 0.02, az = Math.abs(e[2]) * hx + Math.abs(e[6]) * hy + Math.abs(e[10]) * hz + 0.02; const B = R.b = R.bb || (R.bb = new Float32Array(6)); B[0] = X - ax; B[1] = Y - ay; B[2] = Z - az; B[3] = X + ax; B[4] = Y + ay; B[5] = Z + az; return B; };
   const triOf = o => { const g = o.geometry; if (!g) return 2; const n = g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0; return n / 3 * (o.isInstancedMesh ? o.count : 1); }; H.triOf = triOf;
   // before the picture: whoever was hidden, and is hidden still, is taken out of it
-  H.hide = () => { H.nh = H.tested = 0; H.tris = 0; if (H.off || H.dead || !H.rt) return; H.fetch(); if (!H.ready()) return; const V = VisibilityManager, S = V.S; for (let i = 0; i < V.n; i++) { if (!V.in[i]) continue; const o = V.O[i], R = o._pv; if (!R.ok || R.r > 60 || o.children.length) continue; if (R.hid === 0 && (V.frame + o.id) & 1) continue; H.tested++; let h; if (R.r === Infinity) h = false; else if (o.isInstancedMesh === true || o.isSkinnedMesh === true || o.isSprite === true) h = H.test(R.x - R.r, R.y - R.r, R.z - R.r, R.x + R.r, R.y + R.r, R.z + R.r); else { const b = R.b || box(o, R); h = b[4] >= WATER_LEVEL + 0.1 && H.test(b[0], b[1], b[2], b[3], b[4], b[5]); }
+  H.hide = () => { H.nh = H.tested = 0; H.tris = 0; if (H.off || H.dead || !H.rt) return; H.fetch(); if (!H.ready()) return; const V = VisibilityManager, S = V.S; for (let i = 0; i < V.n; i++) { if (!V.in[i]) continue; const o = V.O[i], R = o._pv; if (!R.ok || R.r > 60 || o.children.length || o.material === FO.mat.grass) continue;   /* (grass is never held back: what is known about it is two or three pictures old, and it blinked at every corner and brow) */ if (R.hid === 0 && (V.frame + o.id) & 1) continue; H.tested++; let h; if (R.r === Infinity) h = false; else if (o.isInstancedMesh === true || o.isSkinnedMesh === true || o.isSprite === true) h = H.test(R.x - R.r, R.y - R.r, R.z - R.r, R.x + R.r, R.y + R.r, R.z + R.r); else { const b = R.b || box(o, R); h = b[4] >= WATER_LEVEL + 0.1 && H.test(b[0], b[1], b[2], b[3], b[4], b[5]); }
       if (!h) { R.hid = 0; continue; } if (++R.hid < 2) continue; o.visible = false; H.hid[H.nh++] = o; if (_F3.on) H.tris += triOf(o); } void S; };
   H.show = () => { for (let i = 0; i < H.nh; i++) H.hid[i].visible = true; if (H.nh) H.last = H.nh; H.nh = 0; }; }
 
@@ -34060,9 +34209,9 @@ const ShadowPasses = { light: null, vp: 0, list: [], one: [null], fr: null, face
   const trees = (l, range, lx, ly, lz, sweep) => { if (underNow) return; const ortho = l.shadow.camera.isOrthographicCamera, slot = slotOf(l), e = l.shadow.camera.matrixWorldInverse.elements, pr = l.shadow.camera.projectionMatrix.elements, sig = range !== Infinity && !l.isSpotLight ? lx * 3.1 + ly * 7.7 + lz * 13.3 + range : e[0] + e[4] * 3.1 + e[8] * 7.7 + e[1] * 13.3 + e[5] * 17.9 + e[12] * 23.1 + e[13] * 29.3 + e[14] * 31.7 + pr[0] * 37.1 + pr[5] * 41.3 + pr[12] * 43.7 + pr[13] * 47.9; const first = Q.vp === 0 || l.isDirectionalLight, byRange = l.isPointLight === true;
     for (let i = 0; i < FO.P.length; i++) { const P = FO.P[i]; for (let q = 0; q < P.L.length; q++) { const L = P.L[q]; if (!L) continue; const N = ortho ? L.all : L.see; if (!N || !L.ms.some(YESCAST)) continue; if (!L.reach) { for (const m of L.ms) { const g = m.geometry; if (g.boundingSphere === null) g.computeBoundingSphere(); L.reach = Math.max(L.reach || 0, g.boundingSphere.center.length() + g.boundingSphere.radius); } L.reach += 0.4; }   /* (0.4: what the wind does) */ const M0 = L.mat.array; const T = (L.tw || (L.tw = {}))[slot] || (L.tw[slot] = { ms: null, cap: 0, n: 0, key: '', sig: NaN, mat: null });
       if (first && (T.key !== FO.key || T.sig !== sig || sweep)) { T.key = FO.key; T.sig = sig; let n = 0; for (let j = 0; j < N; j++) { const o = j * 16, x = M0[o + 12], y = M0[o + 13], z = M0[o + 14], a0 = M0[o] * M0[o] + M0[o + 1] * M0[o + 1] + M0[o + 2] * M0[o + 2], b0 = M0[o + 4] * M0[o + 4] + M0[o + 5] * M0[o + 5] + M0[o + 6] * M0[o + 6], r = Math.sqrt(a0 > b0 ? a0 : b0) * L.reach; if (range !== Infinity) { const a = x - lx, b = y - ly, c = z - lz, m = range + r; if (a * a + b * b + c * c > m * m) continue; } if (!byRange) { let out = false; for (let k = 0; k < 24; k += 4) if (pl[k] * x + pl[k + 1] * y + pl[k + 2] * z + pl[k + 3] < -r) { out = true; break; } if (out || sweep && swept(x, y, z, r)) continue; } if (n < 8192) idx[n++] = j; else { n = -1; break; } }
-        if (n < 0) { T.n = -1; } else { T.n = n; if (n) { if (n > T.cap) { if (T.ms) T.ms.forEach(m => m.dispose()); T.cap = Math.max(32, 1 << Math.ceil(Math.log2(n))); let mat = null; T.ms = L.ms.filter(m => m.castShadow).map(m => { const t = new THREE.InstancedMesh(m.geometry, m.material, T.cap); if (mat) t.instanceMatrix = mat; else { mat = T.mat = t.instanceMatrix; mat.setUsage(THREE.DynamicDrawUsage); } t.castShadow = true; t.frustumCulled = false; t.customDepthMaterial = m.customDepthMaterial; t.customDistanceMaterial = m.customDistanceMaterial; t.userData.of = m; t.matrixAutoUpdate = false; t.layers.mask = m.layers.mask; return t; }); }
+        if (n < 0) { T.n = -1; } else { T.n = n; if (n && byRange) { const B = T.box || (T.box = new Float64Array(4)); let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let j = 0; j < n; j++) { const o = idx[j] * 16, x = M0[o + 12], y = M0[o + 13], z = M0[o + 14], s = Math.max(Math.hypot(M0[o], M0[o + 1], M0[o + 2]), Math.hypot(M0[o + 4], M0[o + 5], M0[o + 6])) * L.reach; x0 = Math.min(x0, x - s); x1 = Math.max(x1, x + s); y0 = Math.min(y0, y - s); y1 = Math.max(y1, y + s); z0 = Math.min(z0, z - s); z1 = Math.max(z1, z + s); } B[0] = (x0 + x1) / 2; B[1] = (y0 + y1) / 2; B[2] = (z0 + z1) / 2; B[3] = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2; } if (n) { if (n > T.cap) { if (T.ms) T.ms.forEach(m => m.dispose()); T.cap = Math.max(32, 1 << Math.ceil(Math.log2(n))); let mat = null; T.ms = L.ms.filter(m => m.castShadow).map(m => { const t = new THREE.InstancedMesh(m.geometry, m.material, T.cap); if (mat) t.instanceMatrix = mat; else { mat = T.mat = t.instanceMatrix; mat.setUsage(THREE.DynamicDrawUsage); } t.castShadow = true; t.frustumCulled = false; t.customDepthMaterial = m.customDepthMaterial; t.customDistanceMaterial = m.customDistanceMaterial; t.userData.of = m; t.matrixAutoUpdate = false; t.layers.mask = m.layers.mask; return t; }); }
           const A = T.mat.array, M = M0; for (let j = 0; j < n; j++) { const a = idx[j] * 16, b = j * 16; for (let k = 0; k < 16; k++) A[b + k] = M[a + k]; } T.mat.clearUpdateRanges(); T.mat.addUpdateRange(0, n * 16); T.mat.needsUpdate = true; T.ms.forEach(m => { m.count = n; m.geometry = m.userData.of.geometry; }); } } }
-      if (T.n === 0) { Q.cut += N; continue; } if (T.n < 0) { L.ms.forEach(m => { if (m.castShadow) Q.list[Q.n++] = m; }); continue; } Q.cut += N - T.n; for (let k = 0; k < T.ms.length; k++) Q.list[Q.n++] = T.ms[k]; } } };
+      if (T.n === 0) { Q.cut += N; continue; } if (byRange && T.n > 0 && T.box) { const B = T.box; let out = false; for (let k = 0; k < 24; k += 4) if (pl[k] * B[0] + pl[k + 1] * B[1] + pl[k + 2] * B[2] + pl[k + 3] < -B[3]) { out = true; break; } if (out) { Q.cut += N; continue; } }   /* (none of them on this side of the lamp) */ if (T.n < 0) { L.ms.forEach(m => { if (m.castShadow) Q.list[Q.n++] = m; }); continue; } Q.cut += N - T.n; for (let k = 0; k < T.ms.length; k++) Q.list[Q.n++] = T.ms[k]; } } };
   const YESCAST = m => m.castShadow === true, L2 = [], L3 = []; let n2 = 0, n3 = 0;   // (plain things first, then people, then what stands in hundreds: each kind has a shader of its own, and going to and fro between them costs)
   // does the shadow of this ball, all the way down to the ground, touch what is in front of you? (W: your view, wider by seven degrees and two metres: the moon's drawing is used for a picture or two)
   const swept = (x, y, z, r) => { if (Q.dbg && Q.dbg(x, y, z, r)) return false; const W = V.W, d = moonD, T = Math.min(700, Math.max(0, (y + r + 14) / Math.max(0.05, -d[1]))); for (let o = 0; o < 24; o += 4) { const s = W[o] * x + W[o + 1] * y + W[o + 2] * z + W[o + 3], t = s + T * (W[o] * d[0] + W[o + 1] * d[1] + W[o + 2] * d[2]); if ((s > t ? s : t) < -r) return true; } return false; };
@@ -34082,13 +34231,29 @@ const ShadowPasses = { light: null, vp: 0, list: [], one: [null], fr: null, face
     const again = k.a0 === sum[0] && k.b0 === sum[1] && k.d0 === sum[2]; k.a0 = sum[0]; k.b0 = sum[1]; k.d0 = sum[2]; if (!again || sh.map === null) { run(0); return true; }   /* (the same as the last time: worth keeping) */
     const m = sh.map; if (k.rt === null || k.rt.width !== m.width || k.rt.height !== m.height) { if (k.rt) k.rt.dispose(); k.rt = new THREE.WebGLRenderTarget(m.width, m.height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); }
     run(1); const was = renderer.getRenderTarget(); renderer.setRenderTarget(k.rt); blit(m, k.rt, m.width, m.height); renderer.setRenderTarget(was); k.map = m; k.ep = Q.epoch; k.a = sum[0]; k.b = sum[1]; k.d = sum[2]; Q.pre = k.rt; run(2); return true; };
-  const face = () => { if (Q.pre !== null && Q.vp === 0) { const m = Q.light.shadow.map; blit(Q.pre, m, m.width, m.height); } const only = Q.only, st = Q.st; const l = Q.light, sh = l.shadow, fr = sh.getFrustum(), custom = own.call(fr, 'intersectsObject') && fr.intersectsObject !== YES, P = fr.planes; for (let i = 0; i < 6; i++) { const n = P[i].normal, o = i * 4; pl[o] = n.x; pl[o + 1] = n.y; pl[o + 2] = n.z; pl[o + 3] = P[i].constant; } if (!custom) { fr.intersectsObject = YES; Q.fr = fr; } if (l === moon && !custom) { const k = MSH.on && MSH.F.plan[Q.vp] === 'n' ? 1 : 0, m = Q.mp[k] || (Q.mp[k] = new Float64Array(24)); m.set(pl); Q.mpT[k] = V.frame; }
-    const e = l.matrixWorld.elements, lx = e[12], ly = e[13], lz = e[14], range = l.isDirectionalLight || !(l.distance > 0) ? Infinity : l.distance; let sweep = false; if (l === moon && !custom && !Q.inside && Q.dir[1] < -0.05 && Q.W) { sweep = true; moonD = Q.dir; }
-    Q.n = n2 = n3 = 0; Q.faces++; const S = V.S, C = V.C, O = V.O; for (let c = 0; c < V.nc; c++) { let i = C[c]; if (only !== 0) { const t = st[c]; if (t === 2 || t === 1 !== (only === 1)) { Q.cut++; continue; } } if (i < 0) { Q.list[Q.n++] = O[~i]; continue; }   /* (one with others hanging on it: three.js looks through those itself) */ const o = O[i]; if (o.userData.forest === true) continue; const q = i * 4, r = S[q + 3]; if (r !== Infinity) { const x = S[q], y = S[q + 1], z = S[q + 2]; if (custom && !(r > 2.7 || o.isInstancedMesh === true)) { Q.cut++; continue; } let out = false; for (let k = 0; k < 24; k += 4) if (pl[k] * x + pl[k + 1] * y + pl[k + 2] * z + pl[k + 3] < -r) { out = true; break; } if (!out && range !== Infinity) { const a = x - lx, b = y - ly, d = z - lz, m = range + r; if (a * a + b * b + d * d > m * m) out = true; } if (!out && sweep && swept(x, y, z, r)) out = true; if (out) { Q.cut++; continue; } } if (o.isSkinnedMesh === true) L2[n2++] = o; else if (o.isInstancedMesh === true) L3[n3++] = o; else Q.list[Q.n++] = o; } for (let k = 0; k < n2; k++) Q.list[Q.n++] = L2[k]; for (let k = 0; k < n3; k++) Q.list[Q.n++] = L3[k];
-    if (only !== 1) trees(l, range, lx, ly, lz, sweep); Q.list.length = Q.n; Q.drawn += Q.n; Q.vp++; };
+  /* ---------- and so does the moon (Update 34) ----------
+     Its near half was drawn anew every second or third picture, houses, woods and people alike: that was dear, and still your own shadow came after you in jerks. Now what stands still is drawn as seldom as before, or more seldom, and put
+     aside; whoever moves is drawn on a copy of it at every single picture. What was in the copy is marked (_pv.ms), so nobody is missing and nobody is there twice */
+  const K = Q.moonKept = { rt: null, id: 0, map: null, ep: -1, n: 0 };
+  const moonSort = fresh => { const C = V.C, O = V.O, c0 = moon.target.position; if (Q.st.length < V.nc) Q.st = new Uint8Array(V.nc * 2); const st = Q.st; let near = 0; if (fresh) K.id++; for (let c = 0; c < V.nc; c++) { const i = C[c] < 0 ? ~C[c] : C[c], o = O[i], P = o._pv; st[c] = 0;
+      if (fresh) { if (o.isSkinnedMesh === true || V.frame - P.mv < 90 || o.userData.dyn === true || o.morphTargetInfluences !== undefined && o.morphTargetInfluences.length > 0) continue; st[c] = 1; P.ms = K.id; continue; }
+      if (P.ms === K.id) { st[c] = 1; continue; } const w = o.matrixWorld.elements, x = w[12] - c0.x, z = w[14] - c0.z; if (x * x + z * z < 1600) near++; else st[c] = 1; } return near; };
+  const moonRun = (sm, sh, need, cam, only) => { Q.only = only; Q.vp = 0; sh.needsUpdate = true; sm.needsUpdate = need; try { PIPE.own.call(sm, Q.one, ROOT, cam); } finally { Q.only = 0; Q.pre = null; if (Q.fr) { delete Q.fr.intersectsObject; Q.fr = null; } } };
+  const moonWhole = (sm, sh, need, cam) => { moonSort(true); moonRun(sm, sh, need, cam, 1); const m = sh.map; if (!m) return; const w = m.width / 2, h = m.height; if (K.rt === null || K.rt.width !== w || K.rt.height !== h) { if (K.rt) K.rt.dispose(); K.rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); }
+    const was = renderer.getRenderTarget(); renderer.setRenderTarget(K.rt); blit(m, K.rt, w, h); renderer.setRenderTarget(was); K.map = m; K.ep = Q.epoch; if (moonSort(false)) moonOver(sm, sh, need, cam); };
+  const moonOver = (sm, sh, need, cam) => { MSH.F.again = true; Q.pre = K.rt; try { moonRun(sm, sh, need, cam, 2); K.n++; } finally { MSH.F.again = false; } };
+  const moonKeeps = () => MSH.on && Q.keep && !WEAK;
+  const moonBetween = (sm, sh, need, cam) => { if (K.map === null || K.map !== sh.map || K.ep !== Q.epoch || inAsylumNow && !cutsceneActive || moonFlash > 0.02 || moon.intensity < 0.01) return; if (moonSort(false)) moonOver(sm, sh, need, cam); };
+  const inCarPart = o => { const R = o._pv; if (R.jp === undefined) { let p = o.parent, y = false; while (p) { if (p === carGroup) { y = true; break; } p = p.parent; } R.jp = y; } return R.jp; };
+  const face = () => { if (Q.pre !== null && Q.vp === 0) { const m = Q.light.shadow.map; blit(Q.pre, m, Q.pre.width, Q.pre.height); } const only = Q.only, st = Q.st; const l = Q.light, sh = l.shadow, fr = sh.getFrustum(), custom = own.call(fr, 'intersectsObject') && fr.intersectsObject !== YES, P = fr.planes; for (let i = 0; i < 6; i++) { const n = P[i].normal, o = i * 4; pl[o] = n.x; pl[o + 1] = n.y; pl[o + 2] = n.z; pl[o + 3] = P[i].constant; } if (!custom) { fr.intersectsObject = YES; Q.fr = fr; } if (l === moon && !custom) { const k = MSH.on && MSH.F.plan[Q.vp] === 'n' ? 1 : 0, m = Q.mp[k] || (Q.mp[k] = new Float64Array(24)); m.set(pl); Q.mpT[k] = V.frame; }
+    const e = l.matrixWorld.elements, lx = e[12], ly = e[13], lz = e[14], range = l.isDirectionalLight || !(l.distance > 0) ? Infinity : l.distance; let sweep = false; if (l === moon && only !== 2 && !custom && !Q.inside && Q.dir[1] < -0.05 && Q.W) { sweep = true; moonD = Q.dir; }
+    /* (Update 34) what would be smaller than two dots of the shadow's own picture leaves no shadow in it: every knob in the cabin of the car was drawn for the moon, both headlamps and the street lamps. dot: how large a ball has to be, a metre away (or, for the moon, anywhere) */
+    const sc = sh.camera, dot = custom ? 0 : sc.isOrthographicCamera ? (sc.right - sc.left) / (MSH.on ? sh.mapSize.y : sh.mapSize.x) * 1.1 : (l.isPointLight ? 1 : Math.tan(sc.fov * Math.PI / 360)) / (sh.mapSize.y / 2) * 1.1, flat = sc.isOrthographicCamera;
+    Q.n = n2 = n3 = 0; Q.faces++; const S = V.S, C = V.C, O = V.O; for (let c = 0; c < V.nc; c++) { let i = C[c]; if (only !== 0) { const t = st[c]; if (t === 2 || t === 1 !== (only === 1)) { Q.cut++; continue; } } if (i < 0) { Q.list[Q.n++] = O[~i]; continue; }   /* (one with others hanging on it: three.js looks through those itself) */ const o = O[i]; if (o.userData.forest === true) continue; const q = i * 4, r = S[q + 3]; if (r !== Infinity) { const x = S[q], y = S[q + 1], z = S[q + 2]; if (r < 0.6 && o.isMesh === true && o.isInstancedMesh !== true && o.isSkinnedMesh !== true) { if (r < 0.32 && l.isSpotLight !== true && inCarPart(o)) { Q.cut++; continue; }   /* (what lies about in the cabin throws its shadow under the car's own roof; a hundred small things that tremble with the engine, for the moon and for every street lamp) */ if (flat ? r < dot : r * r < ((x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz)) * dot * dot) { Q.cut++; continue; } } if (custom && !(r > 2.7 || o.isInstancedMesh === true)) { Q.cut++; continue; } let out = false; for (let k = 0; k < 24; k += 4) if (pl[k] * x + pl[k + 1] * y + pl[k + 2] * z + pl[k + 3] < -r) { out = true; break; } if (!out && range !== Infinity) { const a = x - lx, b = y - ly, d = z - lz, m = range + r; if (a * a + b * b + d * d > m * m) out = true; } if (!out && sweep && swept(x, y, z, r)) out = true; if (out) { Q.cut++; continue; } } if (o.isSkinnedMesh === true) L2[n2++] = o; else if (o.isInstancedMesh === true) L3[n3++] = o; else Q.list[Q.n++] = o; } for (let k = 0; k < n2; k++) Q.list[Q.n++] = L2[k]; for (let k = 0; k < n3; k++) Q.list[Q.n++] = L3[k];
+    if (l === moon && only !== 0 ? only === 1 : only !== 1) trees(l, range, lx, ly, lz, sweep); Q.list.length = Q.n; Q.drawn += Q.n; Q.vp++; };
   const ROOT = { isMesh: false, isLine: false, isPoints: false, layers: { test: YES }, children: Q.list, get visible() { face(); return true; } };
   PIPE.shadow = function (sm, L, s, cam) { OcclusionCuller.show(); if (!PIPE.live || L.length === 1 && L[0] === RMAP.light) { PIPE.own.call(sm, L, s, cam); return; } if (!L.length || sm.autoUpdate === false && sm.needsUpdate === false) return; const need = sm.needsUpdate; Q.drawn = Q.cut = Q.faces = Q.lights = 0;
-    for (let i = 0; i < L.length; i++) { const l = L[i], sh = l.shadow; if (!sh || sh.autoUpdate === false && sh.needsUpdate === false) continue; Q.light = l; Q.vp = 0; Q.lights++; if (l === moon) { _pvV.setFromMatrixPosition(l.target.matrixWorld); const e = l.matrixWorld.elements, x = _pvV.x - e[12], y = _pvV.y - e[13], z = _pvV.z - e[14], d = 1 / Math.hypot(x, y, z); Q.dir[0] = x * d; Q.dir[1] = y * d; Q.dir[2] = z * d; Q.view(cam); } Q.one[0] = l; if (Q.keep && l.isPointLight === true && lampOf(l)) { lampDraw(sm, l, sh, need, cam); continue; } sm.needsUpdate = need; try { PIPE.own.call(sm, Q.one, ROOT, cam); } finally { if (Q.fr) { delete Q.fr.intersectsObject; Q.fr = null; } } } sm.needsUpdate = false; Q.list.length = 0; };
+    for (let i = 0; i < L.length; i++) { const l = L[i], sh = l.shadow; if (!sh) continue; if (sh.autoUpdate === false && sh.needsUpdate === false) { if (l === moon && moonKeeps()) { Q.light = l; Q.vp = 0; Q.one[0] = l; moonBetween(sm, sh, need, cam); } continue; } Q.light = l; Q.vp = 0; Q.lights++; if (l === moon) { _pvV.setFromMatrixPosition(l.target.matrixWorld); const e = l.matrixWorld.elements, x = _pvV.x - e[12], y = _pvV.y - e[13], z = _pvV.z - e[14], d = 1 / Math.hypot(x, y, z); Q.dir[0] = x * d; Q.dir[1] = y * d; Q.dir[2] = z * d; Q.view(cam); } Q.one[0] = l; if (Q.keep && l.isPointLight === true && lampOf(l)) { lampDraw(sm, l, sh, need, cam); continue; } if (l === moon && moonKeeps() && moonFlash <= 0.02) { moonWhole(sm, sh, need, cam); continue; } sm.needsUpdate = need; try { PIPE.own.call(sm, Q.one, ROOT, cam); } finally { if (Q.fr) { delete Q.fr.intersectsObject; Q.fr = null; } } } sm.needsUpdate = false; Q.list.length = 0; };
   // your view, a little wider; and the moment it was taken. Turn further than five degrees and the moon is asked again at once
   Q.wide = (cam, out) => { const p = cam.projectionMatrix.elements; _pvP.copy(cam.projectionMatrix); _pvP.elements[0] = p[0] / 1.3; _pvP.elements[5] = p[5] / 1.3; _pvP.elements[8] /= 1.3; _pvP.elements[9] /= 1.3; _pvM.multiplyMatrices(_pvP, cam.matrixWorldInverse); V.planes(_pvM.elements, out, 2.2); out[23] = 1e9; };
   Q.keep = true; Q.W = false; Q.view = cam => { const p = cam.projectionMatrix.elements; Q.wide(cam, V.W); const e = cam.matrixWorld.elements; Q.D[0] = -e[8]; Q.D[1] = -e[9]; Q.D[2] = -e[10]; Q.D[3] = p[5]; Q.px = e[12]; Q.pz = e[14]; Q.W = true; };
@@ -34395,8 +34560,8 @@ function updateSky(dt) {
   moon.intensity = (NL.moon * (1 - N.low * 0.32) + moonFlash * 5) * envScale;
   if (nightVision) hemiLight.intensity *= (envScale > 0.5 ? 1.8 : 0.4) * Math.pow(NL.k, -0.72);
   cineLift += ((cutsceneActive ? (chapCut ? (chapCut.def && chapCut.def.expo) || 1.42 : 1.25) : 1) - cineLift) * Math.min(1, dt * 2); // films are lit to be watched: a little brighter than play
-  if (!WEAK) { const inside = inAsylumNow && !cutsceneActive; moonShadowTick = (moonShadowTick + 1) % [6, 5, 3, 2, 1][gq('shadow')];   // (frozen, not switched off: switching would recompile every shader)
-    moon.shadow.autoUpdate = !inside && (moonShadowTick === 0 || cutsceneActive); }   // (the moon is dim and slow: its shadows need not be drawn again for every single picture)
+  if (!WEAK) { const inside = inAsylumNow && !cutsceneActive; moonShadowTick = (moonShadowTick + 1) % (MSH.on && (inCar || NL.town > 0.5) ? 24 : [6, 5, 4, 3, 2][gq('shadow')]);   /* (where there are houses rather than trees in the wind, what stands still is drawn again when you have moved on, or after a third of a second) */   // (frozen, not switched off: switching would recompile every shader)
+    moon.shadow.autoUpdate = !inside && (moonShadowTick === 0 || cutsceneActive && !MSH.on); }   // (the moon is dim and slow: its shadows need not be drawn again for every single picture. Update 34: people and whatever else moves are, in between: moonBetween, 13b_pipeline.js)
   renderer.toneMappingExposure = 1.35 * Math.sqrt(settings.bright) * camIris * headIris(rdtIris()) * (nightVision ? (underNow ? 1.35 : 2.4) : 1) * cineLift * filmStop(dt);
   const fogTarget = [0.026, 0.028, 0.03, 0.032, 0.034, 0.033, 0.036, 0.036, 0.04][Math.min(storyChapter, 8)] * (IS_TOUCH ? 1 : [1.12, 1, 0.85, 0.76, 0.66][gq('view')] * (1 - 0.2 * NL.town * (gq('view') > 1 ? 1 : 0))) + (amajounNear() ? 0.012 : 0) - (storyDone ? 0.02 : 0)
     + (1 - rainLevel) * 0.008 - (inAsylumNow ? 0.018 : 0) - (nightVision ? 0.012 : 0);
@@ -34427,12 +34592,15 @@ function wd(fn, a, b, c) {
    long as everybody else's. (A single hitch is still just a hitch.) */
 const SLOW = { e: 0.016, ms: 0, probe: 0 };
 function slowSteps(real) { if (SLOW.e < 0.052 || real < 0.055) return 1; const want = Math.ceil(Math.min(real, SLOW.e * 1.5, 0.22) / 0.05); if (want < 2) return 1; const ms = SLOW.ms || 0, most = ms ? 1 + Math.floor(Math.min(real, 0.3) * 1000 * 0.35 / ms) : 2; if (most < 2) { SLOW.probe = 90; return 1; } return Math.min(want, most, 4); }
-let frameAcc = 0;
-function animate() {
+/* (Update 34) The clock of the picture is the screen's own: the time the browser hands over with every picture, not the moment this code happened to get its turn, which wobbles by some thousandths of a second. That wobble was in everything that moved.
+   The cap keeps what is left over: a screen with 144 pictures a second used to get 48 of them with the cap at 60, one with 75 got 37 */
+let frameAcc = 0, frameAt = 0, frameDue = 0;
+function animate(at0) {
   requestAnimationFrame(animate);
+  const nowMs = at0 > 0 ? at0 : performance.now(), gone = frameAt ? Math.max(0, Math.min(1, (nowMs - frameAt) / 1000)) : 1 / 60; frameAt = nowMs;
   // optional frame cap (Settings): steadier on hot laptops, and footsteps keep an even rhythm
-  if (settings.fps > 0) { frameAcc += clock.getDelta(); if (frameAcc < 1 / settings.fps - 0.002) return; }
-  const real = settings.fps > 0 ? frameAcc : clock.getDelta(); frameAcc = 0; SLOW.e += (Math.min(real, 0.25) - SLOW.e) * 0.12;
+  frameAcc += gone; if (settings.fps > 0) { const step = 1 / settings.fps; frameDue += gone; if (frameDue < step - 0.0025) return; frameDue = Math.max(0, Math.min(step * 0.5, frameDue - step)); }
+  const real = frameAcc; frameAcc = 0; SLOW.e += (Math.min(real, 0.25) - SLOW.e) * 0.12;
   const n = slowSteps(real), dt = n > 1 ? Math.min(0.05, real / n) : Math.min(real, Math.max(0.05, Math.min(SLOW.e, 0.075)));
   nowSec += dt; if (_F3.on) overlayBegin(); HAIR_WIND.uTime.value = nowSec % 3600; HU_NEAR.tick(2.5);
   updateGrain(dt);
@@ -34514,6 +34682,7 @@ function tick(dt, hidden, at) {
     if (moving !== zoomMoving) { zoomMoving = moving; if (typeof sfxZoomMotor === 'function') sfxZoomMotor(moving); if (!moving && zoomAmt > 0.05) focusHunt = Math.max(focusHunt, 0.45); } }
   if (!inCar && !cutsceneActive) { const fov = settings.fov / (1 + zoomAmt * 3); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); } }
   { const k = Math.tan(camera.fov * Math.PI / 360) / Math.tan(settings.fov * Math.PI / 360); viewRoot.scale.set(k, k, 1); }
+  if (filmRuns()) { FILM.hid = true; viewRoot.visible = false; } else if (FILM.hid) { FILM.hid = false; viewRoot.visible = true; }   // (Update 34: your hands and what is in them hang on the camera, and in a film the camera is somebody else's)
   if (inCar !== lastInCarClass) { lastInCarClass = inCar; document.documentElement.classList.toggle('incar', inCar); }
   // Fear on screen and in the mix
   setDom('danger', 'opacity', (danger * 0.9).toFixed(2));
