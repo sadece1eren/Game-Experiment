@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', '51e5bd1394')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', '195ab93312')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -218,7 +218,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-32';
+const GAME_VERSION = 'update-33';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -2616,14 +2616,14 @@ const ROAD_BOX = ROADS.map(R => [Math.min(...R.map(p => p[0])), Math.min(...R.ma
 roadsReady = true;
 function distToRoad(x, z) {
   let best = Infinity;
-  for (let q = 0; q < ROADS.length; q++) { const R = ROADS[q], B = ROAD_BOX[q]; if (Math.hypot(Math.max(B[0] - x, 0, x - B[2]), Math.max(B[1] - z, 0, z - B[3])) >= best) continue; for (let i = 0; i < R.length - 1; i++) {
+  for (let q = 0; q < ROADS.length; q++) { const R = ROADS[q], B = ROAD_BOX[q], ox = x < B[0] ? B[0] - x : x > B[2] ? x - B[2] : 0, oz = z < B[1] ? B[1] - z : z > B[3] ? z - B[3] : 0; if (ox * ox + oz * oz >= best) continue; for (let i = 0; i < R.length - 1; i++) {
     const [ax, az] = R[i], [bx, bz] = R[i + 1];
     const dx = bx - ax, dz = bz - az;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+    const ex = x - (ax + dx * t), ez = z - (az + dz * t), d = ex * ex + ez * ez;
     if (d < best) best = d;
   } }
-  return best;
+  return Math.sqrt(best);   // (Update 33: squares until the end; it is asked half a million times while the county is built)
 }
 function nearRoad(x, z, w) { return distToRoad(x, z) < w; }
 
@@ -7148,16 +7148,19 @@ const FUR = {
      plank   eight boards side by side, nailed at the ends, worn in the middle
      prop    the furniture's wood: nearly white, because every piece brings its own colour */
 const WOODPIX = (() => {
-  const T = {}, tile = (u, v, fx, fy, s) => { const k = fx + '|' + fy + '|' + s, L = T[k] || (T[k] = (() => { const q = mulberry32(fx * 131 + fy * 17 + s * 7), a = new Float32Array(fx * fy); for (let i = 0; i < a.length; i++) a[i] = q(); return a; })()), x = u * fx, y = v * fy, ix = Math.floor(x), iy = Math.floor(y), a = x - ix, b = y - iy, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), i0 = ((ix % fx) + fx) % fx, i1 = (i0 + 1) % fx, j0 = (((iy % fy) + fy) % fy) * fx, j1 = ((((iy + 1) % fy) + fy) % fy) * fx; return (L[j0 + i0] * (1 - p) + L[j0 + i1] * p) * (1 - q) + (L[j1 + i0] * (1 - p) + L[j1 + i1] * p) * q; };
+  /* one grain of chance: fx by fy numbers, smooth in between, closed at the edges. (Update 33: a picture asks each of them a million times. Which numbers a column lies between, and which a row, is found once now: the same dots, in a fifth of the time) */
+  const T = {}, grain = (W, fx, fy, s, off = 0) => { const k = fx + '|' + fy + '|' + s, L = T[k] || (T[k] = (() => { const q = mulberry32(fx * 131 + fy * 17 + s * 7), a = new Float32Array(fx * fy); for (let i = 0; i < a.length; i++) a[i] = q(); return a; })()), I0 = new Int32Array(W), I1 = new Int32Array(W), P = new Float64Array(W); let j0 = 0, j1 = 0, q = 0;
+    const G = { col(off) { for (let n = 0; n < W; n++) { const x = (n / W + off) * fx, ix = Math.floor(x), a = x - ix; P[n] = a * a * (3 - 2 * a); I0[n] = ((ix % fx) + fx) % fx; I1[n] = (I0[n] + 1) % fx; } }, row(v) { const y = v * fy, iy = Math.floor(y), b = y - iy; q = b * b * (3 - 2 * b); j0 = (((iy % fy) + fy) % fy) * fx; j1 = ((((iy + 1) % fy) + fy) % fy) * fx; }, at(n) { const p = P[n], i0 = I0[n], i1 = I1[n]; return (L[j0 + i0] * (1 - p) + L[j0 + i1] * p) * (1 - q) + (L[j1 + i0] * (1 - p) + L[j1 + i1] * p) * q; } }; G.col(off); return G; };
   /* W, H: size; n: boards; pal: [early wood, late wood, how much boards differ]; rings across a board; o: extras */
   return (t, W, H, n, pal, rings, seed, o = {}) => {
     const c = t.image, b = document.createElement('canvas'); c.width = b.width = W; c.height = b.height = H; const g = c.getContext('2d'), h = b.getContext('2d'), I = g.createImageData(W, H), J = h.createImageData(W, H), D = I.data, E = J.data, r = mulberry32(seed), [A, B, vary] = pal, bh = H / n;
     const Bd = Array.from({ length: n }, () => ({ off: (r() - 0.5) * 0.9, ph: r(), amp: 0.25 + r() * 0.75, tone: 1 + (r() - 0.5) * vary, warm: (r() - 0.5) * vary * 0.35, su: r() * 9, kn: r() < (o.knots ?? 0.4) ? Array.from({ length: 1 + Math.floor(r() * 2) }, () => [r(), 0.2 + r() * 0.6, 0.05 + r() * 0.09]) : [] }));
-    for (let y = 0; y < H; y++) { const bi = Math.min(n - 1, Math.floor(y / bh)), Q = Bd[bi], vy = (y - bi * bh) / bh, edge = n > 1 ? Math.min(vy, 1 - vy) * bh : 99; for (let x = 0; x < W; x++) { const u = x / W, w1 = tile(u + Q.ph, y / H, 4, 5 * n, 1 + seed) - 0.5, w2 = tile(u, y / H, 13, 16 * n, 2 + seed) - 0.5; let v = vy - 0.5 + Q.off + w1 * 0.24 + w2 * 0.05, kd = 0; const cat = Q.amp * 0.5 * (1 - Math.cos((u + Q.ph) * 6.2832)); let d = Math.sqrt(v * v + cat * cat * 0.42 + 0.0015) * rings;
+    const g1 = grain(W, 4, 5 * n, 1 + seed), g2 = grain(W, 13, 16 * n, 2 + seed), g5 = grain(W, 24, Math.round(H * 0.5), 5 + seed), g6 = grain(W, 7, Math.round(H * 0.22), 6 + seed), g7 = grain(W, 90, H, 7 + seed), g8 = grain(W, 3, 3, 8 + seed), g9 = o.check && grain(W, 3, 7, 9 + seed, 0.3), g10 = o.check && grain(W, 30, 60, 10 + seed), g11 = o.check && grain(W, 5, 1, 11 + seed), g12 = o.adze && grain(W, 10, 6, 12 + seed), all = [g1, g2, g5, g6, g7, g8, g9, g10, g12].filter(q => q); if (g11) g11.row(0.5); let was = -1;
+    for (let y = 0; y < H; y++) { const bi = Math.min(n - 1, Math.floor(y / bh)), Q = Bd[bi], vy = (y - bi * bh) / bh, edge = n > 1 ? Math.min(vy, 1 - vy) * bh : 99; if (bi !== was) { was = bi; g1.col(Q.ph); } for (const q of all) q.row(y / H); for (let x = 0; x < W; x++) { const u = x / W, w1 = g1.at(x) - 0.5, w2 = g2.at(x) - 0.5; let v = vy - 0.5 + Q.off + w1 * 0.24 + w2 * 0.05, kd = 0; const cat = Q.amp * 0.5 * (1 - Math.cos((u + Q.ph) * 6.2832)); let d = Math.sqrt(v * v + cat * cat * 0.42 + 0.0015) * rings;
         for (const [kx, ky, kr] of Q.kn) { let du = Math.abs(u - kx); du = Math.min(du, 1 - du) * W / bh; const dv = vy - ky, q = Math.sqrt(du * du * 0.5 + dv * dv), f = Math.exp(-(q * q) / (kr * kr * 5)); d = d * (1 - f) + (q / kr * 3.2 + 40) * f; kd = Math.max(kd, 1 - smoothstep(kr * 0.55, kr, q)); }
-        const s = d - Math.floor(d), late = s * s * s * (s > 0.93 ? (1 - s) / 0.07 : 1), fib = tile(u, y / H, 24, Math.round(H * 0.5), 5 + seed) - 0.5, fib2 = tile(u, y / H, 7, Math.round(H * 0.22), 6 + seed) - 0.5, pore = tile(u, y / H, 90, H, 7 + seed) > 0.93 ? 1 : 0, big = tile(u, y / H, 3, 3, 8 + seed) - 0.5; let k = 0.62 * late + 0.10 * fib + 0.14 * fib2 + 0.16 * pore + 0.55 * kd, tn = Q.tone * (1 + big * (o.blot ?? 0.16));
-        let chk = 0; if (o.check) { const ca = tile(u + 0.3, y / H, 3, 7, 9 + seed), cv = Math.abs(ca - 0.5 + (tile(u, y / H, 30, 60, 10 + seed) - 0.5) * 0.02); chk = (1 - smoothstep(0.0, 0.012, cv)) * smoothstep(0.45, 0.6, tile(u, 0.5, 5, 1, 11 + seed)); k += chk * 1.1; } let gap = 0; if (n > 1 && !o.join) { gap = 1 - smoothstep(0.8, 2.6 * H / 1024 + 1.2, edge); k += gap * 1.3; }
-        k = Math.max(0, Math.min(1.3, k)); const i = (y * W + x) * 4; for (let q = 0; q < 3; q++) D[i + q] = Math.max(0, Math.min(255, (A[q] + (B[q] - A[q]) * k) * tn * (1 + (q ? -1 : 1) * Q.warm * (q === 2 ? 1.6 : 1)))); D[i + 3] = 255; const e = 168 - late * 46 + fib * 34 + fib2 * 26 - pore * 40 - chk * 150 - gap * 165 + kd * 30 + (o.adze ? (tile(u, y / H, 10, 6, 12 + seed) - 0.5) * 110 : 0) + (n > 1 ? (Q.ph - 0.5) * 26 : 0); E[i] = E[i + 1] = E[i + 2] = Math.max(0, Math.min(255, e)); E[i + 3] = 255; } }
+        const s = d - Math.floor(d), late = s * s * s * (s > 0.93 ? (1 - s) / 0.07 : 1), fib = g5.at(x) - 0.5, fib2 = g6.at(x) - 0.5, pore = g7.at(x) > 0.93 ? 1 : 0, big = g8.at(x) - 0.5; let k = 0.62 * late + 0.10 * fib + 0.14 * fib2 + 0.16 * pore + 0.55 * kd, tn = Q.tone * (1 + big * (o.blot ?? 0.16));
+        let chk = 0; if (o.check) { const ca = g9.at(x), cv = Math.abs(ca - 0.5 + (g10.at(x) - 0.5) * 0.02); chk = (1 - smoothstep(0.0, 0.012, cv)) * smoothstep(0.45, 0.6, g11.at(x)); k += chk * 1.1; } let gap = 0; if (n > 1 && !o.join) { gap = 1 - smoothstep(0.8, 2.6 * H / 1024 + 1.2, edge); k += gap * 1.3; }
+        k = Math.max(0, Math.min(1.3, k)); const i = (y * W + x) * 4; for (let q = 0; q < 3; q++) D[i + q] = Math.max(0, Math.min(255, (A[q] + (B[q] - A[q]) * k) * tn * (1 + (q ? -1 : 1) * Q.warm * (q === 2 ? 1.6 : 1)))); D[i + 3] = 255; const e = 168 - late * 46 + fib * 34 + fib2 * 26 - pore * 40 - chk * 150 - gap * 165 + kd * 30 + (o.adze ? (g12.at(x) - 0.5) * 110 : 0) + (n > 1 ? (Q.ph - 0.5) * 26 : 0); E[i] = E[i + 1] = E[i + 2] = Math.max(0, Math.min(255, e)); E[i + 3] = 255; } }
     g.putImageData(I, 0, 0); h.putImageData(J, 0, 0);
     if (n > 1 && !o.join) for (let k = 0; k < n; k++) { const x = Math.floor(r() * W), y = k * bh; [g, h].forEach((q, i) => { q.fillStyle = i ? '#101010' : 'rgba(8,5,3,0.92)'; q.fillRect(x, y, 2.4 * W / 1024 + 0.6, bh); [-9, 11].forEach(dx => [0.25, 0.75].forEach(f => { q.fillStyle = i ? '#383838' : 'rgba(20,14,10,0.85)'; q.beginPath(); q.arc(x + dx * W / 1024 * 1.3, y + bh * f, 2.6 * W / 1024 + 0.5, 0, 7); q.fill(); if (!i) { const gr = q.createRadialGradient(x + dx, y + bh * f, 1, x + dx, y + bh * f, 12); gr.addColorStop(0, 'rgba(20,14,10,0.35)'); gr.addColorStop(1, 'rgba(20,14,10,0)'); q.fillStyle = gr; q.fillRect(x + dx - 12, y + bh * f - 12, 24, 24); } })); }); }
     if (o.wear) for (let k = 0; k < o.wear; k++) { const x = r() * W, y = r() * H, q = 20 + r() * 110, gr = g.createRadialGradient(x, y, 0, x, y, q); const c2 = r() < 0.55 ? '12,8,4' : '210,190,160', a = 0.06 + r() * 0.14; gr.addColorStop(0, `rgba(${c2},${a})`); gr.addColorStop(1, `rgba(${c2},0)`); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); }
@@ -7290,16 +7293,16 @@ function signDraw(J) { // J: { text, o, map, emi, rg } (three canvases)
     else if (o.strip) { const q = e.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(255,220,164,0.85)'); q.addColorStop(0.5, 'rgba(236,186,122,0.42)'); q.addColorStop(1, 'rgba(190,140,86,0.16)'); e.fillStyle = q; e.fillRect(0, 0, W, H); }   /* (a long tube tucked under the cornice) */
     else if (!o.nolamp) { const at = o.lampsAt || (n => Array.from({ length: n }, (_, i) => (i + 0.5) / n))(signLamps(W / H)), n = at.length; for (let i = 0; i < n; i++) { const x = at[i] * W, w = Math.min(W / n * 0.62, H * 3.4), p = 0.84 + ((seed >> i) % 3) * 0.08; e.save(); e.translate(x, -H * 0.10); e.scale(w, H * 1.42); const q = e.createRadialGradient(0, 0, 0.02, 0, 0, 1); q.addColorStop(0, `rgba(255,232,190,${p})`); q.addColorStop(0.32, `rgba(255,206,140,${p * 0.72})`); q.addColorStop(0.7, `rgba(196,140,80,${p * 0.25})`); q.addColorStop(1, 'rgba(120,80,40,0)'); e.fillStyle = q; e.fillRect(-1, -1, 2, 2); e.restore(); } }
     e.globalCompositeOperation = 'multiply'; e.drawImage(map, 0, 0); e.restore(); }
-  // height in red, roughness in green
+  J.done = true; J.f = SIGNS.ok; // height in red, roughness in green
   if (rg) { const q = rg.getContext('2d'), w = rg.width, h = rg.height, x = mk(w, h), xg = x.getContext('2d'), y = mk(w, h), yg = y.getContext('2d'); xg.drawImage(A, 0, 0, w, h); yg.drawImage(B, 0, 0, w, h); const I = xg.getImageData(0, 0, w, h), D = I.data, E = yg.getImageData(0, 0, w, h).data; for (let i = 0; i < D.length; i += 4) { D[i + 1] = neon ? 110 : box ? 84 : E[i]; D[i + 2] = 0; D[i + 3] = 255; } q.putImageData(I, 0, 0); }
 }
 const signLamps = asp => Math.max(1, Math.min(4, Math.round(asp / 4.4)));
 function signSize(asp) { const low = WEAK || gq('tex') === 0, W = Math.round(Math.min(low ? 512 : 1024, Math.max(asp < 1 ? 128 : 160, (asp > 4 ? (low ? 64 : 112) : low ? 92 : 184) * asp))); return [W, Math.max(32, Math.round(W / asp))]; }
 // the first board it is nailed to says how long it is: a sign is drawn once more to that, and never stretched
-function signFit(m, L, h) { const J = m.userData.sign; if (J.fit) return; J.fit = true; const asp = L / Math.max(0.01, h); if (Math.abs(asp / J.asp - 1) < 0.05) return; J.asp = asp; const [W, H] = signSize(asp); [[J.map, 1], [J.emi, 2], [J.rg, 2]].forEach(([c, d]) => { if (c) { c.width = Math.max(8, W / d | 0); c.height = Math.max(8, H / d | 0); } }); signDraw(J); [m.map, m.emissiveMap, m.bumpMap].forEach(t => { if (t) { t.dispose(); t.needsUpdate = true; } }); }
+function signFit(m, L, h) { const J = m.userData.sign; if (J.fit) return; J.fit = true; const asp = L / Math.max(0.01, h); if (Math.abs(asp / J.asp - 1) < 0.05) return; J.asp = asp; const [W, H] = signSize(asp); [[J.map, 1], [J.emi, 2], [J.rg, 2]].forEach(([c, d]) => { if (c) { c.width = Math.max(8, W / d | 0); c.height = Math.max(8, H / d | 0); } }); if (SIGNS.lazy) return; signDraw(J); [m.map, m.emissiveMap, m.bumpMap].forEach(t => { if (t) { t.dispose(); t.needsUpdate = true; } }); }
 function signMat(text, o = {}) {
   const asp = o.asp || (o.w || 512) / (o.h || 96), [W, H] = signSize(asp), mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(8, w); c.height = Math.max(8, h); return c; };
-  const J = { text, o, asp, map: mk(W, H), emi: mk(W >> 1, H >> 1), rg: WEAK ? null : mk(W >> 1, H >> 1) }; signDraw(J); const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }, box = !o.glow && (o.lit || 0) >= 0.6;
+  const J = { text, o, asp, map: mk(W, H), emi: mk(W >> 1, H >> 1), rg: WEAK ? null : mk(W >> 1, H >> 1) }; if (!SIGNS.lazy) signDraw(J); const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }, box = !o.glow && (o.lit || 0) >= 0.6;
   const p = { map: T(J.map, true), emissive: 0xffffff, emissiveMap: T(J.emi, true), emissiveIntensity: o.glow ? (o.lit || 2) * 1.15 : box ? 0.75 + o.lit * 0.5 : o.nolamp ? 0 : 0.95, roughness: 1, metalness: 0 }; if (J.rg) { p.roughnessMap = p.bumpMap = T(J.rg, false); p.bumpScale = box ? 0.4 : 1.1; } else p.roughness = box || o.glow ? 0.35 : 0.7;
   const m = townMat(new THREE.MeshStandardMaterial(p), 'o'); J.m = m; J.k = p.emissiveIntensity; J.buzz = o.glow ? 1 : box && _sgH(text) % 5 === 0 ? 2 : 0; J.ph = _sgH(text) % 100; m.userData.sign = J; SIGN_ALL.push(J); return m; }   // (a painted sign still catches the street lamps)
 /* a board with several lines on it, one under the other: [[words, how big against the others], …] */
@@ -7315,9 +7318,11 @@ function ghostTex(text, o) { return (() => { const c = document.createElement('c
   g.globalCompositeOperation = 'destination-out'; for (let y = 0; y < H; y += H / 24) { g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(0, y, W, 1.6); for (let x = ((y / (H / 24)) % 2) * W / 56; x < W; x += W / 28) g.fillRect(x, y, 1.6, H / 24); } for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.6})`; g.beginPath(); g.ellipse(r() * W, r() * H, 0.6 + r() * r() * 7, 0.5 + r() * 3, r() * 3, 0, 7); g.fill(); } for (let i = 0; i < 30; i++) { const x = r() * W, q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, `rgba(0,0,0,${r() * 0.6})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x, 0, 3 + r() * 16, H); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })(); }
 // once: the letters in their own typefaces, a few signs at a time, when the page has them
-const SIGNS = { ok: false, left: -1, one: null };   // (Update 25: they used to be painted one by one during the first minute of the night, a small jerk each)
-{ let q = null; const go = SIGNS.one = by => { if (!q) q = SIGN_ALL.slice(); const J = q.shift(); SIGNS.left = q.length; if (!J) return false; try { signDraw(J); J.m.map.needsUpdate = J.m.emissiveMap.needsUpdate = true; if (J.rg) J.m.bumpMap.needsUpdate = true; } catch (e) { console.warn('sign', e); } if (by !== 'boot') setTimeout(go, BOOT.on ? 400 : gameStarted ? 90 : 12); return true; };
-  if (document.fonts && document.fonts.load) Promise.all(['700 40px "Old Standard TT"', '700 40px "Barlow Condensed"', '40px "IM Fell English SC"', '40px "Marck Script"'].map(f => document.fonts.load(f, 'VERITY'))).then(L => { if (L.some(a => a.length)) { SIGNS.ok = true; setTimeout(go, 1500); } }).catch(() => {}); }
+const SIGNS = { ok: false, one: null, lazy: !window.__NOBOOT };   // (Update 25: they used to be painted one by one during the first minute of the night, a small jerk each)
+/* (Update 33: every board was painted three times, once as it was thought of, once to the length of its plank, once more when the typefaces had come: a quarter of the time the town took to build. While the game loads they stay blank
+   now, and are painted once, while the graphics card is busy with its shaders anyway. Only what was painted before the typefaces came is painted again) */
+{ let at = 0; const wants = J => !J.done || SIGNS.ok && !J.f, go = SIGNS.one = by => { while (at < SIGN_ALL.length && !wants(SIGN_ALL[at])) at++; const J = SIGN_ALL[at]; if (!J) { at = 0; return false; } at++; try { signDraw(J); J.m.map.needsUpdate = J.m.emissiveMap.needsUpdate = true; if (J.rg) J.m.bumpMap.needsUpdate = true; } catch (e) { J.done = J.f = true; console.warn('sign', e); } if (by !== 'boot') setTimeout(go, BOOT.on ? 400 : gameStarted ? 90 : 12); return true; };
+  if (document.fonts && document.fonts.load) Promise.all(['700 40px "Old Standard TT"', '700 40px "Barlow Condensed"', '40px "IM Fell English SC"', '40px "Marck Script"'].map(f => document.fonts.load(f, 'VERITY'))).then(L => { if (L.some(a => a.length)) { SIGNS.ok = true; at = 0; setTimeout(go, 1500); } }).catch(() => {}); }
 // the town dims at every toll of the bell, and its signs with it; a tube that is going buzzes
 let _sgT = 0; function updateSigns(dt) { _sgT -= dt; if (_sgT > 0) return; _sgT = 0.045; const d = townDip(); if (d === signDipWas && d === 1) { for (const J of SIGN_ALL) if (J.buzz) { const n = Math.sin(nowSec * 31 + J.ph) * Math.sin(nowSec * 7.3 + J.ph * 2); J.m.emissiveIntensity = J.k * (J.buzz === 1 ? 0.96 + 0.04 * Math.sin(nowSec * 53 + J.ph) : n > 0.72 ? 0.55 : 1); } return; } signDipWas = d; for (const J of SIGN_ALL) J.m.emissiveIntensity = J.k * d; FCD.bulb.emissiveIntensity = 1.7 * d; }
 let signDipWas = 1;
@@ -10272,7 +10277,7 @@ const hallMats = (() => {
     [[128, 128], [384, 384], [128, 640], [384, -128], [640, 128], [-128, 128], [128 + 512, 640], [-128, 640]].forEach(([x, y]) => fig(x, y)); g.save(); g.translate(256, 0); g.restore();
     for (let i = 0; i < 9 * age; i++) { const x = Math.random() * S, y = Math.random() * S, r = 30 + Math.random() * 110, q = g.createRadialGradient(x, y, r * 0.2, x, y, r); q.addColorStop(0, 'rgba(60,40,14,0.05)'); q.addColorStop(0.86, `rgba(66,44,16,${0.18 + Math.random() * 0.16})`); q.addColorStop(1, 'rgba(60,40,14,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } waterStreaks(g, S, Math.round(16 * age), '40,28,10'); noise(g, S, 7000, 0.10); });
   // old paint on wood: whitewashed by weather, flaking off along the grain to grey boards
-  const flake = (paint, bare, k, sz = 1024) => canvasTex(sz, (g, S) => { const im = g.createImageData(S, S), D = im.data, P = new THREE.Color(paint), B = new THREE.Color(bare), pr = [P, B].map(c => [c.r, c.g, c.b].map(v => Math.pow(v, 1 / 2.2) * 255)); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S, per = (a, b, s) => { const X = u * a, Y = v * b, i = Math.floor(X), j = Math.floor(Y), fx = smoothstep(0, 1, X - i), fy = smoothstep(0, 1, Y - j), h = (p, q) => hash2(((p % a) + a) % a, ((q % b) + b) % b, s); return (h(i, j) * (1 - fx) + h(i + 1, j) * fx) * (1 - fy) + (h(i, j + 1) * (1 - fx) + h(i + 1, j + 1) * fx) * fy; }; const n = per(9, 24, 1) * 0.5 + per(26, 90, 2) * 0.32 + per(80, 260, 3) * 0.18, gr = per(12, 512, 4) * 0.6 + per(40, 512, 5) * 0.4, t = n > 1 - k ? 1 : n > 1 - k - 0.014 ? 0.35 : 0, ed = n > 1 - k - 0.03 && !t ? 0.82 : 1, o = (y * S + x) * 4; for (let c = 0; c < 3; c++) { const a = pr[0][c] * (0.9 + per(5, 7, 6) * 0.13) * (0.97 + gr * 0.05) * ed, b = pr[1][c] * (0.62 + gr * 0.6); D[o + c] = a + (b - a) * t; } D[o + 3] = 255; } g.putImageData(im, 0, 0); waterStreaks(g, S, 60, '46,40,28'); });
+  const flake = (paint, bare, k, sz = 1024) => canvasTex(sz, (g, S) => { const im = g.createImageData(S, S), D = im.data, P = new THREE.Color(paint), B = new THREE.Color(bare), pr = [P, B].map(c => [c.r, c.g, c.b].map(v => Math.pow(v, 1 / 2.2) * 255)); const lat = (a, b, s) => { const T = new Float64Array(a * b), I = new Int32Array(S), I1 = new Int32Array(S), F = new Float64Array(S); for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) T[j * a + i] = hash2(i, j, s); for (let x = 0; x < S; x++) { const X = x / S * a, i = Math.floor(X); I[x] = i % a; I1[x] = (i + 1) % a; F[x] = smoothstep(0, 1, X - i); } let r0 = 0, r1 = 0, fy = 0; return { row(y) { const Y = y / S * b, j = Math.floor(Y); r0 = j % b * a; r1 = (j + 1) % b * a; fy = smoothstep(0, 1, Y - j); }, at(x) { const f = F[x], i = I[x], k = I1[x]; return (T[r0 + i] * (1 - f) + T[r0 + k] * f) * (1 - fy) + (T[r1 + i] * (1 - f) + T[r1 + k] * f) * fy; } }; }, Q = [[9, 24, 1], [26, 90, 2], [80, 260, 3], [12, 512, 4], [40, 512, 5], [5, 7, 6]].map(q => lat(...q)), [q1, q2, q3, q4, q5, q6] = Q;   /* (Update 33: the same dots, with every number looked up once) */ for (let y = 0; y < S; y++) { Q.forEach(q => q.row(y)); for (let x = 0; x < S; x++) { const n = q1.at(x) * 0.5 + q2.at(x) * 0.32 + q3.at(x) * 0.18, gr = q4.at(x) * 0.6 + q5.at(x) * 0.4, t = n > 1 - k ? 1 : n > 1 - k - 0.014 ? 0.35 : 0, ed = n > 1 - k - 0.03 && !t ? 0.82 : 1, o = (y * S + x) * 4; for (let c = 0; c < 3; c++) { const a = pr[0][c] * (0.9 + q6.at(x) * 0.13) * (0.97 + gr * 0.05) * ed, b = pr[1][c] * (0.62 + gr * 0.6); D[o + c] = a + (b - a) * t; } D[o + 3] = 255; } } g.putImageData(im, 0, 0); waterStreaks(g, S, 60, '46,40,28'); });
   const plaster = canvasTex(1024, (g, S) => { g.fillStyle = '#b9b09c'; g.fillRect(0, 0, S, S); noise(g, S, 12000, 0.06); for (let i = 0; i < 9; i++) { const x = Math.random() * S, y = Math.random() * S, r = 50 + Math.random() * 120; for (let q = 0; q < 2; q++) { const R = r * (1 - q * 0.35), ph = Math.random() * 6; g.beginPath(); for (let k = 0; k <= 40; k++) { const a = k / 40 * 6.283, u = R * (0.78 + 0.16 * Math.sin(a * 3 + ph) + 0.1 * Math.sin(a * 7 + ph * 2)); g.lineTo(x + Math.cos(a) * u, y + Math.sin(a) * u); } g.fillStyle = `rgba(104,74,34,${0.05 + Math.random() * 0.05})`; g.fill(); g.strokeStyle = `rgba(84,54,20,${0.12 + Math.random() * 0.14})`; g.lineWidth = 2 + Math.random() * 4; g.stroke(); } } g.strokeStyle = 'rgba(40,32,22,0.55)'; for (let i = 0; i < 16; i++) { let x = Math.random() * S, y = Math.random() * S, a = Math.random() * 7; g.lineWidth = 0.7 + Math.random() * 1.2; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 22; k++) { a += (Math.random() - 0.5) * 0.9; x += Math.cos(a) * 15; y += Math.sin(a) * 15; g.lineTo(x, y); } g.stroke(); } });
   const parquet = canvasTex(1024, (g, S) => { const W = 32, L = 128; g.fillStyle = '#241509'; g.fillRect(0, 0, S, S); const plank = (x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); const v = 0.8 + Math.random() * 0.45; g.fillStyle = `rgb(${104 * v | 0},${66 * v | 0},${36 * v | 0})`; g.fillRect(1, 1, L - 2, W - 2); for (let k = 0; k < 9; k++) { g.strokeStyle = `rgba(30,14,4,${0.08 + Math.random() * 0.2})`; g.lineWidth = 0.6 + Math.random(); const yy = 2 + Math.random() * (W - 4); g.beginPath(); g.moveTo(1, yy); g.quadraticCurveTo(L / 2, yy + Math.random() * 5 - 2.5, L - 1, yy); g.stroke(); } g.restore(); }; for (let j = -2; j < 34; j++) for (let i = -10; i < 12; i++) { const x = i * L + (j % 8) * W + 0, y = j * W; plank(x, y, 0); plank(x + L + W, y - L + W, Math.PI / 2); } noise(g, S, 5000, 0.12); for (let i = 0; i < 10; i++) { const x = Math.random() * S, y = Math.random() * S, r = 40 + Math.random() * 130, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(14,8,4,0.4)'); q.addColorStop(1, 'rgba(14,8,4,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } });
   const tiles = canvasTex(512, (g, S) => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const v = 0.85 + Math.random() * 0.2, c = (i + j) % 2 ? [186, 178, 160] : [38, 44, 42]; g.fillStyle = `rgb(${c.map(q => q * v | 0)})`; g.fillRect(i * 64, j * 64, 64, 64); g.strokeStyle = 'rgba(12,10,8,0.8)'; g.lineWidth = 2.5; g.strokeRect(i * 64, j * 64, 64, 64); if (Math.random() < 0.16) { g.lineWidth = 1.2; g.beginPath(); g.moveTo(i * 64 + Math.random() * 64, j * 64); g.lineTo(i * 64 + Math.random() * 64, j * 64 + 64); g.stroke(); } } noise(g, S, 4000, 0.16); grime(g, S, 40, true, 0.35); });
@@ -12902,7 +12907,7 @@ const HU_SWAY_VS = 'uniform vec3 uSway, uWind; uniform float uTime;\n', HU_SWAY 
   const wavePhase = X => Math.sin(Math.atan2(X[0], -X[2]) * 5.0 + X[1] * 40) * 2.4, wave = (p, s, o, l, ph) => { const a = 0.0080 * ss(0.03, 0.18, l), q = l * 6.2832 / 0.092 + ph; p.addScaledVector(s, Math.sin(q) * a).addScaledVector(o, (Math.cos(q) * 0.5 + 0.35) * a); };
   class RealisticHairBuilder {
     /* level 0: from three or four metres on, one card per guide. 1: everything */
-    static warm() { for (const n in HU.HAIR) if (n[0] !== '_') filled(n); }   // (behind the loading bar: every cut found once, a twentieth of a second each)
+    static *warm() { for (const n in HU.HAIR) if (n[0] !== '_') { filled(n); yield; } }   // (behind the loading bar: every cut found once, a twentieth of a second each)
     static cards(...a) { const j = RealisticHairBuilder.make(...a); let r; do r = j.next(); while (!r.done); return r.value; }
     /* the same, a little at a time (it pauses every few guides): nobody who walks up to you may cost a stutter */
     static *make(name, P, N, level = 1, thick = 1) { const c = filled(name); if (!c.parts.length) return null; const hi = level > 0; let nv = 0, ni = 0; const plan = c.parts.map(p => { const kind = p.kind, L0 = p.k; if (p.under) { const seg = hi ? 6 : 3, step = hi ? 1 : 2, m = Math.ceil(p.n / step), cols = hi ? 3 : 2; nv += m * (seg + 1) * cols; ni += m * seg * 6 * (cols - 1); return { seg, step, cols }; } if (kind === 2) { const seg = hi ? L0 * 2 : L0, sd = hi ? 7 : 5; nv += p.n * seg * sd; ni += p.n * (seg - 1) * (sd - 1) * 6; return { seg, sd }; } const curl = kind === 1; let seg = curl ? (hi ? 44 : 14) : hi ? Math.max(9, Math.min(16, Math.round(L0 * 1.2))) : Math.max(5, Math.min(9, L0 - 1)); const wv = name === 'wavy' && p === c.parts[0]; if (wv) seg = hi ? 30 : 20; const lay = curl || wv ? (hi ? 2 : 1) : hi ? (L0 > 9 ? 3 : 4) : 1; nv += p.n * (seg + 1) * (curl ? 2 * lay : 3 + (lay - 1) * 2); ni += p.n * seg * 6 * (curl ? lay : 2 + lay - 1); return { seg, lay, curl }; });
@@ -14276,12 +14281,13 @@ function buildSurvivor(jacketColor) {
   [s.leftArm, s.rightArm].forEach((A, i) => { handHolder(A).quaternion.copy(handRel(0, i)); });
   s.jaw = v => { H.face.w[0] = v * 0.8; }; return s; }
 function lookKey(L) { return [L.g, L.jacket, L.legs, L.hair, L.skin, L.jt, L.hs, L.sh, L.fh, L.ex, L.fc, L.eb, L.ec, L.ag, L.ht, L.tp, L.tc, L.bt, L.hw, L.uc, L.nl].join(); }
-function applyLook(s, L) {
+const applyLook = (s, L) => { allOf(lookSew(s, L)); };
+function* lookSew(s, L) {   // (Update 33: the file of the menu does it a little per picture)
   if (!s || !L) return; if (!s.H) { if (s.gFace) formLook(s, L); return; } const key = lookKey(L); if (s.lookK === key) return; const first = !s.lookK; s.lookK = key;
   const S = humanSpec(L), H = s.H, J = s.jacketM, jt = S.jt; s.lookJt = jt; s.armLook = L; H.spec = S;
   if (first) { const M = s.M = humanMats(H, S); ['jacketM'].forEach(k => { charShade(s[k], 'cloth', s.wetJ); townMat(s[k], 'b'); }); charShade(s.mats.jeans, 'cloth', s.wet); townMat(s.mats.jeans, 'b'); M.jacket = J; M.legs = s.mats.jeans; s.mats.skin = M.skin; s.mats.hair = M.hair; Object.values(M).forEach(m => { m.userData.dw = m.depthWrite; }); } else humanRecolor(s.M, S);
   J.color.setHex(L.jacket); s.mats.jeans.color.setHex(L.legs); s.mats.rib.color.setHex(L.jacket).multiplyScalar(jt === 'bomber' ? 0.45 : 0.8); { const had = !!J.map + ' ' + !!J.bumpMap; J.map = fabricTex[jt] || fabricTex.bomber; J.roughness = HU_ROUGH[jt]; J.metalness = jt === 'rain' ? 0.08 : 0; J.bumpMap = !WEAK && ['parka', 'denim', 'hoodie', 'field', 'flannel'].includes(jt) ? twillBump : null; J.bumpScale = 0.5; if (had !== !!J.map + ' ' + !!J.bumpMap) J.needsUpdate = true; }
-  humanBuild(H, S, formParts({ look: Object.assign({}, L, { hs: S.hs }) }), s.M); s.level = -1;
+  const cls = formParts({ look: Object.assign({}, L, { hs: S.hs }) }); yield; yield* humanSew(H, S, cls, s.M); s.level = -1;
   if (s === me) { me.ownMats = Object.values(s.M); const on = bodyShadowOnly, p = ownPart; bodyShadowOnly = null; if (on !== null) setBodyShadowOnly(on || p, p); else tagSelfLayer(); }
 }
 /* ---------- a person of the town ---------- */
@@ -14942,7 +14948,7 @@ function buildForm(jacketColor) {   // (Update 22: this model is only the dress 
   each('bomber', o => { o.band(0.858, 0.922, 0.005, rib); o.panel(-0.0035, 0.0035, 0.9, 1.577, 0.0055, metalM); o.panel(-0.014, 0.014, 0.92, 1.572, 0.003, jacket); o.collar('collar', rib);
     [-1, 1].forEach(s => o.shape((u, v) => [s * (0.088 + v * 0.026 + (u - 0.5) * 0.014), 1.0 + v * 0.105], 0.004, jacket, 3, 6)); });                                      // slanted hand pockets
   each('parka', o => { o.panel(-0.026, 0.026, 0.86, 1.56, 0.008, jacket); [0.95, 1.1, 1.25, 1.4].forEach(y => o.button(0.013, y, metalM, 0.0075, 0.0115)); [-1, 1].forEach(s => { o.pocket(s * 0.098, 1.01, 0.1, 0.115, true, 0.013); o.pocket(s * 0.088, 1.36, 0.075, 0.075, true, 0.008); });
-    o.collar('tallcollar', jacket); hoodDown(o, 1); const fur = o.on(new THREE.TorusGeometry(0.1 * o.S, 0.021, 9, 28), new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 1, map: hairTex })); fur.position.set(0, 0.735, 0.034); fur.rotation.x = Math.PI / 2 + 0.24; fur.scale.set(1, 0.98, 1); });
+    o.collar('tallcollar', jacket); hoodDown(o, 1); const fur = o.on(new THREE.TorusGeometry(0.1 * o.S, 0.021, 9, 28), new THREE.MeshStandardMaterial({ color: 0x2c241c, roughness: 1, map: hairTex })); fur.position.set(0, 0.735, 0.034); fur.rotation.x = Math.PI / 2 + 0.24; fur.scale.set(1, 0.98, 1); });
   each('denim', o => { o.panel(-0.017, 0.017, 0.89, 1.56, 0.004, jacket); for (let k = 0; k < 6; k++) o.button(0, 0.93 + k * 0.112, brassM, 0.0065, 0.0065); o.band(0.862, 0.9, 0.0045, jacket); o.leaves(0.04, 0.05, jacket);
     [-1, 1].forEach(s => { o.pocket(s * 0.083, 1.385, 0.078, 0.08, true, 0.005); o.button(s * 0.083, 1.4, brassM, 0.005, 0.0115); o.shape((u, v) => [s * (0.045 + v * 0.032 + (u - 0.5) * 0.005), 0.9 + v * 0.43], 0.0018, jacket, 2, 8); }); });       // the seams running down from the pockets
   each('hoodie', o => { o.band(0.858, 0.915, 0.005, rib); o.collar('neckband', rib); hoodDown(o, 0.4); const roll = o.on(new THREE.TorusGeometry(0.078 * o.S, 0.017, 10, 30), jacket); roll.position.set(0, 0.712, 0.002); roll.rotation.x = Math.PI / 2 + 0.2;
@@ -16152,7 +16158,7 @@ function warpedGeo(g0, key, q) {
   const g = new THREE.BufferGeometry(), P = g0.attributes.position, N = g0.attributes.normal, p = new Float32Array(P.count * 3), n = new Float32Array(P.count * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   for (let i = 0; i < P.count; i++) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(N, i); warpNormal(a, b, q, c); warpFace(a, q); p.set([a.x, a.y, a.z], i * 3); n.set([c.x, c.y, c.z], i * 3); }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); if (g0.attributes.uv) g.setAttribute('uv', g0.attributes.uv); if (g0.attributes.color) g.setAttribute('color', g0.attributes.color); g.setIndex(g0.index); g.userData.shared = true; g.computeBoundingSphere(); WARPED.set(id, g);
-  if (WARPED.size > WARP_MAX) { const inUse = new Set(); [me, ...otherPlayers.values(), pv3 && pv3.s].forEach(s => { if (s && s.head) s.headG.traverse(m => { if (m.isMesh) inUse.add(m.geometry); }); }); for (const [k, v] of WARPED) { if (WARPED.size <= WARP_MAX * 0.7) break; if (!inUse.has(v)) { v.dispose(); WARPED.delete(k); } } }
+  if (WARPED.size > WARP_MAX) { const inUse = new Set(); [me, ...otherPlayers.values(), pv3 && pv3.s, pvKept && pvKept.s].forEach(s => { if (s && s.head) s.headG.traverse(m => { if (m.isMesh) inUse.add(m.geometry); }); }); for (const [k, v] of WARPED) { if (WARPED.size <= WARP_MAX * 0.7) break; if (!inUse.has(v)) { v.dispose(); WARPED.delete(k); } } }
   return g;
 }
 function applyFace(s, L) {
@@ -30144,7 +30150,7 @@ document.getElementById('title').addEventListener('click', () => {
 function beginNight() {
   if (gameStarted) return;
   window.__CREW_AT = performance.now();
-  gameStarted = true;
+  gameStarted = true; pvDrop(pvKept);
   try { sessionStorage.setItem('berkhan-running', '1'); } catch (e) {}
   actx.resume();
   startAmbience();
@@ -31463,7 +31469,7 @@ function applyMyLook() {
 // the little portrait in the creator
 function drawLookPreview() {
   const cap = document.getElementById('cr-cap'); if (cap) cap.textContent = cleanName(document.getElementById('cr-name') ? document.getElementById('cr-name').value : '') || displayName();
-  if (pv3 && pv3.ok) { applyLook(pv3.s, LOOK); return; }
+  if (pv3 && pv3.ok) { pvWear(pv3); return; }
   const c = document.getElementById('cr-prev'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height;
   const css = v => '#' + hex6(v), f = LOOK.g === 'f';
   g.fillStyle = '#070605'; g.fillRect(0, 0, W, H);
@@ -31532,57 +31538,77 @@ function randomLook() {
 function closeUp(t = 6) { if (pv3) pv3.near = t; }
 let creatorThen = null;
 /* the photo on the file: your actual character, under a flash, turning slowly (drag to turn it yourself).
-   Its own small renderer, made when the file opens and thrown away when it closes. Falls back to the drawing. */
-let pv3 = null; const STUDIO = { hz: new THREE.Vector4(0, 0, 0, 0.035), gs: new THREE.Vector4(1, 1, 1, 0), gh: new THREE.Vector4(1, 1, 1, 1) };
+   Its own small renderer. Falls back to the drawing.
+   (Update 33: it used to be made when the file was opened, all of it in the moment of the click, and thrown away when it closed. Now it is made behind the menu, a few thousandths of a second per picture, waits there (pvKept), and goes
+   when the night begins. Phones have no room for that: there it is still made when it is wanted, but after the page is open, and also a little at a time) */
+let pv3 = null, pvKept = null; const STUDIO = { hz: new THREE.Vector4(0, 0, 0, 0.035), gs: new THREE.Vector4(1, 1, 1, 0), gh: new THREE.Vector4(1, 1, 1, 1) };
 /* the studio is a room of its own: what the materials know of the world outside, the lamps of the county, its haze, the cabin of the Jeep that is parked at zero until the night begins, is put
    away for this one picture. With it, whoever stood here was black from the belt up */
-function studioRender(P) {
+function studioReady(P, ms) {
   // (Update 25: this little studio has a card of its own, so to say, and works out its shaders again. It is asked to do so on the side; until then the last picture stays, the first time a black one. The same when new clothes bring a new shader)
-  { let k = ''; P.sc.traverseVisible(o => { for (const m of [].concat(o.material || [])) k += m.id + '.' + m.version + ','; }); if (k !== P.key) { P.key = k; P.t0 = performance.now(); P.wait = true; LEAN.hold = true; try { P.r.compile(P.sc, P.cam); } catch (e) { P.wait = false; } finally { LEAN.hold = false; } } if (P.wait) { if (performance.now() - P.t0 < 60000) for (const p of P.r.info.programs) if (p.isReady && !p.isReady()) return; P.wait = false; } }
+  const t = performance.now(), left = () => performance.now() - t < ms; let k = ''; P.sc.traverseVisible(o => { for (const m of [].concat(o.material || [])) k += m.id + '.' + m.version + ','; });
+  if (k !== P.key) { P.key = k; P.t0 = t; P.wait = true; LEAN.hold = true; try { P.r.compile(P.sc, P.cam); } catch (e) { P.wait = false; } finally { LEAN.hold = false; } P.pics = null; return false; }
+  if (P.wait) { if (t - P.t0 < 60000) for (const p of P.r.info.programs) if (p.isReady && !p.isReady()) return false; P.wait = false; P.todo = P.r.info.programs.filter(p => !P.known.has(p)); }
+  // what is done is taken in one after the other, and so are the pictures: all of it at once was the longest part of the wait
+  while (P.todo.length) { const p = P.todo.pop(); P.known.add(p); try { p.getUniforms(); p.getAttributes(); } catch (e) {} if (!left()) return false; }
+  if (!P.pics) { const T = new Set(), add = v => { if (v && v.isTexture && !v.isRenderTargetTexture && !P.sent.has(v)) T.add(v); }; P.sc.traverseVisible(o => { for (const m of [].concat(o.material || [])) { for (const n in m) add(m[n]); for (const U of [m.uniforms, m.userData && m.userData.hu]) if (U) for (const n in U) if (U[n]) add(U[n].value); } }); P.pics = [...T]; }
+  while (P.pics.length) { const x = P.pics.pop(); P.sent.add(x); try { if (x.version > 0) P.r.initTexture(x); } catch (e) {} if (!left()) return false; }
+  return true; }
+function studioRender(P) {
   const on = [TLU.uTOn.value, TLU.uTIn.value, TLU.uTMk.value, KCU.uKcOn.value], hz = TLU.uHz.value, gs = TLU.uGrS.value, gh = TLU.uGrH.value; TLU.uTOn.value = TLU.uTIn.value = TLU.uTMk.value = KCU.uKcOn.value = 0; TLU.uHz.value = STUDIO.hz; TLU.uGrS.value = STUDIO.gs; TLU.uGrH.value = STUDIO.gh;
   LEAN.hold = true; try { P.r.render(P.sc, P.cam); } finally { LEAN.hold = false; [TLU.uTOn.value, TLU.uTIn.value, TLU.uTMk.value, KCU.uKcOn.value] = on; TLU.uHz.value = hz; TLU.uGrS.value = gs; TLU.uGrH.value = gh; }
 }
-function startPreview3D() {
-  const cv = document.getElementById('cr-3d'), ph = cv && cv.parentNode; if (!cv) return;
-  if (pv3) return;
+const pvLost = P => { try { return P.r.getContext().isContextLost(); } catch (e) { return true; } };
+function pvMake() {
+  const cv = document.getElementById('cr-3d'), ph = cv && cv.parentNode; if (!cv) return null;
   try {
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: false });
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: false }); r.debug.checkShaderErrors = renderer.debug.checkShaderErrors;
     r.setPixelRatio(Math.min(2, window.devicePixelRatio)); r.setSize(cv.clientWidth || 240, cv.clientHeight || 300, false);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; r.outputColorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Scene(); sc.background = new THREE.Color(0x000000);
     const cam = new THREE.PerspectiveCamera(31, (cv.clientWidth || 240) / (cv.clientHeight || 300), 0.1, 20);
-    const s = buildSurvivor(LOOK.jacket); applyLook(s, LOOK); s.wet = s.wet || { value: 0 }; sc.add(s.group);
+    const s = buildSurvivor(LOOK.jacket); s.wet = s.wet || { value: 0 }; sc.add(s.group);
     const flash = new THREE.DirectionalLight(0xfff4e6, 3.2); flash.position.set(0.4, 1.7, -3); sc.add(flash);          // the camera's flash
     const rim = new THREE.DirectionalLight(0x9ab0d0, 1.1); rim.position.set(-1.5, 2.4, 2.5); sc.add(rim);
     sc.add(new THREE.HemisphereLight(0x8a7a66, 0x15100c, 0.6));
     const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshStandardMaterial({ color: 0x14110f, roughness: 1, transparent: true, alphaMap: canvasTex(128, (g, S) => { const q = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); q.addColorStop(0, '#fff'); q.addColorStop(0.45, '#999'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 0, S, S); }, false) })); floor.rotation.x = -Math.PI / 2; sc.add(floor);
-    pv3 = { ok: true, r, sc, cam, s, yaw: 0.35, drag: null, t: 0, last: performance.now() };
-    cv.onpointerdown = e => { pv3.drag = e.clientX; cv.setPointerCapture(e.pointerId); };
-    cv.onpointermove = e => { if (pv3 && pv3.drag !== null) { pv3.yaw += (e.clientX - pv3.drag) * 0.012; pv3.drag = e.clientX; pv3.held = 2; } };
-    cv.onpointerup = () => { if (pv3) pv3.drag = null; };
-    ph.classList.remove('flat');
-    const loop = () => { if (!pv3) return; requestAnimationFrame(loop);
-      { const w = cv.clientWidth, h = cv.clientHeight; if (w && h && (w !== pv3.w || h !== pv3.h)) { pv3.w = w; pv3.h = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }   // (Update 28: the page was not open yet when it was measured, so everybody was drawn 240 dots wide and blown up)
-      const now = performance.now(), dt = Math.min(0.05, (now - pv3.last) / 1000); pv3.last = now; pv3.t += dt;
-      if (pv3.held > 0) pv3.held -= dt; else pv3.yaw += dt * 0.35;
-      pv3.s.group.rotation.y = Math.sin(pv3.yaw) * 0.55; // facing the lens, turning a little
-      animateSurvivor(pv3.s, dt, 0, { fixed: true });
-      pv3.near = (pv3.near || 0) - dt; pv3.nk = (pv3.nk || 0) + ((pv3.near > 0 ? 1 : 0) - (pv3.nk || 0)) * Math.min(1, dt * 5); { const k = pv3.nk, h = heightOf(LOOK) / 100, e = h * 0.925; cam.position.set(0, 1.08 + (e + 0.02 - 1.08) * k, -4.3 + 3.28 * k); cam.lookAt(0, 0.99 + (e - 0.02 - 0.99) * k, 0); }
-      studioRender(pv3); };
-    loop();
-  } catch (e) { pv3 = null; if (ph) ph.classList.add('flat'); }
+    const P = { ok: true, r, sc, cam, s, cv, yaw: 0.35, drag: null, t: 0, last: performance.now(), known: new Set(), sent: new WeakSet(), todo: [], pics: null, job: null, shot: false };
+    cv.onpointerdown = e => { P.drag = e.clientX; cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = e => { if (P.drag !== null) { P.yaw += (e.clientX - P.drag) * 0.012; P.drag = e.clientX; P.held = 2; } };
+    cv.onpointerup = () => { P.drag = null; };
+    ph.classList.remove('flat'); pvWear(P); return P;
+  } catch (e) { if (ph) ph.classList.add('flat'); return null; }
 }
-function stopPreview3D() {
-  if (!pv3) return; const P = pv3; pv3 = null;
+// what is chosen is put on a little per picture; the last picture stays until the last button is on. Another choice in the meantime: that one, from the start
+function pvWear(P) { const k = lookKey(LOOK); if (P.want === k) return; P.want = k; if (P.job && P.s.lookK) P.s.lookK = 'half'; P.job = lookSew(P.s, Object.assign({}, LOOK)); }
+// one picture (open), or one more piece of getting ready (behind the menu). -> true: there is nothing left to get ready
+function pvStep(P, least) {
+  const cv = P.cv, r = P.r, cam = P.cam, now = performance.now(), ms = Math.max(least, Math.min(120, (now - P.last) * 0.35)) /* (a computer that draws slowly gets larger pieces, or it would never be done) */, dt = Math.min(0.05, (now - P.last) / 1000); P.last = now;
+  if (P.job) { let d = false; try { while (!(d = P.job.next().done) && performance.now() - now < ms); } catch (e) { reportGameError('file', e); d = true; } if (!d) return false; P.job = null; if (performance.now() - now > ms) return false; }
+  { const w = cv.clientWidth, h = cv.clientHeight; if (w && h && (w !== P.w || h !== P.h)) { P.w = w; P.h = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }   // (Update 28: the page was not open yet when it was measured, so everybody was drawn 240 dots wide and blown up)
+  P.t += dt; if (P.held > 0) P.held -= dt; else P.yaw += dt * 0.35;
+  P.s.group.rotation.y = Math.sin(P.yaw) * 0.55; // facing the lens, turning a little
+  animateSurvivor(P.s, dt, 0, { fixed: true });
+  P.near = (P.near || 0) - dt; P.nk = (P.nk || 0) + ((P.near > 0 ? 1 : 0) - (P.nk || 0)) * Math.min(1, dt * 5); { const k = P.nk, h = heightOf(LOOK) / 100, e = h * 0.925; cam.position.set(0, 1.08 + (e + 0.02 - 1.08) * k, -4.3 + 3.28 * k); cam.lookAt(0, 0.99 + (e - 0.02 - 0.99) * k, 0); }
+  if (!studioReady(P, ms)) return false; studioRender(P); P.shot = true; return true; }
+function pvDrop(P) { if (!P) return; if (pvKept === P) pvKept = null; P.gone = true;
   try { disposeCreature(P.s.group); P.r.dispose(); P.r.forceContextLoss && P.r.forceContextLoss(); } catch (e) {}
   // (a canvas keeps the graphics card it lost: the second time the file was opened there was no picture, only the drawing. A new sheet each time)
-  { const cv = P.r.domElement; if (cv.parentNode) cv.replaceWith(cv.cloneNode(false)); }
+  { const cv = P.r.domElement; if (cv.parentNode) cv.replaceWith(cv.cloneNode(false)); } }
+// behind the menu: everything but the page itself
+function pvWarm() { if (WEAK || IS_TOUCH || SHQ.lost || pv3 || pvKept || gameStarted || window.__NOBOOT) return; const P = pvKept = pvMake(); if (!P) return; const tick = () => { if (P.gone || pv3 === P || gameStarted || pvLost(P)) return; if (!pvStep(P, BOOT.on ? 14 : 5)) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+function startPreview3D() {
+  if (pv3) return; if (pvKept && pvLost(pvKept)) pvDrop(pvKept); const P = pv3 = pvKept || pvMake(); pvKept = null; if (!P) { drawLookPreview(); return; } P.last = performance.now(); closeUp(creatorTab.at === 2 ? 1e9 : -1); pvWear(P);
+  const loop = () => { if (pv3 !== P) return; requestAnimationFrame(loop); try { pvStep(P, 11); } catch (e) { if (!P.said) { P.said = true; reportGameError('file', e); } } }; loop();
 }
+function stopPreview3D() { if (!pv3) return; const P = pv3; pv3 = null; if (WEAK || IS_TOUCH || SHQ.lost || gameStarted || pvLost(P)) pvDrop(P); else pvKept = P; }
+let creatorOpen = false;
 function showCreator(then) {
-  creatorThen = then || null;
+  creatorThen = then || null; creatorOpen = true;
   const go = document.getElementById('cr-go'); if (go) go.textContent = T(then ? 'WAKE UP' : 'SAVE');
-  buildCreator(); startPreview3D(); drawLookPreview();
+  if (pvKept) startPreview3D(); buildCreator();
   const c = document.getElementById('creator'); ovShow(c, true);
+  if (!pv3) requestAnimationFrame(() => rawTimeout(() => { if (creatorOpen) startPreview3D(); }, 0));   // (the page first, then the work)
   if (!IS_TOUCH) setTimeout(() => document.getElementById('cr-name').focus(), 50);
 }
 document.getElementById('creator').addEventListener('click', e => e.stopPropagation());
@@ -31590,7 +31616,7 @@ document.getElementById('cr-go').addEventListener('click', e => {
   e.stopPropagation();
   LOOK.name = cleanName(document.getElementById('cr-name').value); LOOK.saved = true;
   try { localStorage.setItem('berkhan-char', JSON.stringify(LOOK)); } catch (err) {}
-  ovShow('creator', false); stopPreview3D();
+  creatorOpen = false; ovShow('creator', false); stopPreview3D();
   applyMyLook(); updateMultiplayerUI(); SHQ.mine();
   if (creatorThen) { const f = creatorThen; creatorThen = null; f(); }
 });
@@ -32597,7 +32623,7 @@ function shFast(root, sel) { let at = 0, who = null; root.addEventListener('poin
 shFast(mnTitle, '#m-solo, #m-host, #m-find, #m-set, [data-back], .set-tabs button'); shFast(pmEl, '#p-set, #p-keys, #p-menu, #p-back, [data-back], .set-tabs button');
 
 /* ================= LOADING ================= */
-const BOOT = { on: false, ready: false, bar: 0, n: 0, all: 0, took: {}, t0: performance.now() };
+const BOOT = { later: [], on: false, ready: false, bar: 0, n: 0, all: 0, took: {}, t0: performance.now() };
 const BOOT_TIPS = ['Headphones make the woods much bigger.', 'Hold any key to skip a film. Esc stops the night.', 'The first start takes the longest. After that this computer remembers.', 'He hears you run. He hears you breathe, too.', 'A light in your hand is seen from very far away.', 'The rain covers your steps. It covers his as well.'];
 const breathe = (ms = 0) => new Promise(f => rawTimeout(f, ms));
 function bootSay(k, what, n, all) { const b = shEl('b-bar'); k = Math.max(BOOT.bar, Math.min(1, k)); BOOT.bar = k; b.style.transform = `scaleX(${k.toFixed(4)})`; const w = T(what) + (all ? `  ${n} / ${all}` : ''); if (shEl('b-what').textContent !== w) shEl('b-what').textContent = w; const p = Math.round(k * 100) + ' %'; if (shEl('b-pct').textContent !== p) shEl('b-pct').textContent = p; }
@@ -32621,18 +32647,20 @@ function bootEyes() { if (WEAK || CAM.dead) return true; const keep = [gameStart
     CAM.dead = DEEP.dead = VIEWP.dead = true; CAM.on = false; VIEWP.set(false); try { R.setRenderTarget(null); deepFree(); camFree(); } catch (e) {} b.push(through()); reportGameError('eyes', 'the picture came out black: ' + b.map(v => v.toFixed(1)).join(', ') + ' ' + GPU_NAME); return false; }
   catch (e) { reportGameError('eyes', e); return true; } finally { [gameStarted, CAM.on] = keep; [hemiLight.intensity, moon.intensity] = sky; camera.position.copy(pos); camera.quaternion.copy(q); camera.updateMatrixWorld(true); updateWorldCells(99); } }
 /* What is worked out once and kept: every haircut, every kind of car. It used to be done when the first of them came round a corner: a jerk each time (Update 24) */
-async function bootWarm() { if (WEAK) return; HU.RealisticHairBuilder.warm(); await breathe(); for (const t of ['classic', 'wagon', 'pickup', 'sedan', 'compact']) { try { carModel(t, { color: 0x808080, spin: true, lit: true, plate: 'VC 000' }); } catch (e) { reportGameError('warm', e); } await breathe(); } }
+function* bootWarm() { if (WEAK) return; yield* HU.RealisticHairBuilder.warm(); for (const t of ['classic', 'wagon', 'pickup', 'sedan', 'compact']) { try { carModel(t, { color: 0x808080, spin: true, lit: true, plate: 'VC 000' }); } catch (e) { reportGameError('warm', e); } yield; } }
+/* (Update 33) Work for this side of the computer while the graphics card works out its shaders on the other: haircuts, cars, a few people, the signs. It used to come before the shaders, and everybody waited for one and then for the other */
+function bootLater(ms) { const Q = BOOT.later, t = performance.now(); while (Q.length && performance.now() - t < ms) { let r = null; try { r = Q[0].next(); } catch (e) { reportGameError('warm', e); } if (!r || r.done) Q.shift(); } return Q.length > 0; }
 async function boot() {
   BOOT.on = true; try { LEAN.shapes(scene); if (IS_TOUCH) LEAN.halve(scene); } catch (e) { reportGameError('lean', e); } const T0 = performance.now(), bar = shEl('b-bar'), was = getComputedStyle(bar).transform, k = /matrix\(([\d.]+)/.exec(was); BOOT.bar = k ? Math.max(0.05, +k[1]) : 0.3; bar.classList.remove('run'); BOOT.took.world = (T0 - (window.__BOOT0 || BOOT.t0)) / 1000; try { localStorage.setItem('berkhan-boot', BOOT.took.world.toFixed(2)); } catch (e) {}
   const tip = shEl('b-tip'); let n = Math.random() * BOOT_TIPS.length | 0; tip.textContent = T(BOOT_TIPS[n]); const tips = setInterval(() => { tip.textContent = T(BOOT_TIPS[n = (n + 1) % BOOT_TIPS.length]); }, 7000);
-  try { bootSay(0.34, 'Preparing surfaces'); await breathe(); await bootWarm(); await bootShaders(0.34, 0.88); BOOT.took.shaders = (performance.now() - T0) / 1000; await bootPictures(0.88, 0.94); try { await SHEETS.check(renderer, scene, () => bootPictures(0.94, 0.95), w => reportGameError('pictures', w + ' ' + GPU_NAME)); } catch (e) { reportGameError('pictures', e); } bootEyes(); await breathe(); await menuPicture(); await bootShaders2(0.95, 0.97); bootSay(0.97, 'Listening to the woods'); await Promise.race([Promise.all([window.__physReady, document.fonts ? document.fonts.ready : 0, bootSounds()].map(p => Promise.resolve(p).catch(() => {}))), breathe(9000)]); } catch (e) { reportGameError('boot', e); }
+  const snd = bootSounds(); try { bootSay(0.34, 'Preparing surfaces'); await breathe(); BOOT.later.push(bootWarm()); await bootShaders(0.34, 0.88); BOOT.took.shaders = (performance.now() - T0) / 1000; await bootPictures(0.88, 0.94); try { await SHEETS.check(renderer, scene, () => bootPictures(0.94, 0.95), w => reportGameError('pictures', w + ' ' + GPU_NAME)); } catch (e) { reportGameError('pictures', e); } bootEyes(); await breathe(); await menuPicture(); await bootShaders2(0.95, 0.97); bootSay(0.97, 'Listening to the woods'); await Promise.race([Promise.all([window.__physReady, document.fonts ? document.fonts.ready : 0, snd].map(p => Promise.resolve(p).catch(() => {}))), breathe(9000)]); } catch (e) { reportGameError('boot', e); }
   if (BOOT.rt) { BOOT.rt.dispose(); BOOT.rt = null; } BOOT.took.all = (performance.now() - T0) / 1000; clearInterval(tips); bootSay(1, 'Ready'); while (!shEl('studio').classList.contains('gone')) await breathe(60); await breathe(260); bootReady(); }
 // (what the first pictures brought with them)
 async function bootShaders2(from, to) { await SHQ.settle(60000); bootSay(to, 'Compiling shaders'); void from; }
 async function bootSounds() { for (const k of ['cel', 'pno', 'vla', 'chime', 'knock1']) { try { samp(k); } catch (e) {} await breathe(); } }
 // (Update 26) after a tap a phone still sends a click, to whatever is under the finger by then: the tap that ended the loading screen opened the character page of the menu behind it
 function tapEnds() { const no = e => { e.preventDefault(); e.stopImmediatePropagation(); }; document.addEventListener('click', no, true); rawTimeout(() => document.removeEventListener('click', no, true), 450); }
-function bootReady() { if (BOOT.ready) return; BOOT.ready = true; if (!SHQ.staged()) try { sessionStorage.removeItem('berkhan-lost'); } catch (e) {} try { SHQ.rest(); } catch (e) { reportGameError('boot-rest', e); } try { creaturesFrom(); LEAN.shapes(scene); LEAN.pictures(scene); } catch (e) { reportGameError('lean', e); } const b = shEl('boot'); shEl('b-key').textContent = T(IS_TOUCH ? 'Tap the screen' : 'Press any key'); b.classList.add('ready');
+function bootReady() { if (BOOT.ready) return; BOOT.ready = true; bootLater(1e9); while (SIGNS.lazy && SIGNS.one('boot')); SIGNS.lazy = false; try { pvWarm(); } catch (e) { reportGameError('boot-file', e); } if (!SHQ.staged()) try { sessionStorage.removeItem('berkhan-lost'); } catch (e) {} try { SHQ.rest(); } catch (e) { reportGameError('boot-rest', e); } try { creaturesFrom(); LEAN.shapes(scene); LEAN.pictures(scene); } catch (e) { reportGameError('lean', e); } const b = shEl('boot'); shEl('b-key').textContent = T(IS_TOUCH ? 'Tap the screen' : 'Press any key'); b.classList.add('ready');
   const go = e => { if (e && e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey || /^(F\d+|Meta|Control|Alt)/.test(e.key))) return; if (e) { e.preventDefault(); e.stopImmediatePropagation(); } document.removeEventListener('keydown', go, true); b.removeEventListener('pointerup', go); if (e && e.type === 'pointerup') tapEnds(); bootEnd(); };
   document.addEventListener('keydown', go, true); b.addEventListener('pointerup', go); BOOT.go = go; }
 function bootEnd() { BOOT.on = false; const b = shEl('boot'); b.classList.add('off'); rawTimeout(() => b.classList.add('gone'), 950); try { actx.resume(); } catch (e) {} shTick(1); if (gameStarted) return; { const t = mnTitle; t.style.animation = 'none'; ['.bk-logo img', '.m-nav', '.m-foot'].forEach(s => { const e = t.querySelector(s); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }); } menuContinue(); MN.pick(0, true); mscRun(); warmStart(); }
@@ -32657,7 +32685,7 @@ function bootCompile(batch, depth) { const R = renderer, f = scene.fog, was = R.
 const SHQ = { L: [], far: [], busy: new Set(), known: { c: new Map(), s: new Map() }, asked: 0, done: 0, reach: 300, lost: bootLost, calm: false, raf: 0, tp: 0, tf: 0, tl: 0, tv: 0, tg: 0, lights: [], open: false, colour: false,
   staged: () => LATE.on && !/[?&]allshaders\b/.test(location.search),
   // how many may be out at a time. (After the card was lost once: two)
-  room() { const c = navigator.hardwareConcurrency || 4; return this.lost || pv3 && pv3.wait ? 2 : IS_TOUCH ? 3 : gameStarted && !this.open && !BOOT.on ? 3 : Math.max(3, Math.min(10, c)); },
+  room() { const c = navigator.hardwareConcurrency || 4; return this.lost || (pv3 || pvKept) && (pv3 || pvKept).wait ? 2 : IS_TOUCH ? 3 : gameStarted && !this.open && !BOOT.on ? 3 : Math.max(3, Math.min(10, c)); },
   note(p) { p._at = performance.now(); this.busy.add(p); this.asked++; },
   // whatever is done is taken in (three.js asks for its list of numbers here; before it is done, that question would stop everything)
   poll(ms = 12) { const t = performance.now(); for (const p of this.busy) { if (p.program === undefined) { this.busy.delete(p); continue; } if (p.isReady && !p.isReady()) { if (!glLost && t - p._at > 120000) this.busy.delete(p); /* (it may come whenever it likes, nobody waits for it any more) */ continue; } try { p.getUniforms(); p.getAttributes(); } catch (e) { if (e !== LATE.why) reportGameError('shader', e); } this.busy.delete(p); this.done++; if (performance.now() - t > ms) break; } },
@@ -32696,10 +32724,12 @@ function shqTick(now) { const Q = SHQ; if (!Q.calm && !Q.L.length && !Q.busy.siz
   if (Q.far.length && now - Q.tf > 800) { Q.tf = now; Q.near(camera.position.x, camera.position.z); if (play) { Q.near(playerGroup.position.x, playerGroup.position.z); if (now - Q.tg > 4000) { Q.tg = now; const T = objectiveTarget(); if (T && Number.isFinite(T.x) && Number.isFinite(T.z)) Q.near(T.x, T.z); }   /* (where the story sends you next: ready before you, and before the film that waits there) */ } } }
 async function bootShaders(from, to) {
   /* (Update 25: the hands at the wheel were dressed when you first sat down, and the night stood still for seven seconds) */ try { rigLookFrom(me); } catch (e) { reportGameError('boot-arms', e); }
-  const Q = SHQ, W = Q.staged() ? Q.inView() : null, [L, S] = W ? shaderJobs({ traverse: f => W.forEach(f) }, Q.known) : shaderJobs(), J = [...S.map(q => [q, 1]), ...L.map(q => [q, 0])], all = J.length, t0 = performance.now(); BOOT.all = all; BOOT.took.asked = t0; let i = 0; for (const p of renderer.info.programs) if (p.isReady && !p.isReady()) Q.note(p);
+  const Q = SHQ, W = Q.staged() ? Q.inView() : null, [L, S] = W ? shaderJobs({ traverse: f => W.forEach(f) }, Q.known) : shaderJobs(), J = [...S.map(q => [q, 1]), ...L.map(q => [q, 0])], all = J.length, t0 = performance.now(); BOOT.all = all; BOOT.took.asked = t0; const signs = () => { const t = performance.now(); let n = 0; while (performance.now() - t < 24 && SIGNS.one('boot')) n++; return n > 0; }; let i = 0; for (const p of renderer.info.programs) if (p.isReady && !p.isReady()) Q.note(p);
   while (i < all || Q.busy.size) { const t = performance.now(), d0 = Q.done; Q.poll(20); while (i < all && Q.busy.size < Q.room() && performance.now() - t < 26) i = Q.ask(J, i, Math.max(1, Math.min(4, Q.room() - Q.busy.size))); BOOT.n = i;
-    if (SIGNS.ok && SIGNS.left) { const t1 = performance.now(); while (performance.now() - t1 < 24 && SIGNS.one('boot')); } else if (!LATE.warm.on) { if (SIGNS.ok || performance.now() - t0 > 6000) warmStart(true); } else if (LATE.warm.left) LATE.warm.step(24);
-    bootSay(from + (to - from) * Math.max(0, i - Q.busy.size * 2) / Math.max(1, all), 'Compiling shaders'); await breathe(Q.done > d0 || SIGNS.ok && SIGNS.left || LATE.warm.left ? 0 : 12); }
+    const wait = BOOT.later.length ? (bootLater(24), true) : (SIGNS.ok || performance.now() - t0 > 6000) && signs();
+    if (!wait) { if (!LATE.warm.on) { if (SIGNS.ok || performance.now() - t0 > 6000) warmStart(true); } else if (LATE.warm.left) LATE.warm.step(24); }
+    bootSay(from + (to - from) * Math.max(0, i - Q.busy.size * 2) / Math.max(1, all), 'Compiling shaders'); await breathe(Q.done > d0 || wait || LATE.warm.left ? 0 : 12); }
+  while (bootLater(40)) await breathe(); while (signs()) await breathe(); SIGNS.lazy = false;   /* (the shaders were there already: then this is all there is to wait for) */
   BOOT.programs = Q.done; }
 /* ---- 10w_gamepad.js ---- */
 /* ================= A CONTROLLER IN YOUR HANDS (Update 24) =================
@@ -34537,7 +34567,7 @@ updateHealthDisplay();
 applyStoryEffects();
 camera.position.set(-2.4, 2.1, 3.4);
 // two townspeople nobody ever sees: their skin, hair and clothes are compiled now, behind the title, and not when the first one walks into view
-if (!WEAK) amaMan(); if (!WEAK) ['june', 'dunn'].forEach(id => { const P = makePerson(NPCS.find(n => n.id === id).o); P.group.visible = false; scene.add(P.group); });
+if (!WEAK) [function* () { amaMan(); }, ...['june', 'dunn'].map(id => function* () { const P = yield* personSew(NPCS.find(n => n.id === id).o); P.group.visible = false; scene.add(P.group); })].forEach(f => { if (window.__NOBOOT) allOf(f()); else BOOT.later.push(f()); });   // (Update 33: BOOT.later, 10u_shell.js)
 lampsKnown(); streetLamps(); lampMap(); lampMap(TMAP2); lampsForAll(); airWindows();   // (12z_lamps.js: before anything is compiled)
 // (Update 23) the shaders are compiled behind the loading bar now (boot(), 10u_shell.js), all of them, and counted. The tests that need no bar compile them here in one go, as it always was
 if (window.__NOBOOT && !window.__NOPRE) renderer.render(scene, camera);
