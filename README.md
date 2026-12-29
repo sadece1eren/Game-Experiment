@@ -1,112 +1,206 @@
 <p align="center">
-  <img src="logo_berkhan.jpg" alt="Berkhan: The Game" width="640">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="readme-banner-still.jpg">
+    <img src="readme-banner.webp" width="100%" alt="Berkhan: The Game. An old house at night, in the rain. Lightning shows Berkhan standing on the balcony.">
+  </picture>
 </p>
 
-<p align="center"><b>Stone House · One Night · Saint Verity Asylum</b><br>
-A multiplayer horror game by <b>Bruh Studios</b>.<br>
-Runs in the browser, on desktop and on phones.</p>
+<p align="center">
+  <b>A co-op horror game for one to four players, on computers and phones.</b><br>
+  Two nights, sixteen chapters, nothing to install. In English and Turkish.
+</p>
 
-<p align="center"><a href="https://sadece1eren.github.io/Game-Experiment/"><b>▶ Play it now</b></a></p>
+<p align="center">
+  <a href="https://sadece1eren.github.io/Game-Experiment/"><img src="readme-play.png" width="380" alt="Play in your browser"></a>
+</p>
 
----
+<p align="center">
+  <a href="#the-story">Story</a> &nbsp;&nbsp;
+  <a href="#what-is-out-there">What is out there</a> &nbsp;&nbsp;
+  <a href="#controls">Controls</a> &nbsp;&nbsp;
+  <a href="#playing-together">Playing together</a> &nbsp;&nbsp;
+  <a href="#for-developers">For developers</a> &nbsp;&nbsp;
+  <a href="#credits">Credits</a>
+</p>
 
-## The night
+## The story
 
-It's 23:47. The radio died an hour ago, and something has been walking around the stone house since.
+Berkhan has been missing for three weeks, and nobody is looking any more. You took the Jeep he lent you and drove up the lake road to find him. Somebody was standing in it.
 
-Out in the fog, things wearing **Berkhan's** face and Berkhan's black suit are looking for you. They freeze when your flashlight is on them and sprint the moment you look away. **Amajoun**, the man in the glasses, stands just out of sight and calls more of them in. Stare him down and he leaves; look away and they come.
+You wake up on the floor of a stone house. The clock has stopped at 23:47. Out in the fog, things wearing **Berkhan's** face and Berkhan's black suit are looking for you, and **Amajoun**, the man in the glasses, is calling them.
 
-The night is played as a linear story in six chapters:
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="readme-asylum.jpg" width="100%" alt="Saint Verity Asylum behind its iron fence, with lights in the towers.">
+      <h3>Part One: The Stone House</h3>
+      The Stone House<br>
+      The Note<br>
+      The Humming<br>
+      The West Road<br>
+      Verity Manor<br>
+      The Station<br>
+      The Road<br>
+      The Asylum<br>
+      The Tower
+    </td>
+    <td width="50%" valign="top">
+      <img src="readme-ferry.jpg" width="100%" alt="The old hospital ferry Mercy at the pier, in the rain.">
+      <h3>Part Two: A Good Face</h3>
+      <i>One year later, you go back.</i><br><br>
+      The Road Back<br>
+      Verity<br>
+      Room 6<br>
+      The Helpers<br>
+      The Crossing<br>
+      Under<br>
+      A Quarter to Midnight
+    </td>
+  </tr>
+</table>
 
-The night opens with a short cutscene (skip it with any key): the drive in, the storm, the man in the road, the crash.
+Part Two has four endings. After it, the whole valley is open to explore.
 
-1. **The Stone House**: find the flashlight.
-2. **The Note**: read what was left by the door.
-3. **The Humming**: find and break Amajoun's three totems.
-4. **The Road**: get to the car and drive to the asylum on the hill.
-5. **The Asylum**: inside Saint Verity, find the ward key, open the ward door, and run when the power dies.
-6. **The Tower**: out the back and up the hill to the radio tower before dawn.
+## What is out there
 
-## Features
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="readme-house.jpg" width="100%" alt="The front door stands open. Amajoun is outside, looking in.">
+      <h3>The two of them</h3>
+      Berkhan freezes in the beam of your flashlight and moves when you look away. He hears engines, gunshots and running, and he calls the others.<br><br>
+      Amajoun is never seen moving. Stare him down and he leaves. Look away and he calls more of them.<br><br>
+      A director watches how your night is going and decides when to scare you, and when to let you wait for it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="readme-town.jpg" width="100%" alt="Main Street in Verity at night, wet with rain.">
+      <h3>The valley</h3>
+      Three towns, a manor, an asylum, a motel, a summer camp, a county fair and a lighthouse, with forest and lakes between them.<br><br>
+      In Verity you can walk into shops and houses, and the bowling alley works.<br><br>
+      The storm builds and fades through the night, and the animals notice what is hunting you.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="readme-jeep.jpg" width="100%" alt="Driving the Jeep into a covered bridge, both hands on the wheel.">
+      <h3>The Jeep</h3>
+      Berkhan's Jeep has five gears, a clutch, working dials and wipers, and seats for four.<br><br>
+      Four more cars stand around town with the keys in them. One is a police cruiser with a siren.
+    </td>
+    <td width="50%" valign="top">
+      <img src="readme-station.jpg" width="100%" alt="The hall of the sheriff's station, with a statue of Justice in the moonlight.">
+      <h3>You and your camcorder</h3>
+      Make your own face, hair, height and clothes. Your friends see you the way you made yourself.<br><br>
+      You film everything, with zoom, night vision and a battery that runs out. Every paper you find goes into your journal, next to a folding map of the county.
+    </td>
+  </tr>
+</table>
 
-- **Co-op multiplayer for up to four.** Everyone shares the same world, story progress, weather and car: one drives, three ride. When everyone leaves, the night starts over fresh.
-- **Saint Verity Asylum.** A gothic brick asylum with twin spired towers and an iron gate. Inside: a two-storey lobby, a long tiled corridor of cells, a records office, an operating theatre and a dormitory ward, lit by flickering fluorescent tubes until the power dies.
-- **Body-cam feel.** The head bob isn't a loop. It comes from every footstep, your speed, how fast you turn, stopping, backing up, slopes and how out of breath you are. A chest-mounted flashlight swings behind your turns, and night vision drains your battery.
-- **Real hands, only when needed.** Hands appear only when you hit, grab, switch the light, get hurt or raise the rifle, then they're gone.
-- **The Jeep.** A rusted old army Jeep with four seats, a working five-speed gearbox (it drops to neutral when you coast, upshifts early when you cruise), a synthesized six-cylinder engine, brake and reverse lights, suspension that bounces over ruts, and headlights that cast shadows and catch the rain. Inside: long wipers you can hear, rain that beads and streaks on the glass, glowing gauges, vents, a gear readout and your hands on the wheel.
-- **Two antagonists.** Berkhan has a sculpted 3D face from his photo and a taller, gaunt body; Amajoun is built from his photo too.
-- **Three towers, three stories.** The ranger's fire lookout, the burned-out Lookout 2 with candles at its feet, and a hunter's deer stand with a tape still in the recorder. Each has its own documents, and every one you find goes to your journal.
-- **Did you see that?** Very rare hallucinations at quiet moments, so you can never be sure what was real.
-- **A living world.** Hills, lakes, forests, a cemetery, chapel ruins, a scarecrow field and a radio tower. Deer, rabbits, sheep, horses and crows react to you and to the Berkhans.
-- **A real thunderstorm.** It builds and eases off over the night. Lightning bolts light up the sky and the fog and throw hard shadows, and sometimes the flash shows you someone standing in the trees. Storm, bolts and thunder are in sync for every player.
-- **Small horrors everywhere.** MISSING posters on the trees, eyes in the dark that go out when you light them, footsteps that copy yours, knocking at the door, a music box somewhere in the fog, statues that turn when you're not looking.
-- **Synthesized 3D sound.** Everything is generated live with Web Audio: positional screams and footsteps, reverb, a heartbeat that speeds up with danger, whispers.
-- **A camcorder that reacts.** Rain beads on the lens, the iris opens up in the dark (and gets noisier) and clamps down in lightning, the focus hunts when you step inside, and headlights flare across the picture. A small map in the corner points to your objective.
-- **A found-footage HUD.** Outlast-style camcorder overlay with REC, timecode, battery and zoom, plus a small health bar with heart rate, EKG and STABLE / INJURED / CRITICAL states, bleeding and concussion warnings.
-- **Fighting back.** Your fists, and a rifle with limited ammo.
-- **Phone support.** On-screen thumbstick and buttons on iPhone, iPad and Android, with lighter graphics.
+## Start playing
 
-## How to play
+Open **[the game](https://sadece1eren.github.io/Game-Experiment/)** in an up-to-date Chrome, Edge, Firefox or Safari. Wear headphones.
 
-Open **https://sadece1eren.github.io/Game-Experiment/** in a modern browser (Chrome, Edge, Firefox or Safari), on a computer or a phone. Send the same link to your friends and you're in the same night together. Headphones recommended.
+The first start takes the longest: the game downloads about 35 MB and prepares its graphics. Your progress is saved on your device, and you can start again from any chapter you have reached.
 
-### Controls: desktop
+## Controls
 
-| Key | Action |
+| Key | On foot | In the car |
+| :-: | --- | --- |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Walk | Drive, steer, brake and reverse |
+| <kbd>Shift</kbd> | Run | Full throttle, together with <kbd>W</kbd> |
+| <kbd>Space</kbd> | Jump | Handbrake |
+| <kbd>E</kbd> | Use, read, pick up, get in the car | Get out |
+| <kbd>F</kbd> | Flashlight | Cabin lamp |
+| <kbd>L</kbd> | The Jeep's key fob | Headlights |
+| Left click | Hit or shoot | |
+| Right click (hold) | Zoom | |
+| <kbd>1</kbd> <kbd>2</kbd> or wheel | Hands, rifle, or swap | |
+| <kbd>N</kbd> | Night vision (drains the battery fast) | |
+| <kbd>T</kbd> | First or third person | |
+| <kbd>V</kbd> | | Inside or outside view |
+| <kbd>X</kbd> | | Wipers |
+| <kbd>H</kbd> | | Horn, or siren |
+| <kbd>R</kbd> | | Put a stuck car back on the road |
+
+At any time: <kbd>Q</kbd> journal, <kbd>M</kbd> county map, <kbd>Tab</kbd> show where to go, <kbd>Esc</kbd> pause. Hold any key to skip a film.
+
+Every key can be changed in Settings → Controls.
+
+<details>
+<summary><b>Controller</b></summary>
+<br>
+
+Xbox, PlayStation, Switch and other standard controllers work. Plug it in or pair it and press any button. The hints on screen change to your controller's buttons.
+
+</details>
+
+<details>
+<summary><b>Phone and tablet</b></summary>
+<br>
+
+Hold the phone sideways. Phones get lighter graphics.
+
+- **Left thumb:** the thumbstick appears where you touch. Push it all the way to run. In the car it steers, drives and brakes.
+- **Right thumb:** drag to look around.
+- **Buttons:** hit or shoot, swap hands and rifle, jump, flashlight, headlights, night vision, journal and view. The use button tells you what it will do.
+- **↺** puts a stuck car back on the road.
+
+</details>
+
+<details>
+<summary><b>Settings worth knowing</b></summary>
+<br>
+
+- **Graphics:** Auto, Safe (for weak computers), Low, Medium, High or Ultra, with separate switches for single effects.
+- **Picture:** night brightness, field of view, render scale, dynamic resolution and frame cap.
+- **Sound:** separate volumes for effects, ambience, voices and music.
+- **Accessibility:** subtitle size and background, speaker names, sound captions, reduced flashes, less camera shake and head bob.
+- **HUD and camcorder:** choose what is on screen, how big and how visible.
+
+</details>
+
+## Playing together
+
+1. One player picks **Host a night**, chooses where in the story to start, and makes it public or private.
+2. Friends join with the five-letter code, or find public nights in the list.
+3. The host starts the night. Anyone who joins later drops straight in.
+
+Up to four players share the same story, world, weather, monsters and car: one drives, three ride. Phones and computers can play together. If your connection drops, you get your place back.
+
+> [!NOTE]
+> If nobody has played for a while, the server can take up to a minute to wake up.
+
+## For developers
+
+| File | What it is |
 | --- | --- |
-| `W` `A` `S` `D` | Move. In the car: `W` drives at an easy pace, `S` brakes, then reverses |
-| `Shift` | Run. In the car: hold with `W` for full throttle |
-| `Space` | Jump |
-| Mouse | Look (orbit the camera in the car) |
-| Left click | Hit or shoot |
-| Right click (hold) | Zoom the camera |
-| `F` | Flashlight |
-| `N` | Night vision (drains the battery fast) |
-| `Tab` | Show where to go for a few seconds |
-| `E` | Use, read, pick up, get in/out of the car |
-| `L` | Headlights (driver) |
-| `V` | Car: inside (cockpit) or outside view |
-| `H` | Car horn |
-| `R` | Put a stuck car back on the road |
-| `1` | Hands |
-| `2` | Rifle (mouse wheel swaps) |
-| `Q` | Field journal (inventory, controls, survivors, settings) |
-| `Esc` | Pause (when you're playing alone) |
-| `T` | First/third person |
+| `index.html` | The page, menus and loader |
+| `berkhan-game.js` | The game |
+| `berkhan-data-1.js` to `berkhan-data-3.js` | Models, textures and recordings |
+| `server.js` | Multiplayer server (Node.js 18 or newer) |
+| `web.js` | Optional web part of the server |
 
-### Controls: phone and tablet
+`index.html` and the `berkhan-*.js` files belong together. If one is missing or from another version, the game tells you which one.
 
-Hold the phone sideways.
+To run the server: `npm install`, then `npm start`.
 
-- **Left thumb:** the thumbstick appears wherever you touch. Push it all the way to run. In the car, a light push cruises, pushing to the edge floors it, and pulling back brakes or reverses.
-- **Right thumb:** drag anywhere to look around.
-- **Buttons:** hit/shoot, swap hands/rifle, jump, flashlight and headlights. The use button shows what it will do (for example "Take the flashlight" or "Drive").
-- **Top center:** journal and camera view (in the car: inside or outside view).
-- **NV:** night vision. **↺** appears if the car gets stuck.
-- **Tap the objective** (top left) to see where to go.
-
-## Settings
-
-Open the journal (`Q`, or 📓 on a phone) to change look speed, head bob, brightness, field of view, volume, HUD size, render scale, a frame cap (30/60) and the map. The journal fades back while you drag a slider so you can see the change. Settings are remembered on each device.
-
-## Multiplayer
-
-Everyone who opens the game connects to the same multiplayer server, a small Node.js WebSocket relay (`server.js`) hosted on Render. Up to four players fit in one night; a fifth plays alone. If nobody has played for a while, the first connection can take up to ~45 seconds while the server wakes up.
-
-The server only relays messages: player updates, door and totem changes, car state, gunshots, story progress, weather, thunder and the car horn. Each player's game builds the world from the same seed, so everyone sees the same map.
-
-## Tech
-
-- [Three.js](https://threejs.org/) r160 (loaded from jsDelivr)
-- Web Audio API: every sound is synthesized, with no audio files
-- Vanilla JavaScript and CSS, in a single self-contained HTML file. Face textures and the logo are embedded.
-- Seeded procedural terrain and world generation, so every player sees the same world
-- Node.js + [`ws`](https://github.com/websockets/ws) for the multiplayer relay
+The game is written in plain JavaScript, with [Three.js](https://threejs.org/) for graphics, [Jolt Physics](https://github.com/jrouwe/JoltPhysics.js) for physics, [inkjs](https://github.com/y-lohse/inkjs) for the story of Part Two and [ws](https://github.com/websockets/ws) for multiplayer.
 
 ## Credits
 
-<p align="center"><img src="bruh_studios.png" alt="Bruh Studios" width="160"></p>
+Made by **Bruh Studios**. Berkhan and Amajoun appear as themselves.
 
-**Bruh Studios**
+- Motion capture: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/)
+- Base body model: [MakeHuman](http://www.makehumancommunity.org/) (CC0)
+- Sound recordings: CC0 and public domain
+- Voices: computer-generated, belonging to no real person
 
-Berkhan and Amajoun appear as themselves.
+The pictures on this page were taken in the game.
+
+## License
+
+Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
+
+You can read the source code here, but you may not copy, modify, distribute or use it without written permission. See [LICENSE.md](LICENSE.md).
+
+<p align="center"><img src="bruh_studios.png" width="260" alt="Bruh Studios"></p>
