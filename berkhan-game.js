@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', '9b2a1ca8bd')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', '1b225b88ab')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -218,7 +218,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-30';
+const GAME_VERSION = 'update-31';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -249,6 +249,12 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.35;
+/* (Update 31) Close to a headlight or a torch, skin and wet tar went to plain white: no shape, no colour. A film has a shoulder there; so do they now: what would be too bright is pressed together, in its own colour.
+   `uKneeX` is how far the camera is open at this moment */
+const KNEEU = { value: 1.35 }, KNEE_GLSL = (a, b) => `{ float kM = max( gl_FragColor.r, max( gl_FragColor.g, gl_FragColor.b ) ) * uKneeX; if ( kM > ${a.toFixed(2)} ) gl_FragColor.rgb *= ( ${a.toFixed(2)} + ${b.toFixed(2)} * ( 1.0 - exp( ( ${a.toFixed(2)} - kM ) / ${(b * 2.2).toFixed(3)} ) ) ) / kM; }
+#include <tonemapping_fragment>`; Object.defineProperty(KNEEU, 'value', { get: () => renderer.toneMappingExposure, set() {}, enumerable: true });
+function kneeOn(m, a = 0.12, b = 0.20) { if (!m || m.userData.knee) return m; m.userData.knee = 1; const has = k => Object.prototype.hasOwnProperty.call(m, k), prev = has('onBeforeCompile') ? m.onBeforeCompile : null, key = has('customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : null, k0 = prev ? prev.toString() : '';
+  m.onBeforeCompile = function (s, r) { if (prev) prev.call(this, s, r); s.uniforms.uKneeX = KNEEU; s.fragmentShader = 'uniform float uKneeX;\n' + s.fragmentShader.replace('#include <tonemapping_fragment>', () => KNEE_GLSL(a, b)); }; m.customProgramCacheKey = () => (key ? key() : k0) + ':kn'; m.needsUpdate = true; return m; }
 // A CSS filter on the 3D canvas is re-applied every frame; fine on desktop GPUs, too costly on phones
 renderer.domElement.style.filter = WEAK ? 'none' : 'saturate(0.72) contrast(1.12)';
 document.body.appendChild(renderer.domElement);
@@ -9280,9 +9286,9 @@ const HALLU = { uHall: { value: new THREE.Vector4() }, uHallGap: { value: new TH
 function wetGround(m) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m); m.userData.ownWet = 1;
   m.onBeforeCompile = function (s, r) {
-    prev.call(this, s, r); Object.assign(s.uniforms, WETU, SSRU);
+    prev.call(this, s, r); Object.assign(s.uniforms, WETU, SSRU); s.uniforms.uKneeX = KNEEU;
     if (m.userData.hall) Object.assign(s.uniforms, HALLU);
-    s.fragmentShader = WET_LIB + SSR_LIB + (m.userData.hall ? s.fragmentShader.replace('void main() {', () => HALL_GLSL + '\nvoid main() {') : s.fragmentShader)
+    s.fragmentShader = 'uniform float uKneeX;\n' + WET_LIB + SSR_LIB + (m.userData.hall ? s.fragmentShader.replace('void main() {', () => HALL_GLSL + '\nvoid main() {') : s.fragmentShader)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   float wUp = smoothstep(0.7, 0.95, inverseTransformDirection(normalize(vNormal), viewMatrix).y) * uWet; if (wUp > 0.02 && uSkW > 0.02) wUp *= 0.08 + 0.92 * skRain(vTlW, vec3(0.0, 1.0, 0.0));   // (dry under the awnings, and under what stands on the street)
   float wD = wUp > 0.0 ? wDeep(vTlW.xz) * wUp : 0.0;
@@ -9292,6 +9298,7 @@ function wetGround(m) {
   float wFilm = wUp * (0.45 + 0.55 * wD);
   diffuseColor.rgb *= 1.0 - 0.42 * wFilm${m.userData.flows ? ' - 0.34 * wD * wUp' : ' - 0.12 * wD * wUp'}; roughnessFactor = mix(roughnessFactor, 0.3, wFilm * 0.75);`)
       .replace('#include <opaque_fragment>', `
+  { float kL = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * uKneeX; if (kL > 0.16) outgoingLight *= (0.16 + 0.26 * (1.0 - exp((0.16 - kL) / 0.9))) / kL; }   // (wet tar under a headlight shines; it does not turn into a white sheet)
   if (wFilm > 0.01) {
     vec3 wV = normalize(vTlW - cameraPosition), wN3 = inverseTransformDirection(normal, viewMatrix); float wDist = length(vTlW - cameraPosition);
     vec2 wR2 = vec2(0.0); if (uRain > 0.02 && wDist < 16.0) wR2 = (wRing(vTlW.xz * 2.3, uWt * 1.5) + wRing(vTlW.xz * 3.4 + 7.3, uWt * 1.9) * 0.7) * (0.35 + 0.65 * wD) * smoothstep(16.0, 6.0, wDist);
@@ -9313,9 +9320,9 @@ function wetGround(m) {
       vec3 u = d / L; float a = atan(u.x, u.z) - wAz; a -= 6.2831853 * floor(a / 6.2831853 + 0.5); float e = asin(clamp(u.y, -1.0, 1.0)) - wEl, sz = 0.2 / L; a *= cos(wEl); vec2 q = vec2(a, e) / (wSr + sz); 
       wS += lc * exp(-dot(q, q)) * (0.55 + 1.6 * sz / (wSr.x + sz)) * smoothstep(75.0, 30.0, L) * (i < ${TL.NO} ? 0.42 : 1.0) * mix(0.55, 1.0, wD) * (1.0 - 0.55 * wSs.a); }
     outgoingLight += wS * wF * wFilm; }
-#include <opaque_fragment>`);
+#include <opaque_fragment>`).replace('#include <tonemapping_fragment>', () => KNEE_GLSL(0.45, 0.45));
   };
-  m.customProgramCacheKey = () => key() + ':wet3' + (m.userData.flows ? 'f' + m.userData.flows : '') + (m.userData.hall ? 'h' : ''); m.needsUpdate = true;
+  m.customProgramCacheKey = () => key() + ':wet4' + (m.userData.flows ? 'f' + m.userData.flows : '') + (m.userData.hall ? 'h' : ''); m.needsUpdate = true;
 }
 STRIPM.userData.flows = 1;
 if (!WEAK) [TM.asphalt, TM.sidewalk, CONCM, PAVERM, GUTM, TM.paintW, TM.paintY, SLABM, STRIPM, BANDM, WIRONM].forEach(wetGround);
@@ -13619,7 +13626,6 @@ const GAIT_RAW = [
   { name: 'jog', n: 1, v: 2.774, len: 2.034, d: __D[679] },
   { name: 'run', n: 1, v: 3.187, len: 2.364, d: __D[680] },
   { name: 'sprint', n: 1, v: 3.67, len: 2.569, d: __D[681] },
-  { name: 'flat', n: 1, v: 4.447, len: 2.854, d: ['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'].join('') }
 ];
 /* ---- 05a_idle.js ---- */
 /* ================= PEOPLE WHO WAIT (Update 30, generated by tools/build_moves.py, do not edit by hand) =================
@@ -14241,7 +14247,7 @@ const HOLD_GEO = new THREE.BufferGeometry(); HOLD_GEO.setAttribute('position', n
 const HOLD_MAT = new THREE.MeshBasicMaterial({ visible: false });
 function handHolder(A) { let h = A.userData.hand; if (h && h.userData.holder) return h; h = new THREE.Mesh(HOLD_GEO, HOLD_MAT); h.userData.holder = h.userData.dyn = true; h.frustumCulled = false; h.morphTargetInfluences = [0, 0, 0]; A.userData.wrist.add(h); A.userData.hand = h; return h; }
 /* the materials of one person */
-function humanMats(H, S, o = {}) { const W = H.s.wet, F = H.face, ts = (m, k, mode = 'b') => { townMat(m, mode); return k ? charShade(m, k, k === 'skin' ? H.s.wetS : W) : cabinLit(m, 2); }, beard = { stubble: 0.62, beard: 0.95, goatee: 0.7, moustache: 0.42 }[S.fh] || (S.sex ? 0 : 0.14), lip = S.w.lips;
+function humanMats(H, S, o = {}) { const W = H.s.wet, F = H.face, ts = (m, k, mode = 'b') => { townMat(m, mode); return k ? charShade(m, k, k === 'skin' ? H.s.wetS : W) : WEAK ? cabinLit(m, 2) : kneeOn(cabinLit(m, 2)); }, beard = { stubble: 0.62, beard: 0.95, goatee: 0.7, moustache: 0.42 }[S.fh] || (S.sex ? 0 : 0.14), lip = S.w.lips;
   const M = { skin: ts(HU.skinMaterial({ tone: S.tone, age: S.age * 0.62, stubble: beard, hair: S.hair, lips: lip, face: F }), 'skin'), hand: ts(HU.skinMaterial({ tone: S.tone, age: S.age * 0.8, stubble: S.sex ? 0.05 : 0.5, hair: S.hair }), 'skin'), body: ts(HU.skinMaterial({ tone: S.tone, age: S.age * 0.7, stubble: S.sex ? 0.05 : 0.5, hair: S.hair, body: true }), 'skin'), under: townMat(charShade(humanCloth(new THREE.MeshStandardMaterial({ color: S.uc, roughness: 0.92, map: fabricTex.cotton || null, bumpMap: WEAK ? null : twillBump, bumpScale: 0.25 })), 'cloth', W), 'b'), top: townMat(charShade(humanCloth(new THREE.MeshStandardMaterial({ color: S.tc, roughness: 0.94, map: fabricTex.cotton || null, side: THREE.DoubleSide })), 'cloth', W), 'b'), hair: ts(HU.cardMaterial({ color: S.hair, wet: W, pass: 'core', sway: H.sway.u })), hairSoft: ts(HU.cardMaterial({ color: S.hair, wet: W, pass: 'soft', sway: H.sway.u })), fur: ts(HU.hairMaterial({ color: new THREE.Color(S.hair).multiplyScalar(0.85), wet: W, fur: 1 })), brow: ts(HU.fineMaterial({ color: new THREE.Color(S.hair).multiplyScalar(0.55), wet: W, face: F })), mouth: ts(HU.mouthMaterial(F)), eyes: ts(HU.eyeMaterial({ iris: S.iris, tired: Math.min(1, S.age * 0.7), lid: F.lid })),
     misc: townMat(miscMat(), 'b'), glass: ts(new THREE.MeshStandardMaterial({ color: 0x9ab0c0, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.16, depthWrite: false })) }; nailPaint(M.hand.userData.hu.uNailC.value, S.nl); Object.defineProperty(M, 'wetU', { value: W, enumerable: false }); Object.defineProperty(M, 'hairDepth', { value: HU.cardDepth(M.hair), enumerable: false }); return M; }
 const NAIL_COLS = [null, 0x7d1420, 0x2a1418, 0xc98a80, 0x1c2a3c, 0xe6ddd2]; function nailPaint(v, n) { const c = NAIL_COLS[n]; if (!c) { v.w = 0; return; } const k = new THREE.Color(c); v.set(k.r, k.g, k.b, 0.96); }
@@ -14308,8 +14314,8 @@ function armRest(sex, side) {
   list.forEach((v, i) => { _aP.set(P[v * 3] * m, P[v * 3 + 1], P[v * 3 + 2]); _aN.set(N[v * 3] * m, N[v * 3 + 1], N[v * 3 + 2]); const q = _aC.subVectors(_aP, L.E), a = L.lw - q.dot(L.dW), b = L.lw + q.dot(L.dS), w = smoothstep(-0.05, 0.05, (q.dot(L.dS) - q.dot(L.dW)) / 2); d[i] = a * (1 - w) + b * w;
     L.at(d[i], _aC, _aT, _aU, _aV); _aP.sub(_aC); o.set([_aP.dot(_aU), _aP.dot(_aV), _aP.dot(_aT)], i * 3); no.set([_aN.dot(_aU), _aN.dot(_aV), _aN.dot(_aT)], i * 3); uv.set([K.uv[v * 2] / 32767, K.uv[v * 2 + 1] / 32767], i * 2); ao[i] = A[v]; });
   // (the arm's own triangles from the wrist up: `seam` of them reach three centimetres past the end of the hand's piece, so that two halves laid by different hands close over each other)
-  const lap = []; for (let i = wristN; i < idx.length; i += 3) lap.push([Math.min(d[idx[i]], d[idx[i + 1]], d[idx[i + 2]]), idx[i], idx[i + 1], idx[i + 2]]); lap.sort((x, y) => x[0] - y[0]); let end = 0; for (let i = 0; i < wristN; i++) end = Math.max(end, d[idx[i]]); let seam = wristN; lap.forEach((t, k) => { idx[wristN + k * 3] = t[1]; idx[wristN + k * 3 + 1] = t[2]; idx[wristN + k * 3 + 2] = t[3]; if (t[0] < end + 0.03) seam = wristN + k * 3 + 3; });
-  L.at(0.02, _aC, _aT, _aU, _aV); _aP.set(M[2][0] * m, M[2][1], M[2][2]); return (ARM_REST[key] = { n, d, o, no, uv, ao, wristN, seam, idx: new Uint16Array(idx), lw: L.lw, ls: L.ls, roll: Math.atan2(_aP.dot(_aV), _aP.dot(_aU)) }); }
+  const lap = []; for (let i = wristN; i < idx.length; i += 3) lap.push([Math.min(d[idx[i]], d[idx[i + 1]], d[idx[i + 2]]), idx[i], idx[i + 1], idx[i + 2]]); lap.sort((x, y) => x[0] - y[0]); let end = 0; for (let i = 0; i < wristN; i++) end = Math.max(end, d[idx[i]]); let seam = wristN, most = wristN; lap.forEach((t, k) => { idx[wristN + k * 3] = t[1]; idx[wristN + k * 3 + 1] = t[2]; idx[wristN + k * 3 + 2] = t[3]; if (t[0] < end + 0.03) seam = wristN + k * 3 + 3; if (t[0] < L.lw + L.ls * 0.52) most = wristN + k * 3 + 3; });   // (most: up to where a sleeve covers it, for the arms in your own view)
+  L.at(0.02, _aC, _aT, _aU, _aV); _aP.set(M[2][0] * m, M[2][1], M[2][2]); return (ARM_REST[key] = { n, d, o, no, uv, ao, wristN, seam, most, idx: new Uint16Array(idx), lw: L.lw, ls: L.ls, roll: Math.atan2(_aP.dot(_aV), _aP.dot(_aU)) }); }
 /* the arm as a thing one can see: set(S, E, W, palm): shoulder, elbow, wrist, and which way the palm looks (all in the parent's space) */
 function bareArm(side, mat) {
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false; mesh.receiveShadow = true; const L = new ArmLine(); let sex = -1, R = null, pos, nor, turn = 0, last = null;
@@ -15030,8 +15036,14 @@ function setBodyShadowOnly(on, part = false) {
   me.ownMats.forEach(m => { m.colorWrite = !bodyShadowOnly; m.depthWrite = !bodyShadowOnly && m.userData.dw !== false; });
 }
 const OWN_CUT = new WeakMap(), OWN_NECK = 1.545, ownDraw = THREE.SkinnedMesh.prototype.onBeforeRender;
-function ownCut(g) { let n = OWN_CUT.get(g); if (n !== undefined) return n; const I = g.index, P = g.attributes.position; if (!I || !P) { OWN_CUT.set(g, Infinity); return Infinity; } const a = I.array, m = I.count, lo = new a.constructor(m); n = 0; let e = m; for (let i = 0; i < m; i += 3) { const y = Math.max(P.getY(a[i]), P.getY(a[i + 1]), P.getY(a[i + 2])); if (y < OWN_NECK + 0.02) { lo[n] = a[i]; lo[n + 1] = a[i + 1]; lo[n + 2] = a[i + 2]; n += 3; } else { e -= 3; lo[e] = a[i]; lo[e + 1] = a[i + 1]; lo[e + 2] = a[i + 2]; } } if (n && n < m) { a.set(lo.subarray(0, m)); I.needsUpdate = true; } OWN_CUT.set(g, n); return n; }
-function ownBefore(r, sc, cam, g) { if (cam === camera && (ownPart || bodyShadowOnly)) g.setDrawRange(0, bodyShadowOnly ? 0 : ownCut(g)); if (this.isSkinnedMesh) ownDraw.call(this, r); }
+/* (Update 31) three heaps: the body, then the skin of the two arms up to half-way to the shoulder, then what is above the throat. At the wheel the arms are one piece from the hand to under the sleeve
+   (05_bare.js) and the body leaves its own away; until then the two met in the middle of the forearm, and one saw the patch. Hair belongs to the head, however long it is: none of it hangs before your eyes */
+let ownArms = false; const _ocA = new THREE.Vector3(), _ocP = new THREE.Vector3();
+function ownOnArm(x, y, z) { const R = HU_REST[me.H.sex].arm[x < 0 ? 0 : 1]; _ocP.set(x, y, z); const seg = (a, b, f) => { _ocA.subVectors(b, a); const l = _ocA.length(), t = (_ocP.x - a.x) * _ocA.x / l + (_ocP.y - a.y) * _ocA.y / l + (_ocP.z - a.z) * _ocA.z / l; if (t < l * f) return false; const d2 = _ocP.distanceToSquared(a) - t * t; return d2 < 0.0055; }; return seg(R.S, R.E, 0.55) || seg(R.E, R.W, -0.1); }
+function ownCut(g, m0) { let c = OWN_CUT.get(g); if (c === undefined) { const I = g.index, P = g.attributes.position, M = me.M || {}; if (!I || !P) c = [Infinity, Infinity]; else if (m0 === M.hair || m0 === M.hairSoft || m0 === M.fur) c = [0, 0]; else { const a = I.array, m = I.count, skin = m0 === M.body || m0 === M.hand, A = [], B = [], C = [];
+      for (let i = 0; i < m; i += 3) { const v = [a[i], a[i + 1], a[i + 2]], y = Math.max(P.getY(v[0]), P.getY(v[1]), P.getY(v[2])); (y >= OWN_NECK + 0.02 ? C : skin && v.every(q => ownOnArm(P.getX(q), P.getY(q), P.getZ(q))) ? B : A).push(v[0], v[1], v[2]); }
+      if (A.length < m) { a.set(A, 0); a.set(B, A.length); a.set(C, A.length + B.length); I.needsUpdate = true; } c = [A.length, A.length + B.length]; } OWN_CUT.set(g, c); } return c[ownArms ? 0 : 1]; }
+function ownBefore(r, sc, cam, g, mat) { if (cam === camera && (ownPart || bodyShadowOnly)) g.setDrawRange(0, bodyShadowOnly ? 0 : ownCut(g, mat)); if (this.isSkinnedMesh) ownDraw.call(this, r); }
 function ownAfter(r, sc, cam, g) { g.setDrawRange(0, Infinity); }
 /* Who your body shadows for. In three.js the shadow pass filters objects by the *viewing* camera's layers, not
    by the light's shadow camera, so layer tricks on the lights do nothing. Instead every light's shadow pass is
@@ -15879,7 +15891,7 @@ function charShade(m, kind, wet = { value: 0 }) { // wet: how rained-on this per
   if (!m || !m.isMeshStandardMaterial || CH_DONE.has(m) || WEAK) return m; CH_DONE.add(m); m.userData.ownWet = true;   // (they get wet by their own count. The map of what the rain reaches is made for walls: on a face its coarse steps drew hard-edged patches)
   const has = k => Object.prototype.hasOwnProperty.call(m, k), prev = has('onBeforeCompile') ? m.onBeforeCompile : null, own = has('customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : null, k0 = prev ? prev.toString() : '';
   m.onBeforeCompile = function (s, r) {
-    if (prev) prev.call(this, s, r); s.uniforms.uChWet = wet;
+    if (prev) prev.call(this, s, r); s.uniforms.uChWet = wet; s.uniforms.uKneeX = KNEEU;
     let f = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + CH_FRAG[kind]);
     f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= 1.0 - uChWet * ' + (kind === 'cloth' ? '0.35' : kind === 'skin' ? '0.36' : '0.5') + '; diffuseColor.rgb *= 1.0 - uChWet * ' + (kind === 'cloth' ? '0.38' : kind === 'hair' ? '0.3' : '0.08') + ';');
     if (kind === 'hair') f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
@@ -15897,9 +15909,9 @@ vec4 chBead( vec3 p, float wet ) { vec3 q = p * 205.0, i = floor( q ), f = q - i
       f = 'varying vec3 vCFp;\n' + CH_FOLDS + '\n' + f.replace('#include <map_fragment>', '#include <map_fragment>\n float cfK = 1.0 - smoothstep( 9.0, 17.0, vViewPosition.z ), cf0 = 0.0; if ( cfK > 0.0 ) { cf0 = cfold( vCFp ); diffuseColor.rgb *= 1.0 + cfK * ( clamp( cf0, 0.0, 1.2 ) * 0.34 - 0.20 ); }')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	if ( cfK > 0.0 ) { vec3 q = - vViewPosition, sx = dFdx( q ), sy = dFdy( q ), R1 = cross( sy, normal ), R2 = cross( normal, sx ); float dt = dot( sx, R1 ) * faceDirection, sc = 0.0085 * cfK; float ha = ( cfold( vCFp + dFdx( vCFp ) ) - cf0 ) * sc, hb = ( cfold( vCFp + dFdy( vCFp ) ) - cf0 ) * sc; vec3 hn = abs( dt ) * normal - sign( dt ) * ( ha * R1 + hb * R2 ); if ( dot( hn, hn ) > 1e-24 ) normal = normalize( hn ); }`); }
-    s.fragmentShader = f;
+    s.fragmentShader = 'uniform float uKneeX;\n' + f.replace('#include <tonemapping_fragment>', () => KNEE_GLSL(0.34, 0.38));
   };
-  m.customProgramCacheKey = () => (own ? own() : k0) + ':ch' + kind + (m.userData.strand || ''); m.needsUpdate = true;
+  m.customProgramCacheKey = () => (own ? own() : k0) + ':ck' + kind + (m.userData.strand || ''); m.needsUpdate = true;
   return cabinLit(m, 2);   // (sitting in a car, they stand in the car's light)
 }
 // a skin's own surface: pores and fine lines, and for the old the lines a face has made most often
@@ -18057,9 +18069,10 @@ function poseWheelHands(rot) {
       const otherHolds = !other.st || other.st.mode === 'hold';
       S.idleT = Math.abs(vel) < 0.3 ? S.idleT + dt : 0;
       // too far round to hold: let go and take a new grip ahead (in the direction the wheel is going)
-      if (otherHolds && (Math.abs(off) > HAND_REACH || (S.idleT > 0.8 && Math.abs(off) > 0.45 && Math.abs(rot) < 0.4))) {
+      const up = off * (Math.cos(arm.base) > 0 ? 1 : -1);   // (Update 31: over the top a hand goes far, down towards the lap it lets go early; it used to end palm up under the rim)
+      if (otherHolds && (up > HAND_REACH || up < -0.7 || (S.idleT > 0.8 && Math.abs(off) > 0.45 && Math.abs(rot) < 0.4))) {
         S.mode = 'move'; S.t = 0; S.from = a;
-        S.to = arm.base + (Math.abs(vel) > 0.3 ? Math.sign(vel) * 0.55 : 0);
+        S.to = arm.base - (Math.abs(vel) > 0.3 ? Math.sign(vel) * 0.5 : 0);   // (Update 31: back to where the turn comes from, so that it can carry the wheel all the way through)
       }
     }
     if (S.mode === 'move') {
@@ -18950,7 +18963,7 @@ const _yAxis = new THREE.Vector3(0, 1, 0);
 const _seatV = new THREE.Vector3(), _carQ = new THREE.Quaternion(), _lookQ = new THREE.Quaternion(), _eul = new THREE.Euler(0, 0, 0, 'YXZ'), _seatQ = new THREE.Quaternion();
 function placeSeated(group, seat) {
   const hip = SEAT_HIP[seat] || SEAT_HIP.passenger;
-  bodyRoot.updateMatrixWorld();
+  bodyRoot.updateWorldMatrix(true, false);
   group.position.copy(hip).applyMatrix4(bodyRoot.matrixWorld);
   bodyRoot.getWorldQuaternion(_carQ); _seatQ.setFromAxisAngle(_yAxis, Math.PI);
   group.quaternion.copy(_carQ).multiply(_seatQ);
@@ -19072,7 +19085,7 @@ function driverIK(s, root) {
   wheelHands.forEach((hd, i) => { const n = (i === 0) === !s.gripSwap ? 0 : 1; (s.H && s.H.on ? s.group.localToWorld(_whF.copy(s.H.pos.elb[n])) : elbowOf(s, n, _whF)).sub(_gripW[i]).normalize(); hd.rig.getWorldQuaternion(_whQ).invert(); hd.H.fore.quaternion.setFromUnitVectors(_UPY, _whF.applyQuaternion(_whQ)); });
   /* Bare arms, or a tee: the body's own hand has a hand's breadth of forearm on it, and with the hand that piece was gone; there was air between the wrist and the arm. It is put back, laid from this wrist to this elbow (05_bare.js) */
   if (s.H && s.H.on) wheelHands.forEach((hd, i) => { const D = hd.sleeve.userData, B = D.bare; if (D.style === 'long' || !B) return; const n = (i === 0) === !s.gripSwap ? 0 : 1, sg = hd.sleeve.geometry; hd.upper.visible = true; if (hd.cuff.visible) hd.cuff.visible = false; sg.setDrawRange(0, 0); hd.sleeve.userData.cut = true;
-    steeringWheel.worldToLocal(s.group.localToWorld(_whE.copy(s.H.pos.elb[n]))); steeringWheel.worldToLocal(s.group.localToWorld(_whS.copy(s.H.pos.sho[n]))); B.userData.set(_whS, _whE, hd.rig.position, hd.palm); B.geometry.setDrawRange(0, armRest(armSexOf(B), hd.side).seam); });
+    steeringWheel.worldToLocal(s.group.localToWorld(_whE.copy(s.H.pos.elb[n]))); steeringWheel.worldToLocal(s.group.localToWorld(_whS.copy(s.H.pos.sho[n]))); B.userData.set(_whS, _whE, hd.rig.position, hd.palm); { const R = armRest(armSexOf(B), hd.side); B.geometry.setDrawRange(0, s === me && ownArms ? R.most : R.seam); } });
 }
 
 /* Car horn (H) and putting the car back on the road when it's stuck (R) */
@@ -19161,7 +19174,7 @@ function updateCar(dt) {
   seatBody(me, carSeat);
   placeSeated(playerGroup, carSeat);
   // looking out of your own eyes your body only casts its shadow; from the outside view you see yourself in the seat
-  const own = carCockpit && !WEAK; playerGroup.visible = true; setBodyShadowOnly(carCockpit, own); ownSeat(dt, own);
+  const own = carCockpit && !WEAK; ownArms = own && carSeat === 'driver' && armStyle(LOOK) !== 'long'; playerGroup.visible = true; setBodyShadowOnly(carCockpit, own); ownSeat(dt, own);
   seatedLife(me, dt, heartRate, carSeat);
   if (carSeat === 'driver') driverIK(me, playerGroup);
   // the realistic first-person hands: only for the driver looking out of their own eyes; everyone else sees the body's arms
@@ -19180,7 +19193,7 @@ function updateCar(dt) {
 
   if (carCockpit) {
     // Eyes in the seat. Your head rides the springs a beat behind the body.
-    bodyRoot.updateMatrixWorld();
+    bodyRoot.updateWorldMatrix(true, false);
     { const F = seatFit(me, carSeat[0] === 'r'); _seatV.copy(SEAT[carSeat]); _seatV.y += F.ey; _seatV.z += F.ez; _seatV.applyMatrix4(bodyRoot.matrixWorld); }
     if (carCamSnap) resetHead(); const H = updateHeadRig(dt, carSeat); cockpitBobY = H.y[0];
     bodyRoot.getWorldQuaternion(_carQ); _swv.set(H.x[0] + H.jx, H.y[0] + H.jy + H.eng, H.z[0]).applyQuaternion(_carQ); camera.position.copy(_seatV).add(_swv);
@@ -23752,7 +23765,7 @@ function currentInteractable() {
   if (ch === CH.HOUSE && near(flashlightProp, 2.3)) return { label: 'Take the flashlight', use: () => advanceStory(() => { storyChapter = CH.NOTE; chStep = 0; sfxPickup(); }) };
   if (ch >= CH.NOTE && near(noteProp, 2.2)) return { label: 'Read the note', use: () => readDoc('note', "B.'s note", NOTE_TEXT) };
   if (ch === CH.NOTE && st >= 1 && nearP(new THREE.Vector3(-1.6, 1.5, -5.3), 1.8)) return { label: 'Search Berkhan\'s coat', use: () => readDoc('coat', 'Berkhan\'s coat', COAT_TEXT, () => { chStep = 2; sfxKeys(); }) };
-  if (ch === CH.NOTE && st === 2 && !inCar) { bodyRoot.updateMatrixWorld(); const back = _om.set(0.48, 1.18, -2.1).applyMatrix4(bodyRoot.matrixWorld); if (Math.hypot(back.x - p.x, back.z - p.z) < 2) return { label: 'Take the jerry can', use: () => advanceStory(() => { chStep = 3; sfxPickup(); }) }; }
+  if (ch === CH.NOTE && st === 2 && !inCar) { bodyRoot.updateWorldMatrix(true, false); const back = _om.set(0.48, 1.18, -2.1).applyMatrix4(bodyRoot.matrixWorld); if (Math.hypot(back.x - p.x, back.z - p.z) < 2) return { label: 'Take the jerry can', use: () => advanceStory(() => { chStep = 3; sfxPickup(); }) }; }
   if (ch === CH.NOTE && st === 3 && nearP(GEN_POS.clone().setY(p.y + 1), 1.9)) return { label: 'Fuel the generator', use: () => { sfxPour(2.4); advanceStory(() => { chStep = 4; }); } };
   if (ch === CH.NOTE && st === 4 && nearP(GEN_POS.clone().setY(p.y + 1), 1.9)) return { label: 'Pull the starter cord', use: () => {
     genPulls++; const ok = genPulls >= 3 + (genPulls === 3 && Math.random() < 0.5 ? 1 : 0); sfxPullCord(ok); camShake = Math.max(camShake, 0.12);
@@ -24620,7 +24633,7 @@ function updateCutscene(dt) {
   } else if (t < 18.5) {       // B3: somebody by the roadside, who turns to look after it
     camera.position.set(31, groundY(31, 53) + 1.35, 53); _ct.set(cp.x + (Math.sin(car.heading) * 1.2), cp.y + 1, cp.z + Math.cos(car.heading) * 1.2); if (!cineLook.on) { cineLook.on = true; cineLook.p.copy(_ct); } cineLook.p.lerp(_ct, 1 - Math.exp(-dt * 7)); camera.lookAt(cineLook.p); const d = camera.position.distanceTo(cp); fov = THREE.MathUtils.clamp(2 * Math.atan(3.4 / Math.max(4, d)) * 57.3, 15, 46); handHeld(t, 0.9); camFocusAt = _ct;
   } else if (t < 21) {         // C1: from the passenger seat: the driver's hands, the wipers fighting the rain
-    bodyRoot.updateMatrixWorld();
+    bodyRoot.updateWorldMatrix(true, false);
     camera.position.copy(SEAT.passenger).applyMatrix4(bodyRoot.matrixWorld);
     bodyRoot.getWorldQuaternion(_carQ);
     _eul.set(-0.16 + Math.sin(t * 0.9) * 0.01, Math.PI + 0.5 + Math.sin(t * 0.5) * 0.03, 0.01); _lookQ.setFromEuler(_eul);
@@ -24628,13 +24641,13 @@ function updateCutscene(dt) {
     playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver'); seatedLife(me, cineDt, 82, 'driver'); driverIK(me, playerGroup);
   } else if (t < DRIVE_END) {  // C2: the driver's eyes. Someone in the road.
     playerGroup.visible = false;
-    bodyRoot.updateMatrixWorld();
+    bodyRoot.updateWorldMatrix(true, false);
     camera.position.copy(SEAT.driver).applyMatrix4(bodyRoot.matrixWorld);
     bodyRoot.getWorldQuaternion(_carQ);
     _eul.set(-0.06 + Math.sin(t * 7) * 0.002, Math.PI, 0); _lookQ.setFromEuler(_eul);
     camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 64 - (t - 21) * 3.2; handHeld(t * 1.4, 0.35); // a slow push in on him
   } else if (t < 26.15) {      // D1: the same eyes: both hands haul the wheel over, and the whole view goes round
-    bodyRoot.updateMatrixWorld(); camera.position.copy(SEAT.driver).applyMatrix4(bodyRoot.matrixWorld); bodyRoot.getWorldQuaternion(_carQ); const k = (t - DRIVE_END) / 0.65; _eul.set(-0.16 - k * 0.12, Math.PI - k * 0.22, k * 0.07); _lookQ.setFromEuler(_eul); camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 66; handHeld(t * 5, 1.6);
+    bodyRoot.updateWorldMatrix(true, false); camera.position.copy(SEAT.driver).applyMatrix4(bodyRoot.matrixWorld); bodyRoot.getWorldQuaternion(_carQ); const k = (t - DRIVE_END) / 0.65; _eul.set(-0.16 - k * 0.12, Math.PI - k * 0.22, k * 0.07); _lookQ.setFromEuler(_eul); camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 66; handHeld(t * 5, 1.6);
   } else if (t < 28.9) {       // D2: from the yard, low, with a long lens: it comes at you sideways, and past
     if (playerGroup.visible) { playerGroup.visible = false; seatBody(me, null); }
     camera.position.set(-15.4, groundY(-15.4, -11.4) + 0.62, -11.4); _ct.set(cp.x, cp.y + 0.72, cp.z); if (cineLook.on !== 2) { cineLook.on = 2; cineLook.p.copy(_ct); } cineLook.p.lerp(_ct, 1 - Math.exp(-dt * 11)); camera.lookAt(cineLook.p); const d = camera.position.distanceTo(cp); fov = THREE.MathUtils.clamp(2 * Math.atan(2.7 / Math.max(3, d)) * 57.3, 20, 60); handHeld(t * 2.4, 1.5); camFocusAt = _ct;
@@ -24849,7 +24862,7 @@ function updatePrologue(dt, t) {
     _proT.set(346, 3.2, 133.5); camera.lookAt(_proT); fov = 46 - k * 6; handHeld(t, 1); camFocusAt = _proT;
     playerGroup.position.set(320, PY, 140);
   } else {                     // the Jeep at the start of the road: from the passenger seat, the driver, the wipers
-    bodyRoot.updateMatrixWorld();
+    bodyRoot.updateWorldMatrix(true, false);
     camera.position.copy(SEAT.passenger).applyMatrix4(bodyRoot.matrixWorld);
     bodyRoot.getWorldQuaternion(_carQ);
     const k = smoothstep(45, 55, t);
@@ -26036,7 +26049,7 @@ function makeActors(stage) {
 // where someone in a seat gets out: beside their own door, on the ground
 const _door = new THREE.Vector3();
 function carDoorSpot(seat) {
-  const S0 = SEAT[seat] || SEAT.driver; bodyRoot.updateMatrixWorld();
+  const S0 = SEAT[seat] || SEAT.driver; bodyRoot.updateWorldMatrix(true, false);
   _door.set(Math.sign(S0.x || 1) * 1.45, 0, S0.z).applyMatrix4(bodyRoot.matrixWorld); _door.y = groundY(_door.x, _door.z); return _door.clone();
 }
 // after the film's own setup has put everyone on their marks: start each actor where that person really is,
@@ -26322,7 +26335,7 @@ CUTS[CH.ROAD] = () => {
     captions: [[0.6, 3.2, 'The tape. His voice. Then not his voice.'], [3.9, 6.5, 'He was already inside the building with us.'], [9, 11.6, 'Saint Verity. East, up the hill.'], [12.2, 15, 'Don\'t stop for anything.']],
     setup(A) { filmCar(P0, h0, 0, 0, 0); setHeadlights(false); A.forEach((a, i) => place(a, door.clone().add(new THREE.Vector3(i * 0.7, 0, -0.6 - i * 0.5)), P0)); const B = makeBerkhanActor(); chapCut.berk.push(B); B.group.position.copy(door).z += 1.6; B.group.rotation.y = Math.PI; B.group.visible = false; },
     update(t, dt, A) {
-      bodyRoot.updateMatrixWorld(); A.forEach((a, i) => { const dr = carDoorSpot(seats[i % 4]); a.torch = false; if (t < 3.42 + i * 0.12 && !a.seated) { a.speed = actorPath(a, [door.clone().add(new THREE.Vector3(i * 0.7, 0, -0.6)), G(1.2 + i * 0.4, 0, -6.4), dr], t, 0.05, 3.36 + i * 0.12) / Math.max(dt, 1e-3); a.look = t > 1.1 && t < 1.9 ? 0.5 : 0; } else if (!a.seated && t >= 3.42 + i * 0.12) { a.seated = seats[i % 4]; a.walk = null; seatBody(a.s, a.seated); placeSeated(a.s.group, a.seated); once('in' + i, () => { sfxCarDoor('in', P0, false); }); } });
+      bodyRoot.updateWorldMatrix(true, false); A.forEach((a, i) => { const dr = carDoorSpot(seats[i % 4]); a.torch = false; if (t < 3.42 + i * 0.12 && !a.seated) { a.speed = actorPath(a, [door.clone().add(new THREE.Vector3(i * 0.7, 0, -0.6)), G(1.2 + i * 0.4, 0, -6.4), dr], t, 0.05, 3.36 + i * 0.12) / Math.max(dt, 1e-3); a.look = t > 1.1 && t < 1.9 ? 0.5 : 0; } else if (!a.seated && t >= 3.42 + i * 0.12) { a.seated = seats[i % 4]; a.walk = null; seatBody(a.s, a.seated); placeSeated(a.s.group, a.seated); once('in' + i, () => { sfxCarDoor('in', P0, false); }); } });
       const B = chapCut.berk[0]; B.group.visible = t > 3.55; if (t > 3.55) { if (t < 6.4) actorPath(B, [door.clone().add(new THREE.Vector3(0, 0, 1.6)), door.clone().add(new THREE.Vector3(-0.2, 0, -1.9))], t, 3.6, 6.4, false); else actorPath(B, [door.clone().add(new THREE.Vector3(-0.2, 0, -1.9)), G(0.6, 0, -8.6), G(-1.2, 0, -10.6)], t, 7.4, 13.2, false); B.sprint = false; filmGait(B, dt, t < 6.4 || t > 7.4 && t < 13.2 ? 1 : 0); him.copy(B.group.position); him.y += 1.95; }
       if (t > 4.9) once('starter', () => sfxStarter(P0)); if (t > 6.2) once('lamps', () => setHeadlights(true)); if (t > GO - 0.1) once('go', () => { if (!FINE.s) startTyres(); sfxLongSlide(P0, 1.9); }); if (t > 12.6) once('s', () => berkhanScream(B, 0.75, true));
       // the car
@@ -30527,7 +30540,7 @@ function objectiveTarget() {
   if (storyDone) return null; if (storyChapter > CH.TOWER) return p2Waypoint();
   const ch = storyChapter, st = chStep, carOr = v => inCar ? v : _om.copy(carGroup.position).setY(carGroup.position.y + 1.5);
   if (ch === CH.HOUSE) return flashlightProp.position;
-  if (ch === CH.NOTE) { if (st === 2) { bodyRoot.updateMatrixWorld(); return _om.set(0.48, 1.4, -2.1).applyMatrix4(bodyRoot.matrixWorld); } return st === 0 ? noteProp.position : st === 1 ? _om.set(-1.6, 1.5, -5.3) : st < 5 ? _om.copy(GEN_POS).setY(GEN_POS.y + 0.8) : _om.set(0, 1.5, 0); }
+  if (ch === CH.NOTE) { if (st === 2) { bodyRoot.updateWorldMatrix(true, false); return _om.set(0.48, 1.4, -2.1).applyMatrix4(bodyRoot.matrixWorld); } return st === 0 ? noteProp.position : st === 1 ? _om.set(-1.6, 1.5, -5.3) : st < 5 ? _om.copy(GEN_POS).setY(GEN_POS.y + 0.8) : _om.set(0, 1.5, 0); }
   if (ch === CH.HUM) { const t = activeTotem(); return t ? _om.copy(t.group.position).setY(t.group.position.y + 2) : null; }
   if (ch === CH.WEST) return st === 0 ? carOr(_om.copy(cruiser.at)) : st === 1 ? cruiser.at : carOr(MANOR.w(0, 2, -20));
   if (ch === CH.MANOR) return [MANOR.w(12.5, 1.5, -23), MANOR.w(0, 1.5, -18), MANOR.w(0, 1.5, -8), MANOR.w(6, 1.5, -2.3), MANOR.w(-6.4, 1.5, -4.1), MANOR.w(-8.3, 1.2, 0.2), carOr(STATION.w(0, 2, -16))][Math.min(st, 6)];
