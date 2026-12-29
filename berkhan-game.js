@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', '1eba6e8524')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', 'af3b6908d3')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -71,7 +71,8 @@ function saveSettings() { try { localStorage.setItem('berkhan-settings', JSON.st
 // Crash-loop guard (Update 7): this flag is set while a night is running and cleared when the page closes normally.
 // If it is still set when the page loads, the browser killed the last night (iOS does this to memory-heavy pages and
 // reloads them, sometimes in a loop): run one step lighter this time.
-let crashedLastTime = false;
+let crashedLastTime = false, bootLost = 0;   // (bootLost, Update 29: how often in a row the card was lost before the night could begin: 13_loop.js)
+try { bootLost = Math.min(3, +sessionStorage.getItem('berkhan-lost') || 0); } catch (e) {}
 try { crashedLastTime = sessionStorage.getItem('berkhan-running') === '1'; } catch (e) {}
 
 /* ---------- The presets ---------- */
@@ -113,7 +114,7 @@ let GFX_GUESS = guessRank();
 if (settings.autoV !== 25) { settings.autoV = 25; settings.autoGfx = null; saveSettings(); }   // (Update 25: what Auto had settled on before was often wrong: see updateDynRes. It judges once more)
 if (settings.gfx === -1 && Number.isFinite(settings.autoGfx) && settings.autoGfx !== null && !/[?&]lite\b/.test(location.search)) GFX_GUESS = Math.min(GFX_GUESS, settings.autoGfx);   // (Auto remembers that it had to step down)
 // settings.gfx: -2 SAFE, -1 Auto, 0 Low, 1 Medium, 2 High, 3 Ultra (0…3 as they always were)
-function gfxRank() { const r = /[?&]safe\b/.test(location.search) ? 0 : settings.gfx === -2 ? 0 : settings.gfx >= 0 ? settings.gfx + 1 : GFX_GUESS; return crashedLastTime ? Math.max(0, r - 1) : r; }
+function gfxRank() { const r = /[?&]safe\b/.test(location.search) ? 0 : settings.gfx === -2 ? 0 : settings.gfx >= 0 ? settings.gfx + 1 : GFX_GUESS; return Math.max(0, r - (crashedLastTime ? 1 : 0) - Math.max(0, bootLost - 1)); }
 const GFX_START = gfxRank();
 function gfxLevel() { return Math.max(0, gfxRank() - 1); }
 function gq(k) { const o = settings.g[k]; return Number.isFinite(o) && o >= 0 ? o : GFX_TABLE[k].v[gfxRank()]; }
@@ -217,7 +218,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-28';
+const GAME_VERSION = 'update-29';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -664,7 +665,7 @@ const TR = new Map(Object.entries({
   'The film waits for you.': 'Film seni bekliyor.', 'The night goes on: your friends are still out there.': 'Gece sürüyor: arkadaşların hâlâ dışarıda.', 'You will be put back to where your tape was last saved. What happened since is lost.': 'Kasetin en son kaydedildiği yere döneceksin. O zamandan beri olanlar kaybolur.', 'Go back': 'Geri dön',
   'You have only just arrived. The next time you start here again.': 'Daha yeni geldin. Bir dahaki sefere yine buradan başlarsın.', 'Your own night got further than this one. It stays as it is, and "Continue" goes on from there.': 'Kendi gecen bundan daha ileri gitmişti. O olduğu gibi kalır, "Devam et" oradan sürer.', 'Your night is saved. You can carry on from here with "Continue".': 'Gecen kaydedildi. "Devam et" ile buradan sürdürebilirsin.', 'You leave the night. Your friends carry on without you, and your own tape is saved.': 'Geceden ayrılıyorsun. Arkadaşların sensiz devam eder, kendi kasetin kaydedilir.', 'Leave the night': 'Geceden ayrıl',
   'Hit, or shoot': 'Vur ya da ateş et', 'Left mouse button': 'Sol fare tuşu', 'Right mouse button (hold)': 'Sağ fare tuşu (basılı tut)', 'Zoom': 'Yakınlaştır', 'Hands or rifle': 'Eller ya da tüfek', 'Mouse wheel': 'Fare tekerleği', 'Skip a film': 'Filmi geç', 'Hold any key': 'Bir tuşu basılı tut', 'This menu': 'Bu menü',
-  'Building Saint Verity': 'Saint Verity kuruluyor', 'Preparing surfaces': 'Yüzeyler hazırlanıyor', 'Compiling shaders': 'Gölgelendiriciler derleniyor', 'Taking the first pictures': 'İlk görüntüler çekiliyor', 'Listening to the woods': 'Orman dinleniyor', 'Ready': 'Hazır', 'Press any key': 'Bir tuşa bas', 'Tap the screen': 'Ekrana dokun',
+  'Building Saint Verity': 'Saint Verity kuruluyor', 'Preparing surfaces': 'Yüzeyler hazırlanıyor', 'Getting the night ready': 'Gece hazırlanıyor', 'The graphics card stopped for a moment. Starting again, more gently.': 'Ekran kartı bir an durdu. Daha yavaş bir şekilde yeniden başlıyor.', 'The graphics card keeps stopping while the game loads. A newer graphics driver usually cures it. You can try again, or play with the simplest graphics.': 'Oyun yüklenirken ekran kartı sürekli duruyor. Ekran kartı sürücüsünü güncellemek genelde çözer. Tekrar deneyebilir ya da en basit grafiklerle oynayabilirsin.', 'Simplest graphics': 'En basit grafikler', 'Try again': 'Tekrar dene', 'Compiling shaders': 'Gölgelendiriciler derleniyor', 'Taking the first pictures': 'İlk görüntüler çekiliyor', 'Listening to the woods': 'Orman dinleniyor', 'Ready': 'Hazır', 'Press any key': 'Bir tuşa bas', 'Tap the screen': 'Ekrana dokun',
   'Headphones make the woods much bigger.': 'Kulaklık ormanı çok daha büyük yapar.', 'Hold any key to skip a film. Esc stops the night.': 'Filmi geçmek için bir tuşu basılı tut. Esc geceyi durdurur.', 'The first start takes the longest. After that this computer remembers.': 'İlk açılış en uzunudur. Sonrasında bu bilgisayar hatırlar.', 'He hears you run. He hears you breathe, too.': 'Koştuğunu duyar. Nefes aldığını da.', 'A light in your hand is seen from very far away.': 'Elindeki ışık çok uzaktan görülür.', 'The rain covers your steps. It covers his as well.': 'Yağmur adımlarını örter. Onunkileri de.',
   // Update 13: graphics switches, other people's cars
   'SAFE (weak computers)': 'GÜVENLİ (zayıf bilgisayarlar)', 'SAFE': 'GÜVENLİ', 'Preset': 'Hazır ayara göre', 'Light under the skin': 'Derinin altındaki ışık', 'Soft light on faces in the car': 'Arabada yüzlere yumuşak ışık', 'Face sculpting': 'Yüz şekillendirme', 'Shadows': 'Gölgeler', 'Forest': 'Orman', 'Grass and ferns': 'Çimen ve eğreltiler', 'View distance': 'Görüş mesafesi', 'Water on the car glass': 'Araba camındaki su', 'Wet ground and reflections': 'Islak zemin ve yansımalar', 'Texture sharpness': 'Doku keskinliği', 'People and traffic': 'İnsanlar ve trafik', 'Camcorder effects': 'Kamera efektleri', 'Deep picture (shade, light in the mist)': 'Derin görüntü (gölgeli köşeler, siste ışık)', 'Light in the lens': 'Objektife vuran ışık', 'Smooth edges': 'Kenar yumuşatma', 'Thin': 'Seyrek', 'Light': 'Hafif', 'Normal': 'Normal', 'Dense': 'Sık', 'Very dense': 'Çok sık', 'Bare': 'Çıplak', 'Very short': 'Çok kısa', 'Short': 'Kısa', 'Far': 'Uzak', 'Very far': 'Çok uzak', 'Heavy': 'Yoğun', 'Simple': 'Basit', 'Highest': 'En yüksek', 'Few': 'Az', 'Some': 'Orta', 'All': 'Hepsi', 'Show frames per second (F3: all of it)': 'Saniyedeki kare sayısını göster (F3: hepsi)', 'Everything back to the preset': 'Hepsini hazır ayara döndür', 'Restart now to use it': 'Kullanmak için şimdi yeniden başlat', 'SAFE: the plainest picture there is. No shadows, no reflections, plain light, short view. For old laptops and office computers.': 'GÜVENLİ: olabilecek en sade görüntü. Gölge yok, yansıma yok, düz ışık, kısa görüş. Eski dizüstüler ve ofis bilgisayarları için.', 'Auto picks a preset for this computer and steps down by itself if the picture gets slow. Now:': 'Otomatik, bu bilgisayar için bir ayar seçer ve görüntü yavaşlarsa kendiliğinden bir kademe düşer. Şu an:', 'Auto graphics: one step lighter, to keep it smooth.': 'Otomatik grafik: akıcı kalsın diye bir kademe hafifletildi.', 'Still slow? Settings › Picture › Graphics › SAFE is made for this computer.': 'Hâlâ yavaş mı? Ayarlar › Grafik › GÜVENLİ tam bu bilgisayar için.', 'Still slow? Settings › Graphics › SAFE is made for this computer.': 'Hâlâ yavaş mı? Ayarlar › Grafik › GÜVENLİ tam bu bilgisayar için.', 'drive': 'sür:', 'the old pickup': 'eski kamyonet', 'the two-tone': 'iki renkli klasik', 'the little car': 'küçük araba', 'the county cruiser': 'şerif arabası', 'siren': 'siren', 'handbrake': 'el freni', 'Somebody is using the Jeep. One car at a time, for everybody.': 'Biri Jeep\'i kullanıyor. Herkes için aynı anda tek araba.', 'The keys are in it. The Jeep will wait where you left it.': 'Anahtarlar üstünde. Jeep bıraktığın yerde bekler.', 'Car: handbrake': 'Araba: el freni',
@@ -6631,7 +6632,7 @@ const TL_FRAG = `
     for (int i = TL_A; i < TL_B; i++) { vec4 p, c; float k = 1.0; int h = 0; bool room = false, ind = i < ${TL.NI};
       if (ind) { if (i >= uTIn) continue; p = uTIp[i]; c = uTIc[i]; }
   #if TL_MODE != 1
-      else { int j = i - ${TL.NI}; if (j >= uTOn || tlK <= 0.0) break; p = uTOp[j]; c = uTOc[j]; h = int(uTOh[j]); k = TL_MODE == 2 && tlIn > 0.5 ? 0.1 : 1.0;
+      else { int j = i - ${TL.NI}; if (j >= uTOn || tlK <= 0.0) break; p = uTOp[j]; c = uTOc[j]; h = int(uTOh[j]); k = uTlm.x > 0.5 && tlIn > 0.5 ? 0.1 : 1.0;
         if (h > 3) { h -= 4; vec2 q = p.xz - tmP; float y1 = p.y - tmY, L = sqrt(dot(q, q) + y1 * y1); if (L < p.w) { float w = 1.0 - pow(L / p.w, 4.0); tmS += c.rgb * w * w / pow(L, c.w); } } }
   #endif
   #ifdef TL_HAZE
@@ -6653,8 +6654,8 @@ const TL_FRAG = `
   #if TL_MODE != 1
     // everybody else's lamps, from the picture; it gets brighter toward where they stand, so that is where the light comes from
     if (uTMk > 0.0 && tlK > 0.0) { vec3 e = max(vec3(0.0), tmAt(tmP) - tmS * 1.03); float el = max(e.r, e.g); if (el > 0.002) { float a0 = tmAt(tmP).g, gx = tmAt(tmP + vec2(1.5, 0.0)).g - a0, gz = tmAt(tmP + vec2(0.0, 1.5)).g - a0; vec3 l = normalize(vec3(gx, 0.14 * a0 + 0.004, gz));
-      float up = tlW.y - tmY - 6.0; reflectedLight.directDiffuse += e * uTMk * max(0.0, 0.12 + 0.88 * dot(l, tmN)) * (up > 0.0 ? exp(-up * 0.3) : 1.0) * (TL_MODE == 2 && tlIn > 0.5 ? 0.06 : 1.0) * (BRDF_Lambert(material.diffuseColor) + material.specularColor * 0.16 * material.roughness); } }
-    reflectedLight.indirectDiffuse += uTAmb * material.diffuseColor * vec3(0.05, 0.045, 0.036) * tlK * (TL_MODE == 2 && tlIn > 0.5 ? 0.1 : 1.0);                          // the glow of a lit town
+      float up = tlW.y - tmY - 6.0; reflectedLight.directDiffuse += e * uTMk * max(0.0, 0.12 + 0.88 * dot(l, tmN)) * (up > 0.0 ? exp(-up * 0.3) : 1.0) * (uTlm.x > 0.5 && tlIn > 0.5 ? 0.06 : 1.0) * (BRDF_Lambert(material.diffuseColor) + material.specularColor * 0.16 * material.roughness); } }
+    reflectedLight.indirectDiffuse += uTAmb * material.diffuseColor * vec3(0.05, 0.045, 0.036) * tlK * (uTlm.x > 0.5 && tlIn > 0.5 ? 0.1 : 1.0);                          // the glow of a lit town
   #endif
   #ifndef USE_SKINNING
     if (uBd[0].w > 0.0 && tlK > 0.0) { float ft = bodyFeet(tlW, inverseTransformDirection(geometryNormal, viewMatrix)); reflectedLight.directDiffuse *= mix(1.0, ft, 0.85); reflectedLight.indirectDiffuse *= ft; irradiance *= ft; }   // (the dark under somebody's feet)
@@ -6679,10 +6680,12 @@ const SKIN_GLSL = `
 uniform sampler2D uSkMap; uniform mat4 uSkM; uniform vec3 uSkH; uniform float uSkW; uniform vec2 uSkWind;
 float skHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float skN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(skHash(i), skHash(i + vec2(1, 0)), f.x), mix(skHash(i + vec2(0, 1)), skHash(i + vec2(1, 1)), f.x), f.y); }
-float skOpen(vec2 xz, float y) { if (uSkH.z < 0.5) return 1.0; vec3 q = (uSkM * vec4(xz.x, 0.0, xz.y, 1.0)).xyz; vec2 e = min(q.xy, 1.0 - q.xy); float k = smoothstep(0.01, 0.07, min(e.x, e.y)); if (k <= 0.0) return 1.0; vec4 v = texture2D(uSkMap, q.xy); float d = dot(v, vec4(0.99609375 / 16777216.0, 0.99609375 / 65536.0, 0.99609375 / 256.0, 0.99609375)); return d > 0.9995 || uSkH.x - d * uSkH.y < y + 0.24 ? 1.0 : 1.0 - k; }
+float skOpen(vec2 xz, float y) { if (uSkH.z < 0.5) return 1.0; vec3 q = (uSkM * vec4(xz.x, 0.0, xz.y, 1.0)).xyz; vec2 e = min(q.xy, 1.0 - q.xy); float k = smoothstep(0.01, 0.07, min(e.x, e.y)); if (k <= 0.0) return 1.0; vec4 v = textureLod(uSkMap, q.xy, 0.0); float d = dot(v, vec4(0.99609375 / 16777216.0, 0.99609375 / 65536.0, 0.99609375 / 256.0, 0.99609375)); return d > 0.9995 || uSkH.x - d * uSkH.y < y + 0.24 ? 1.0 : 1.0 - k; }
 // how far the rain reaches a spot whose face looks along n (0 dry … 1)
-float skRain(vec3 p, vec3 n) { vec2 j = (vec2(skN(p.xz * 2.6 + p.y * 1.7), skN(p.zx * 2.6 + 9.0 - p.y)) - 0.5) * 0.42 + (vec2(skN(p.xz * 13.0 + p.y * 5.0), skN(p.zx * 13.0 + 4.0)) - 0.5) * 0.2, o = n.xz * 0.36, w = uSkWind;
-  float a = skOpen(p.xz + o * 0.4 - w * 0.25 + j * 0.5, p.y + 0.25); if (a > 0.0) a *= skOpen(p.xz + o - w * 1.35 + j, p.y + 1.35); if (a > 0.0) a *= skOpen(p.xz + o - w * 3.3 + j * 1.6, p.y + 3.3); return a; }
+float skRain(vec3 p, vec3 n) { vec4 g = vec4(0.0); int one = int(isOrthographic); for (int i = 0; i < 4 + one; i++) { float v = skN(i == 0 ? p.xz * 2.6 + p.y * 1.7 : i == 1 ? p.zx * 2.6 + 9.0 - p.y : i == 2 ? p.xz * 13.0 + p.y * 5.0 : p.zx * 13.0 + 4.0) - 0.5; g += v * vec4(i == 0 ? 1.0 : 0.0, i == 1 ? 1.0 : 0.0, i == 2 ? 1.0 : 0.0, i == 3 ? 1.0 : 0.0); }
+  vec2 j = g.xy * 0.42 + g.zw * 0.2, o = n.xz * 0.36, w = uSkWind; float a = 1.0;   // (Update 29: in loops, each question written down once: 04l9_lamploop.js says why)
+  for (int i = 0; i < 3 + one; i++) { if (i > 2 || a <= 0.0) break; vec4 k = i == 0 ? vec4(0.4, 0.25, 0.5, 0.25) : i == 1 ? vec4(1.0, 1.35, 1.0, 1.35) : vec4(1.0, 3.3, 1.6, 3.3); a *= skOpen(p.xz + o * k.x - w * k.y + j * k.z, p.y + k.w); }
+  return a; }
 `;
 /* ---------- what has no picture of its own (Update 25) ----------
    A thousand things - rails, pipes, frames, shelves, posts, doors - were one flat colour: perfectly smooth, evenly dull. Nothing real is. From where a spot lies on the thing itself (so it travels with what moves) comes a fine relief,
@@ -6712,20 +6715,21 @@ function townMat(m, mode = 'o') {
     Object.assign(s.uniforms, TLU);
     s.vertexShader = 'varying vec3 vTlW;\n' + (s.vertexShader.includes('#ifdef TL_WP') ? '#define TL_WP\n' : '') + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\n vTlW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\n vTlW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     const pb = plain(); if (pb) s.vertexShader = 'varying vec3 vPbP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n { mat4 pbM = modelMatrix;\n#ifdef USE_INSTANCING\n pbM = modelMatrix * instanceMatrix;\n#endif\n vPbP = position * vec3( length( pbM[ 0 ].xyz ), length( pbM[ 1 ].xyz ), length( pbM[ 2 ].xyz ) ); }');
-    const skin = !WEAK && n !== 1 && wetToo; if (skin) { Object.assign(s.uniforms, SKNU); if (!m.flatShading && !m.userData.ownWet && !m.transparent) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-${n === 0 && m.map ? `  { // a wall is never one colour: sixty years of rain have run down it, the street has splashed its foot, and every few yards it is a little darker or paler (Update 22)
+    const skin = !WEAK && n !== 1; s.uniforms.uTlm = { value: new THREE.Vector2(n === 2 ? 1 : 0, wetToo ? 1 : 0) };   // (Update 29: which kind it is, is a number the shader is told, not another shader: a fifth fewer to work out)
+    if (skin) { Object.assign(s.uniforms, SKNU); if (!m.flatShading && !m.userData.ownWet && !m.transparent) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+${m.map ? `  if (uTlm.x < 0.5 && uTlm.y > 0.5) { // a wall is never one colour: sixty years of rain have run down it, the street has splashed its foot, and every few yards it is a little darker or paler (Update 22)
     vec3 agn = inverseTransformDirection(normalize(vNormal), viewMatrix); float agv = 1.0 - smoothstep(0.45, 0.8, abs(agn.y)); if (agv > 0.0) { float agu = abs(agn.x) > abs(agn.z) ? vTlW.z : vTlW.x, aga = skN(vec2(agu * 0.21 + 3.0, vTlW.y * 0.27)), agb = skN(vec2(agu * 2.7, vTlW.y * 0.15)), agc = skN(vec2(agu * 1.2 + 7.0, vTlW.y * 1.3)), agf = 1.0 - smoothstep(0.1, 1.5, vTlW.y - ${TOWN.y.toFixed(3)});
-    diffuseColor.rgb *= mix(vec3(1.0), (0.78 + 0.40 * aga) * (1.0 - 0.26 * smoothstep(0.52, 0.88, agb) * (0.6 + 0.4 * agc)) * mix(vec3(1.0), vec3(0.72, 0.70, 0.64), agf * (0.35 + 0.65 * agc)), agv); } }\n` : ''}  if (uSkW > 0.02) { vec3 skn = inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), viewMatrix); float sku = smoothstep(0.35, 0.85, skn.y), skk = skn.y < -0.5 ? 0.0 : skRain(vTlW, skn);
+    diffuseColor.rgb *= mix(vec3(1.0), (0.78 + 0.40 * aga) * (1.0 - 0.26 * smoothstep(0.52, 0.88, agb) * (0.6 + 0.4 * agc)) * mix(vec3(1.0), vec3(0.72, 0.70, 0.64), agf * (0.35 + 0.65 * agc)), agv); } }\n` : ''}  if (uSkW * uTlm.y > 0.02) { vec3 skn = inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), viewMatrix); float sku = smoothstep(0.35, 0.85, skn.y), skk = skn.y < -0.5 ? 0.0 : skRain(vTlW, skn);
     float run = skN(vec2((abs(skn.x) > abs(skn.z) ? vTlW.z : vTlW.x) * 4.6, vTlW.y * 0.42)); skk *= mix(0.45 + 0.75 * smoothstep(0.25, 0.75, run), 1.0, sku);
-    ${n === 0 ? `float skf = vTlW.y - ${TOWN.y.toFixed(3)}; if (skf < 0.55 && sku < 0.5 && skf > -0.2) skk = max(skk, 0.85 * (1.0 - smoothstep(0.12, 0.55, skf + (run - 0.5) * 0.22)) * skOpen(vTlW.xz + skn.xz * 0.7, vTlW.y));` : ''}
-    skk = min(skk, 1.0) * uSkW; float skp = smoothstep(0.32, 0.8, roughnessFactor); diffuseColor.rgb *= 1.0 - skk * mix(0.05, ${n === 0 ? '0.42' : '0.26'}, skp); roughnessFactor = mix(roughnessFactor, mix(min(roughnessFactor, 0.34), min(roughnessFactor, 0.17), sku), skk * ${n === 0 ? '0.85' : '0.6'}); }`); }
+    float skf = vTlW.y - ${TOWN.y.toFixed(3)}; if (uTlm.x < 0.5 && skf < 0.55 && sku < 0.5 && skf > -0.2) skk = max(skk, 0.85 * (1.0 - smoothstep(0.12, 0.55, skf + (run - 0.5) * 0.22)) * skOpen(vTlW.xz + skn.xz * 0.7, vTlW.y));
+    skk = min(skk, 1.0) * uSkW; float skp = smoothstep(0.32, 0.8, roughnessFactor); diffuseColor.rgb *= 1.0 - skk * mix(0.05, mix(0.42, 0.26, uTlm.x), skp); roughnessFactor = mix(roughnessFactor, mix(min(roughnessFactor, 0.34), min(roughnessFactor, 0.17), sku), skk * mix(0.85, 0.6, uTlm.x)); }`); }
     if (pb) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', PB_ROUGH).replace('#include <normal_fragment_maps>', PB_NORMAL);
-    s.fragmentShader = BDY_GLSL + (skin ? SKIN_GLSL : '') + (pb ? PB_GLSL : '') + `#define TL_ON\n${!WEAK && !m.transparent ? '#define TL_HAZE\n' : ''}uniform vec4 uHz; uniform vec4 uTX; uniform vec4 uGrS; uniform vec4 uGrH;\n#define TL_MODE ${n}\n#define TL_A 0\n#define TL_B ${n === 1 ? TL.NI : TL.NI + TL.NO}\nvec2 tlSh = vec2( 1.0 ); uniform float uTHk[ 2 ]; uniform float uTOh[${TL.NO}]; uniform float uTIh[${TL.NI}];\nvarying vec3 vTlW; uniform vec4 uTOp[${TL.NO}]; uniform vec4 uTOc[${TL.NO}]; uniform int uTOn; uniform vec4 uTIp[${TL.NI}]; uniform vec4 uTIc[${TL.NI}]; uniform vec3 uTIa[${TL.NI}]; uniform vec3 uTIb[${TL.NI}]; uniform int uTIn; uniform float uTAmb;\n${n === 1 ? '' : TMAP_GLSL}`
+    s.fragmentShader = BDY_GLSL + (skin ? SKIN_GLSL : '') + (pb ? PB_GLSL : '') + `#define TL_ON\n${!WEAK && !m.transparent ? '#define TL_HAZE\n' : ''}uniform vec4 uHz; uniform vec4 uTX; uniform vec4 uGrS; uniform vec4 uGrH;\n#define TL_MODE ${n === 1 ? 1 : 3}\nuniform vec2 uTlm;\n#define TL_A 0\n#define TL_B ${n === 1 ? TL.NI : TL.NI + TL.NO}\nvec2 tlSh = vec2( 1.0 ); uniform float uTHk[ 2 ]; uniform float uTOh[${TL.NO}]; uniform float uTIh[${TL.NI}];\nvarying vec3 vTlW; uniform vec4 uTOp[${TL.NO}]; uniform vec4 uTOc[${TL.NO}]; uniform int uTOn; uniform vec4 uTIp[${TL.NI}]; uniform vec4 uTIc[${TL.NI}]; uniform vec3 uTIa[${TL.NI}]; uniform vec3 uTIb[${TL.NI}]; uniform int uTIn; uniform float uTAmb;\n${n === 1 ? '' : TMAP_GLSL}`
       + s.fragmentShader.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + TL_FRAG).replace('#include <tonemapping_fragment>', TL_GRADE);
     // (roughness, metal and corner shade are three colours of one picture: looked up through one door instead of three, because a shader has only sixteen)
     if (m.roughnessMap) { if (m.aoMap === m.roughnessMap) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv )', 'texture2D( roughnessMap, vRoughnessMapUv )')); if (m.metalnessMap === m.roughnessMap) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', THREE.ShaderChunk.metalnessmap_fragment.replace('texture2D( metalnessMap, vMetalnessMapUv )', 'texture2D( roughnessMap, vRoughnessMapUv )')); }
   };
-  m.customProgramCacheKey = () => key() + ':tl' + n + (wetToo ? '' : 'c') + (m.transparent ? 't' : '') + (n === 0 && m.map ? 'a' : '') + (plain() ? 'g' : '');
+  m.customProgramCacheKey = () => key() + (n === 1 ? ':tl1' : ':tl') + (m.transparent ? 't' : '') + (plain() ? 'g' : '');
   return m;
 }
 function townBody(g) { g.traverse(m => { if (m.material) [].concat(m.material).forEach(q => townMat(q, 'b')); }); return g; }   // people, him, the Jeep
@@ -6891,6 +6895,131 @@ function cabinFrame() { if (!KC.on) return; bodyRoot.updateWorldMatrix(true, fal
     else { if (l.intensity <= 0) continue; l.getWorldPosition(K.V); dist = l.distance || 60; dec = l.decay; r = l.color.r * l.intensity; g = l.color.g * l.intensity; b = l.color.b * l.intensity; }
     const v = K.V.applyMatrix4(M), inn = v.x > X0.x && v.x < X1.x && v.y > X0.y && v.y < X1.y && v.z > X0.z && v.z < X1.z; U.uKcT.value[n].set(v.x, v.y, v.z, inn ? -dist : dist); U.uKcTc.value[n].set(r, g, b, dec); n++; }
   U.uKcTn.value = n; { const f = (settings.cabFill ?? 1) ? 0.5 * CABIN_FILL : 0; U.uKcFl.value.set(1.0 * f, 0.84 * f, 0.66 * f); } }
+/* ---- 04l9_lamploop.js ---- */
+/* ================= EVERY LAMP, WRITTEN DOWN ONCE (Update 29) =================
+   three.js writes the lamps out one after another into every shader: eleven round ones, six with a beam and the moon, and after each of them the whole of "what does light do on this surface". That was eighteen copies of the same
+   page in each of two hundred and forty shaders; Windows' own compiler took four to eight seconds over a single one, and the first start four minutes. (In Edge, on some cards, the browser lost patience and took the card away: the page
+   began again, and again.)
+   Now the few shadow pictures are asked first (a picture cannot be picked by a running number, so these are still written out), and then one loop goes round all the lamps, and what light does on a surface stands there once.
+   And a shadow picture has no smaller copies of itself: it is asked for exactly the dot (textureLod), so the compiler need not work out how fast the picture runs by, which made it unroll every loop around it.
+   The light is the same light: test/lamps.js holds the two side by side. ?oldlamps in the address brings the old way back, to compare. */
+const LAMPLOOP = { on: !/[?&]oldlamps\b/.test(location.search), ok: false };
+// texture2D( a, b ) -> textureLod( a, b, 0.0 ), wherever it stands in this text (brackets inside brackets are counted)
+const lodZero = s => { let o = '', i = 0; for (;;) { const j = s.indexOf('texture2D(', i); if (j < 0) return o + s.slice(i); if (/\w/.test(s[j - 1] || ' ')) { o += s.slice(i, j + 10); i = j + 10; continue; } let d = 1, k = j + 10; while (d && k < s.length) { if (s[k] === '(') d++; else if (s[k] === ')') d--; k++; } o += s.slice(i, j) + 'textureLod(' + lodZero(s.slice(j + 10, k - 1)).replace(/\s+$/, '') + ', 0.0 )'; i = k; } };
+/* The soft edge of a shadow is sixteen looks at the picture (nine for a round lamp), each written out. The same looks with the same weights, in a loop. (`isOrthographic` is always 0 here: it only stands there so that the compiler cannot count
+   the rounds beforehand and write them all out again. A round too many would weigh nothing) */
+const tapLoop = s => { const cut = (from, to, what) => { const i = s.indexOf(from), j = i < 0 ? -1 : s.indexOf(to, i); if (j < 0) { console.warn('[lamps] a shadow lookup has changed'); return; } s = s.slice(0, i) + what + s.slice(j + to.length); };
+  cut('uv -= f * texelSize;', '* ( 1.0 / 9.0 );', `uv -= f * texelSize; shadow = 0.0;
+			for ( int k = 0; k < 16 + int( isOrthographic ); k ++ ) { vec2 o = vec2( float( k & 3 ) - 1.0, float( ( k >> 2 ) & 3 ) - 1.0 );
+				vec2 w = mix( mix( vec2( 1.0 ), 1.0 - f, vec2( lessThan( o, vec2( - 0.5 ) ) ) ), f, vec2( greaterThan( o, vec2( 1.5 ) ) ) );
+				shadow += k < 16 ? w.x * w.y * texture2DCompare( shadowMap, uv + o * texelSize, shadowCoord.z ) : 0.0; }
+			shadow *= 1.0 / 9.0;`);
+  cut('vec2 offset = vec2( - 1, 1 ) * shadowRadius * texelSize.y;', '* ( 1.0 / 9.0 );', `float offset = shadowRadius * texelSize.y, sum = 0.0;
+			for ( int k = 0; k < 9 + int( isOrthographic ); k ++ ) { vec3 o = k < 8 ? vec3( ( k & 1 ) == 0 ? - offset : offset, ( k & 2 ) == 0 ? - offset : offset, ( k & 4 ) == 0 ? - offset : offset ) : vec3( 0.0 );
+				sum += k < 9 ? texture2DCompare( shadowMap, cubeToUV( bd3D + o, texelSize.y ), dp ) : 0.0; }
+			return sum * ( 1.0 / 9.0 );`);
+  return s; };
+if (LAMPLOOP.on) { const C = THREE.ShaderChunk, F = C.lights_fragment_begin, a = F.indexOf('IncidentLight directLight;'), b = F.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
+  // (what is in there now: three.js's loops with the hooks of 01a, 01c, 01d and 04l2. If one of them has changed, everything stays as it is)
+  const want = ['bdQ = mix( 1.0, bdQ, smoothstep( 0.012, 0.11, dot( nonPerturbedNormal, directLight.direction ) ) )', 'uTHk[ UNROLLED_LOOP_INDEX ] >= 0.0', 'getShadowMoon( directionalShadowMap[ i ]', 'kcSun( directLight.direction )', 'if ( directLight.visible ) { RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }', 'spotLightMap[ SPOT_LIGHT_MAP_INDEX ]'];
+  if (a > 0 && b > a && want.every(w => F.includes(w))) { LAMPLOOP.ok = true; LAMPLOOP.was = [F, C.shadowmap_pars_fragment];
+    C.lights_fragment_begin = F.slice(0, a) + `IncidentLight directLight;
+#if defined( RE_Direct ) && ( NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS + NUM_DIR_LIGHTS > 0 )
+{
+	#if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
+	float llP[ NUM_POINT_LIGHT_SHADOWS ];
+	#pragma unroll_loop_start
+	for ( int i = 0; i < NUM_POINT_LIGHT_SHADOWS; i ++ ) {
+		llP[ i ] = 1.0; getPointLightInfo( pointLights[ i ], geometryPosition, directLight );
+		if ( directLight.visible && receiveShadow ) llP[ i ] = mix( 1.0, getPointShadow( pointShadowMap[ i ], pointLightShadows[ i ].shadowMapSize, pointLightShadows[ i ].shadowBias, pointLightShadows[ i ].shadowRadius, vPointShadowCoord[ i ], pointLightShadows[ i ].shadowCameraNear, pointLightShadows[ i ].shadowCameraFar ), smoothstep( 0.012, 0.11, dot( nonPerturbedNormal, directLight.direction ) ) );
+		#ifdef TL_ON
+		if ( uTHk[ i ] >= 0.0 ) { tlSh[ i ] = mix( 1.0, llP[ i ], uTHk[ i ] ); llP[ i ] = - 1.0; }
+		#endif
+	}
+	#pragma unroll_loop_end
+	#endif
+	#if NUM_SPOT_LIGHT_COORDS > 0
+	vec3 llS[ NUM_SPOT_LIGHT_COORDS ];
+	#pragma unroll_loop_start
+	for ( int i = 0; i < NUM_SPOT_LIGHT_COORDS; i ++ ) {
+		llS[ i ] = vec3( 1.0 ); getSpotLightInfo( spotLights[ i ], geometryPosition, directLight );
+		#if ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS )
+		#define SPOT_LIGHT_MAP_INDEX UNROLLED_LOOP_INDEX
+		#elif ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS )
+		#define SPOT_LIGHT_MAP_INDEX NUM_SPOT_LIGHT_MAPS
+		#else
+		#define SPOT_LIGHT_MAP_INDEX ( UNROLLED_LOOP_INDEX - NUM_SPOT_LIGHT_SHADOWS + NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS )
+		#endif
+		#if ( SPOT_LIGHT_MAP_INDEX < NUM_SPOT_LIGHT_MAPS )
+			{ vec3 llQ = vSpotLightCoord[ i ].xyz / vSpotLightCoord[ i ].w; if ( all( lessThan( abs( llQ * 2. - 1. ), vec3( 1.0 ) ) ) ) llS[ i ] = textureLod( spotLightMap[ SPOT_LIGHT_MAP_INDEX ], llQ.xy, 0.0 ).rgb; }
+		#endif
+		#undef SPOT_LIGHT_MAP_INDEX
+		#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS )
+		if ( directLight.visible && receiveShadow ) llS[ i ] *= getShadow( spotShadowMap[ i ], spotLightShadows[ i ].shadowMapSize, spotLightShadows[ i ].shadowBias, spotLightShadows[ i ].shadowRadius, vSpotLightCoord[ i ] );
+		#endif
+	}
+	#pragma unroll_loop_end
+	#endif
+	#if NUM_DIR_LIGHTS > 0
+	float llD[ NUM_DIR_LIGHTS ];
+	#pragma unroll_loop_start
+	for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+		llD[ i ] = 1.0;
+		#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
+		if ( receiveShadow ) llD[ i ] = getShadowMoon( directionalShadowMap[ i ], directionalLightShadows[ i ].shadowMapSize, directionalLightShadows[ i ].shadowBias, directionalLightShadows[ i ].shadowRadius, vDirectionalShadowCoord[ i ] );
+		#endif
+	}
+	#pragma unroll_loop_end
+	#endif
+	for ( int n = 0; n < NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS + NUM_DIR_LIGHTS + int( isOrthographic ); n ++ ) {
+		directLight.visible = false;
+		#if NUM_POINT_LIGHTS > 0
+		if ( n < NUM_POINT_LIGHTS ) {
+			getPointLightInfo( pointLights[ n ], geometryPosition, directLight );
+			#if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
+			#pragma unroll_loop_start
+			for ( int i = 0; i < NUM_POINT_LIGHT_SHADOWS; i ++ ) {
+				if ( n == UNROLLED_LOOP_INDEX ) { if ( llP[ i ] < 0.0 ) directLight.visible = false; directLight.color *= llP[ i ]; }
+			}
+			#pragma unroll_loop_end
+			#endif
+		}
+		#endif
+		#if NUM_SPOT_LIGHTS > 0
+		if ( n >= NUM_POINT_LIGHTS && n < NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS ) {
+			getSpotLightInfo( spotLights[ n - NUM_POINT_LIGHTS ], geometryPosition, directLight );
+			#if NUM_SPOT_LIGHT_COORDS > 0
+			#pragma unroll_loop_start
+			for ( int i = 0; i < NUM_SPOT_LIGHT_COORDS; i ++ ) {
+				if ( n == NUM_POINT_LIGHTS + UNROLLED_LOOP_INDEX ) directLight.color *= llS[ i ];
+			}
+			#pragma unroll_loop_end
+			#endif
+		}
+		#endif
+		#ifdef KC_CABIN
+		if ( kcK > 0.5 ) directLight.visible = false;
+		#endif
+		#if NUM_DIR_LIGHTS > 0
+		if ( n >= NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS && n < NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS + NUM_DIR_LIGHTS ) {
+			getDirectionalLightInfo( directionalLights[ n - NUM_POINT_LIGHTS - NUM_SPOT_LIGHTS ], directLight ); 
+			#pragma unroll_loop_start
+			for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+				if ( n == NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS + UNROLLED_LOOP_INDEX ) directLight.color *= llD[ i ];
+			}
+			#pragma unroll_loop_end
+			#ifdef KC_CABIN
+			if ( kcK > 0.5 ) directLight.color *= kcSun( directLight.direction );
+			#endif
+		}
+		#endif
+		if ( directLight.visible ) { RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
+	}
+}
+#endif
+` + F.slice(b);
+    C.shadowmap_pars_fragment = lodZero(tapLoop(C.shadowmap_pars_fragment)); }
+  else console.warn('[lamps] the light loops have changed: written out as before'); }
 /* ---- 04n_interiors.js ---- */
 /* ================= INTERIORS (Update 11) =================
    A furniture shop for whole towns. A PropSite draws everything plain (wood, paint, cloth, metal) into four
@@ -20275,11 +20404,11 @@ vec3 agBeads(vec2 p, float amt){ vec3 o = vec3(0.0); for (int L = 0; L < 2; L++)
 `;
 function autoGlass(m, o) {   // o: a, how dark the glass is; heat: 1 if its back window has wires in it
   Object.assign(m, { transparent: true, depthWrite: false, side: THREE.DoubleSide, metalness: 0, roughness: 0.06, opacity: 1, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); m.color.setRGB(0.5, 0.48, 0.43);
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, AGU, { uCarInv: RU.uCarInv, agOp: TLU.uTOp, agOc: TLU.uTOc, agOn: TLU.uTOn, uFn: WETU.uFn, uFs: WETU.uFs, uFk: WETU.uFk }, BEAMU);
+  m.onBeforeCompile = s => { s.uniforms.uAGo = { value: new THREE.Vector2(o.a, o.heat ? 1 : 0) }; Object.assign(s.uniforms, AGU, { uCarInv: RU.uCarInv, agOp: TLU.uTOp, agOc: TLU.uTOc, agOn: TLU.uTOn, uFn: WETU.uFn, uFs: WETU.uFs, uFk: WETU.uFk }, BEAMU);
     s.vertexShader = 'varying vec3 vGw; varying vec3 vGo; varying vec3 vGn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGo = position; vGn = normal; vGw = (modelMatrix * vec4(position, 1.0)).xyz;');
     // (the little lamp in the instruments stood in the glass as a white dot that followed your eyes: small lamps inside the car do not shine on the panes)
     s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n#if NUM_POINT_LIGHTS > 0\n void agPLI(const in PointLight l, const in vec3 p, out IncidentLight d) { getPointLightInfo(l, p, d); if (l.distance < 3.0) d.color = vec3(0.0); }\n#define getPointLightInfo agPLI\n#endif');
-    s.fragmentShader = AUTOGLASS_LIB + s.fragmentShader.replace('#include <opaque_fragment>', `
+    s.fragmentShader = 'uniform vec2 uAGo;\n' + AUTOGLASS_LIB + s.fragmentShader.replace('#include <opaque_fragment>', `
   { vec3 V = normalize(vGw - cameraPosition), N = inverseTransformDirection(normal, viewMatrix), gO = normalize(vGn); vec2 uv = abs(gO.x) > 0.7 ? vGo.zy : vGo.xy; 
     // never quite flat
     vec2 wv = vec2(agN(uv * vec2(2.7, 3.9)) - 0.5, agN(uv * vec2(3.3, 2.1) + 7.0) - 0.5) * 0.016 + vec2(agN(uv * 11.0) - 0.5, agN(uv * 11.0 + 5.0) - 0.5) * 0.0035; vec3 T = normalize(abs(N.y) > 0.9 ? cross(N, vec3(1, 0, 0)) : cross(N, vec3(0, 1, 0))), B = cross(N, T); N = normalize(N + T * wv.x + B * wv.y);
@@ -20297,11 +20426,11 @@ function autoGlass(m, o) {   // o: a, how dark the glass is; heat: 1 if its back
     dirt *= 1.0 - 0.55 * uAWet; vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
     // a lamp shining at you through a dirty screen lights up all the dust round it
     vec3 glare = vec3(0.0); for (int i = 1; i < 5; i++) { if (uFl[i].w <= 0.0 || (i < 3 && own)) continue; vec3 d = uFl[i].xyz - vGw; float L = length(d); d /= L; float g = max(0.0, dot(V, d)); glare += uFc[i] * uFl[i].w * max(0.0, -dot(d, uFd[i].xyz)) * (0.55 * pow(g, 900.0) + 0.10 * pow(g, 60.0)) * (8.0 / (8.0 + L)); }
-    float heat = ${o.heat ? 'gO.z < -0.6 && !ws ? 0.55 * smoothstep(0.0016, 0.0007, abs(mod(vGo.y, 0.036) - 0.018)) * step(abs(vGo.x), 0.56) : 0.0' : '0.0'};
-    vec3 col = E * F + reflectedLight.directSpecular * (1.0 + bd.z) + lit * (dirt + mist * 1.6) + glare * (dirt * 2.2 + mist) + vec3(0.0011, 0.0016, 0.0013); col *= 1.0 - heat; float al = 1.0 - (1.0 - F) * (1.0 - ${o.a.toFixed(3)}) * (1.0 - dirt * 0.55) * (1.0 - mist * 0.55) * (1.0 - heat) * (1.0 - 0.22 * bd.z * smoothstep(0.3, 0.9, length(bd.xy)));
+    float heat = uAGo.y > 0.5 && gO.z < -0.6 && !ws ? 0.55 * smoothstep(0.0016, 0.0007, abs(mod(vGo.y, 0.036) - 0.018)) * step(abs(vGo.x), 0.56) : 0.0;
+    vec3 col = E * F + reflectedLight.directSpecular * (1.0 + bd.z) + lit * (dirt + mist * 1.6) + glare * (dirt * 2.2 + mist) + vec3(0.0011, 0.0016, 0.0013); col *= 1.0 - heat; float al = 1.0 - (1.0 - F) * (1.0 - uAGo.x) * (1.0 - dirt * 0.55) * (1.0 - mist * 0.55) * (1.0 - heat) * (1.0 - 0.22 * bd.z * smoothstep(0.3, 0.9, length(bd.xy)));
     gl_FragColor = vec4(col + lit * heat * vec3(0.10, 0.06, 0.04), al); }`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n { float ff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * gl_FragColor.a, ff); }\n#endif'); };
-  m.customProgramCacheKey = () => 'autoglass' + JSON.stringify(o); m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => 'autoglass'; m.needsUpdate = true; return m;
 }
 /* The mirrors: the same world the windows reflect, all of it. In the one over the dash you see your own back window first, and the night through that; the ones on the doors have rain on them. */
 function carMirror(m, root) { const uMy = { value: 1.8 }; if (root) root.traverse(o => { if (o.material !== m || !o.geometry) return; const p = o.geometry.attributes.position; let a = 0, n = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.2) { a += p.getY(i); n++; } if (n) uMy.value = a / n; });
@@ -31307,7 +31436,7 @@ let pv3 = null; const STUDIO = { hz: new THREE.Vector4(0, 0, 0, 0.035), gs: new 
    away for this one picture. With it, whoever stood here was black from the belt up */
 function studioRender(P) {
   // (Update 25: this little studio has a card of its own, so to say, and works out its shaders again. It is asked to do so on the side; until then the last picture stays, the first time a black one. The same when new clothes bring a new shader)
-  { let k = ''; P.sc.traverseVisible(o => { for (const m of [].concat(o.material || [])) k += m.id + '.' + m.version + ','; }); if (k !== P.key) { P.key = k; P.t0 = performance.now(); P.wait = true; LEAN.hold = true; try { P.r.compile(P.sc, P.cam); } catch (e) { P.wait = false; } finally { LEAN.hold = false; } } if (P.wait) { if (performance.now() - P.t0 < 15000) for (const p of P.r.info.programs) if (p.isReady && !p.isReady()) return; P.wait = false; } }
+  { let k = ''; P.sc.traverseVisible(o => { for (const m of [].concat(o.material || [])) k += m.id + '.' + m.version + ','; }); if (k !== P.key) { P.key = k; P.t0 = performance.now(); P.wait = true; LEAN.hold = true; try { P.r.compile(P.sc, P.cam); } catch (e) { P.wait = false; } finally { LEAN.hold = false; } } if (P.wait) { if (performance.now() - P.t0 < 60000) for (const p of P.r.info.programs) if (p.isReady && !p.isReady()) return; P.wait = false; } }
   const on = [TLU.uTOn.value, TLU.uTIn.value, TLU.uTMk.value, KCU.uKcOn.value], hz = TLU.uHz.value, gs = TLU.uGrS.value, gh = TLU.uGrH.value; TLU.uTOn.value = TLU.uTIn.value = TLU.uTMk.value = KCU.uKcOn.value = 0; TLU.uHz.value = STUDIO.hz; TLU.uGrS.value = STUDIO.gs; TLU.uGrH.value = STUDIO.gh;
   LEAN.hold = true; try { P.r.render(P.sc, P.cam); } finally { LEAN.hold = false; [TLU.uTOn.value, TLU.uTIn.value, TLU.uTMk.value, KCU.uKcOn.value] = on; TLU.uHz.value = hz; TLU.uGrS.value = gs; TLU.uGrH.value = gh; }
 }
@@ -32027,7 +32156,8 @@ function mnBegin() {
     window.__CREW = netRoom ? mnPlayers.map(q => q.name) : null;
     if (p && p.kind === 'cont') window.__TAPE = p.tape; else if (p && p.kind === 'new2') window.__PART2 = true;
     if (!p && !mnBackAlone && mnGuestPlan && mnGuestPlan.kind !== 'new1') window.__FOLLOW = true;
-    beginNight(); if (netRoom) { sendJoin(); setMpStatus('Connected · night ' + netRoom.code, '#7f8c6c'); } };
+    const T = p && p.tape; if (T) for (const q of [T.me, T.car]) if (q && isFinite(q.x)) SHQ.near(q.x, q.z);
+    SHQ.gate(() => { beginNight(); if (netRoom) { sendJoin(); setMpStatus('Connected · night ' + netRoom.code, '#7f8c6c'); } }); };   // (Update 29: 10u2_shaders.js)
   if (!LOOK.saved && !window.__SKIP_CREATOR) { if (actx) actx.resume(); showCreator(go); return; }
   go();
 }
@@ -32323,22 +32453,27 @@ menuContinue(); MN.pick(0, true);
    on the porch out (it is an old lamp, 04_house); once in a flash of lightning; and once more in the same flash, with somebody by the trees. From then on nothing is worked out in three dimensions: four pictures lie on top of
    each other, and only how much of each is seen changes. The rain in front of them is drawn as lines. That costs next to nothing, so no click ever waits for it. SAFE and phones keep the black. */
 const MSC = { ready: false, run: false, raf: 0, last: 0, D: [], lamp: 0, bolt: 0, him: 0, n: 0, hiss: null };
-async function menuPicture() {
-  if (WEAK || SAFE || MSC.ready) return; const box = shEl('m-scene'), t0 = performance.now(), R = renderer, dom = R.domElement, keep = { p: camera.position.clone(), q: camera.quaternion.clone(), t: nowSec, m: moon.intensity, h: hemiLight.intensity, f: scene.fog.color.clone(), b: scene.background && scene.background.isColor ? scene.background.clone() : null }, held = [TLU.uTOn.value, TLU.uTIn.value];
-  const as = Math.max(1.2, Math.min(2.4, dom.width / Math.max(1, dom.height))), cam = new THREE.PerspectiveCamera(52, as, 0.1, camera.far), x = 13, z = -18; let him = null, sky = null; scene.traverse(o => { if (!sky && o.isMesh && o.material && o.material.uniforms && o.material.uniforms.uTown && o.material.uniforms.uFog) sky = o.material.uniforms; });
+function menuScene() { const R = renderer, dom = R.domElement, keep = { p: camera.position.clone(), q: camera.quaternion.clone(), t: nowSec, m: moon.intensity, h: hemiLight.intensity, f: scene.fog.color.clone(), b: scene.background && scene.background.isColor ? scene.background.clone() : null }, held = [TLU.uTOn.value, TLU.uTIn.value];
+  const as = Math.max(1.2, Math.min(2.4, dom.width / Math.max(1, dom.height))), cam = new THREE.PerspectiveCamera(52, as, 0.1, camera.far), x = 13, z = -18; let sky = null; scene.traverse(o => { if (!sky && o.isMesh && o.material && o.material.uniforms && o.material.uniforms.uTown && o.material.uniforms.uFog) sky = o.material.uniforms; });
   const heaven = k => { if (sky) { sky.uFog.value.copy(scene.fog.color).convertLinearToSRGB(); sky.uTown.value.set(0, 0, 0, 0); sky.uFl.value = k; } };   // (its colours are only given to it when the night runs)
-  const take = id => { [moon].forEach(l => { l.shadow.needsUpdate = true; }); R.setRenderTarget(null); R.render(scene, cam); const shot = screenSheet(R), c = shEl(id), g = c.getContext('2d', { willReadFrequently: true }); c.width = Math.min(1920, dom.width); c.height = Math.round(c.width / as); g.filter = 'saturate(0.8) contrast(1.08)'; g.drawImage(shot, 0, 0, c.width, c.height); shot.width = shot.height = 0; };   // (Update 28: read, not copied: 00_pictures.js)
-  const lamp = t => { nowSec = t; for (let i = 0; i < 3; i++) updateTownLight(1, camera.position); };
-  try { camera.position.set(x, groundY(x, z) + 1.05, z); camera.lookAt(7.9, groundY(7.9, 0) + 3.3, 0); camera.updateMatrixWorld(true); cam.position.copy(camera.position); cam.quaternion.copy(camera.quaternion); cam.updateMatrixWorld(true); updateWorldCells(99); heaven(0);
-    lamp(2.243); take('ms-out'); await breathe(); if (performance.now() - t0 > 4000) return;   // (sin(2.1 t) = -1: the lamp has gone out)
-    lamp(0.748); take('ms-lit'); await breathe();
-    const flash = () => { moon.intensity = keep.m * 9 + 0.6; hemiLight.intensity = keep.h * 4 + 0.6; scene.fog.color.lerp(FOG_FLASH, 0.16); if (keep.b) scene.background.lerp(SKY_FLASH, 0.22); heaven(0.35); }, dark = () => { moon.intensity = keep.m; hemiLight.intensity = keep.h; scene.fog.color.copy(keep.f); if (keep.b) scene.background.copy(keep.b); heaven(0); };
-    try { flash(); take('ms-bolt'); } finally { dark(); } await breathe();
-    try { him = makeBerkhanActor(); const hx = 15.6, hz = -4.5; him.group.position.set(hx, groundY(hx, hz), hz); him.group.rotation.y = Math.atan2(x - hx, z - hz); him.group.updateMatrixWorld(true); flash(); take('ms-him'); MSC.hasHim = true; } catch (e) { reportGameError('menu-him', e); } finally { dark(); if (him) disposeCreature(him.group); }
+  const M = { x, z, look() { [moon].forEach(l => { l.shadow.needsUpdate = true; }); R.setRenderTarget(null); R.render(scene, cam); },
+    snap(id) { const shot = screenSheet(R), c = shEl(id), g = c.getContext('2d', { willReadFrequently: true }); c.width = Math.min(1920, dom.width); c.height = Math.round(c.width / as); g.filter = 'saturate(0.8) contrast(1.08)'; g.drawImage(shot, 0, 0, c.width, c.height); shot.width = shot.height = 0; },   // (Update 28: read, not copied: 00_pictures.js)
+    lamp(t) { nowSec = t; for (let i = 0; i < 3; i++) updateTownLight(1, camera.position); },
+    flash() { moon.intensity = keep.m * 9 + 0.6; hemiLight.intensity = keep.h * 4 + 0.6; scene.fog.color.lerp(FOG_FLASH, 0.16); if (keep.b) scene.background.lerp(SKY_FLASH, 0.22); heaven(0.35); }, dark() { moon.intensity = keep.m; hemiLight.intensity = keep.h; scene.fog.color.copy(keep.f); if (keep.b) scene.background.copy(keep.b); heaven(0); },
+    done() { nowSec = keep.t; camera.position.copy(keep.p); camera.quaternion.copy(keep.q); camera.updateMatrixWorld(true); updateWorldCells(99); [TLU.uTOn.value, TLU.uTIn.value] = held; moon.shadow.needsUpdate = true; } };
+  camera.position.set(x, groundY(x, z) + 1.05, z); camera.lookAt(7.9, groundY(7.9, 0) + 3.3, 0); camera.updateMatrixWorld(true); cam.position.copy(camera.position); cam.quaternion.copy(camera.quaternion); cam.updateMatrixWorld(true); updateWorldCells(99); heaven(0); return M; }
+async function menuPicture() {
+  if (WEAK || SAFE || MSC.ready) return; let t0 = performance.now(), M = null; const box = shEl('m-scene');
+  const take = async id => { for (let k = 0; k < 4; k++) { const n = LATE.n; M.look(); if (LATE.n === n) break; const t1 = performance.now(); await SHQ.settle(30000); t0 += performance.now() - t1; }   /* (Update 29: something was left out, its shader is not done yet: wait for it and look again) */ M.snap(id); };
+  try { M = menuScene(); M.lamp(2.243); await take('ms-out'); await breathe(); if (performance.now() - t0 > 4000) return;   // (sin(2.1 t) = -1: the lamp has gone out)
+    M.lamp(0.748); await take('ms-lit'); await breathe();
+    try { M.flash(); await take('ms-bolt'); } finally { M.dark(); } await breathe(); if (!SHQ.staged()) menuHim(makeBerkhanActor(), M);
     MSC.ready = true; box.classList.add('on');
   } catch (e) { reportGameError('menu', e); }
-  finally { nowSec = keep.t; camera.position.copy(keep.p); camera.quaternion.copy(keep.q); camera.updateMatrixWorld(true); updateWorldCells(99); [TLU.uTOn.value, TLU.uTIn.value] = held; moon.shadow.needsUpdate = true; }
+  finally { if (M) M.done(); }
 }
+// the same flash, with somebody by the trees (Update 29: taken when his shaders are there, 10u2_shaders.js. Nothing in here may wait: the night could begin meanwhile)
+function menuHim(him, M0) { const M = M0 || menuScene(), hx = 15.6, hz = -4.5, n = LATE.n; let whole = true; try { if (!him.group.parent) scene.add(him.group); him.group.visible = true; him.group.position.set(hx, groundY(hx, hz), hz); him.group.rotation.y = Math.atan2(M.x - hx, M.z - hz); him.group.updateMatrixWorld(true); M.lamp(0.748); M.flash(); M.look(); whole = LATE.n === n || !!M0; if (whole) { M.snap('ms-him'); MSC.hasHim = true; } } catch (e) { reportGameError('menu-him', e); } finally { M.dark(); if (whole) disposeCreature(him.group); else him.group.visible = false; if (!M0) M.done(); } return whole; }
 const mscSeen = () => MSC.ready && !gameStarted && !document.hidden && mnTitle.style.display !== 'none' && !BOOT.on;
 function mscRun() { if (MSC.run || !mscSeen()) return; MSC.run = true; MSC.last = 0; const t = performance.now(); MSC.lamp = t + 5000; MSC.bolt = t + 9000 + Math.random() * 9000; mscHiss(true); MSC.raf = requestAnimationFrame(mscTick); }
 function mscTick(t) {
@@ -32364,23 +32499,12 @@ const BOOT = { on: false, ready: false, bar: 0, n: 0, all: 0, took: {}, t0: perf
 const BOOT_TIPS = ['Headphones make the woods much bigger.', 'Hold any key to skip a film. Esc stops the night.', 'The first start takes the longest. After that this computer remembers.', 'He hears you run. He hears you breathe, too.', 'A light in your hand is seen from very far away.', 'The rain covers your steps. It covers his as well.'];
 const breathe = (ms = 0) => new Promise(f => rawTimeout(f, ms));
 function bootSay(k, what, n, all) { const b = shEl('b-bar'); k = Math.max(BOOT.bar, Math.min(1, k)); BOOT.bar = k; b.style.transform = `scaleX(${k.toFixed(4)})`; const w = T(what) + (all ? `  ${n} / ${all}` : ''); if (shEl('b-what').textContent !== w) shEl('b-what').textContent = w; const p = Math.round(k * 100) + ' %'; if (shEl('b-pct').textContent !== p) shEl('b-pct').textContent = p; }
-/* Every kind of surface there is, once: a surface looks different to the graphics card on a thing with bones, on a thing that is there a thousand times, on a thing with colours in its corners */
-function shaderJobs(root = scene) { const seen = new Set(), L = [], sh = new Set(), S = []; root.traverse(o => { if (!o.material || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const A = o.geometry && o.geometry.attributes || {}, how = [o.isInstancedMesh ? (o.instanceColor ? 'I' : 'i') : '', o.isSkinnedMesh ? 's' : '', A.color ? 'c' + A.color.itemSize : '', A.tangent ? 't' : '', A.uv1 ? 'u' : '', A.normal ? '' : 'f', o.receiveShadow ? 'r' : '', o.geometry && o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length ? 'm' : ''].join('');
-    for (const m of [].concat(o.material)) { if (!m) continue; const k = m.uuid + how; if (!seen.has(k)) { seen.add(k); if (o.isSkinnedMesh && m.isMeshPhysicalMaterial && m.normalMap && !A.tangent) L.push([o, m, null, true]);   /* (a face that is looked at closely gets its tangents later) */ L.push([o, m]); } } if (o.isMesh) { const add = (k, f, as) => { if (!sh.has(k)) { sh.add(k); S.push([o, f(), as]); } }; if (o.customDepthMaterial) for (const m of [].concat(o.material)) { if (!m) continue; for (const side of new Set([m.shadowSide !== null ? m.shadowSide : [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][m.side], THREE.FrontSide])) add([o.customDepthMaterial.uuid, how, side, !!m.map, m.alphaTest > 0].join(), () => o.customDepthMaterial, { side, map: m.map || null, alphaMap: m.alphaMap || null, alphaTest: m.alphaTest }); }   /* (Update 25: as three.js will ask for it: with the side, the picture and the holes of the thing it belongs to) */
-      else for (const m of [].concat(o.material)) { if (!m) continue; const side = m.shadowSide !== null ? m.shadowSide : renderer.shadowMap.type === THREE.VSMShadowMap ? m.side : [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][m.side], q = { side, alphaTest: m.alphaTest, map: m.map || null, alphaMap: m.alphaMap || null }, c = [how, side, m.alphaTest > 0, m.map ? 'm' + (m.map.channel || 0) + (m.map.colorSpace || '') : '', m.alphaMap ? 'a' : ''].join(); add('d' + c, () => shadowMat(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...q }))); if (side !== THREE.FrontSide) add('e' + c, () => shadowMat(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...q, side: THREE.FrontSide })));   /* (the map of where rain falls looks at the near side of things) */ add('p' + c, () => shadowMat(new THREE.MeshDistanceMaterial(q))); } } }); return [L, S]; }
-// (the shadow of a thing is drawn with a material of its own, which three.js makes when it first needs it. The same ones, ahead of time. They are kept, so that what was compiled for them is kept)
-const shadowMat = m => { (BOOT.keep = BOOT.keep || []).push(m); return m; };
-const bootAs = ([o, m, as, tan]) => Object.create(o, { material: { value: m }, bootAs: { value: as }, ...(tan ? { geometry: { value: Object.create(o.geometry, { attributes: { value: { ...o.geometry.attributes, tangent: o.geometry.attributes.normal } } }) } } : {}) });
-function bootCompile(batch, depth) { const R = renderer, f = scene.fog, was = R.getRenderTarget(), P = batch.map(bootAs), group = { traverse: g => P.forEach(p => { const as = p.bootAs, m = p.material; if (!as) return g(p); const was = {}; for (const k in as) { was[k] = m[k]; m[k] = as[k]; } try { g(p); } finally { Object.assign(m, was); } }), traverseVisible: () => {}, isScene: true }; if (depth) { if (!BOOT.rt) BOOT.rt = new THREE.WebGLRenderTarget(4, 4); scene.fog = null; R.setRenderTarget(BOOT.rt); } try { R.compile(group, camera, scene); } finally { if (depth) { scene.fog = f; R.setRenderTarget(was); } } }
-async function bootShaders(from, to) {
-  /* (Update 25: the hands at the wheel were dressed when you first sat down, and the night stood still for seven seconds) */ try { rigLookFrom(me); } catch (e) { reportGameError('boot-arms', e); }
-  const [L, S] = shaderJobs(), jobs = [...L.map(q => [q, 0]), ...S.map(q => [q, 1])], all = jobs.length, P = () => renderer.info.programs; BOOT.all = all; let i = 0;
-  while (i < all) { const t = performance.now(); do { const d = jobs[i][1], n = i; while (i < all && i < n + 6 && jobs[i][1] === d) i++; try { bootCompile(jobs.slice(n, i).map(q => q[0]), d); } catch (e) { reportGameError('boot', e); } } while (i < all && performance.now() - t < 22); BOOT.n = i; bootSay(from + (to - from) * 0.45 * (i / all), 'Preparing surfaces', i, all); await breathe(); }
-  // the card works on them by itself now, several at a time; each one is asked for as it is done (asking is what makes sure it is really finished)
-  const Q = new Set(P()), n = Q.size, t0 = performance.now(); BOOT.took.asked = t0; let done = 0; while (Q.size) { const t = performance.now(); let any = 0; for (const p of Q) { if (p.isReady && !p.isReady()) { if (performance.now() - t0 < 150000) continue; } try { p.getUniforms(); p.getAttributes(); } catch (e) {} Q.delete(p); done++; any++; if (performance.now() - t > 20) break; } if (SIGNS.ok && SIGNS.left) { const t1 = performance.now(); while (performance.now() - t1 < 24 && SIGNS.one('boot')); } else if (!LATE.warm.on) { if (SIGNS.ok || performance.now() - t0 > 6000) warmStart(true); } else if (LATE.warm.left) LATE.warm.step(24); bootSay(from + (to - from) * (0.45 + 0.55 * done / n), 'Compiling shaders', done, n); await breathe(any || SIGNS.ok && SIGNS.left || LATE.warm.left ? 0 : 30); } BOOT.programs = n; }
 /* A few first pictures, taken behind the black: the passes over the picture, the shadows and the textures of where the night begins are then on the card as well */
-async function bootPictures(from, to) { const P = [[-2.4, 2.1, 3.4, 0, 1.4, 0], [0, 2.4, -13, 0, 1.6, 0], [carGroup.position.x + 4, 2.2, carGroup.position.z + 5, carGroup.position.x, 1.2, carGroup.position.z]], pos = camera.position.clone(), q = camera.quaternion.clone(), sh = shadowsOn => { [moon, flashlight, ...headlightSpots].forEach(l => { if (l && l.shadow) l.shadow.needsUpdate = shadowsOn; }); }; let i = 0; const t0 = performance.now();
+// (Update 29: on the loading screen only the house from outside, which is also what the menu shows. The room and the car are taken as soon as their shaders are there: SHQ.warmViews, 10u2_shaders.js)
+const BOOT_VIEWS = () => [[0, 2.4, -13, 0, 1.6, 0]], MORE_VIEWS = () => [[-2.4, 2.1, 3.4, 0, 1.4, 0], [carGroup.position.x + 4, 2.2, carGroup.position.z + 5, carGroup.position.x, 1.2, carGroup.position.z]];
+async function bootPictures(from, to) { const P = SHQ.staged() ? BOOT_VIEWS() : [...BOOT_VIEWS(), ...MORE_VIEWS()], pos = camera.position.clone(), q = camera.quaternion.clone(), sh = shadowsOn => { [moon, flashlight, ...headlightSpots].forEach(l => { if (l && l.shadow) l.shadow.needsUpdate = shadowsOn; }); }; let i = 0; const t0 = performance.now();
   for (const [x, y, z, a, b, c] of P) { if (i && performance.now() - t0 > 6000) break; /* (a computer without a graphics card takes a minute for each) */ try { camera.position.set(x, Math.max(y, groundY(x, z) + 1.6), z); camera.lookAt(a, b + groundY(a, c), c); camera.updateMatrixWorld(true); updateWorldCells(99); sh(true); if (i) renderer.render(scene, camera); else bootPasses(); } catch (e) { reportGameError('boot2', e); } bootSay(from + (to - from) * ++i / P.length, 'Taking the first pictures'); await breathe(); }
+  await SHQ.settle(40000);   /* (whatever else they turned out to need) */
   camera.position.copy(pos); camera.quaternion.copy(q); camera.updateMatrixWorld(true); updateWorldCells(99); }
 // the picture as the night shows it: light under the skin, wet streets, the deep picture, the camcorder. Once each, as if all of it were wanted
 function bootPasses() { const keep = [gameStarted, CAM.on, SSR.want, SSSS.wanted]; try { gameStarted = true; CAM.on = !CAM.dead && gq('film') > 1; SSR.want = SSR.want || (!WEAK && gq('wet') > 1); if (!SSSS.dead && gq('skin') > 0) SSSS.wanted = function () { this.rect = [-0.2, -0.2, 0.2, 0.2]; return true; }; drawWorld(); drawWorld(); const R = renderer, on = (sc, cam, L) => { try { L.forEach(rt => { R.setRenderTarget(rt); R.compile(sc, cam); }); } finally { R.setRenderTarget(null); } }, T = [null, BOOT.rt];
@@ -32389,11 +32513,11 @@ function bootPasses() { const keep = [gameStarted, CAM.on, SSR.want, SSSS.wanted
 /* (Update 28) Does the picture come out at the other end? The same room, once straight on the screen and once through everything that lies between (the camcorder's eye, the deep picture). Light in the first and black in the second: with this
    card that way does not work, and the world goes straight to the screen from now on. Better a plain picture than none */
 const screenLight = () => { const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, d = new Uint8Array(w * 4), pb = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING); let s = 0; if (pb) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); for (let k = 1; k < 8; k++) { gl.readPixels(0, Math.floor(h * k / 8), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); for (let i = 0; i < d.length; i += 4) s += Math.max(d[i], d[i + 1], d[i + 2]); } if (pb) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); return s / (w * 7); };
-function bootEyes() { if (WEAK || CAM.dead) return true; const keep = [gameStarted, CAM.on], pos = camera.position.clone(), q = camera.quaternion.clone(), R = renderer; const through = () => { drawWorld(); drawWorld(); return screenLight(); };
-  try { camera.position.set(-2.4, Math.max(2.1, groundY(-2.4, 3.4) + 1.6), 3.4); camera.lookAt(0, 1.4 + groundY(0, 0), 0); camera.updateMatrixWorld(true); updateWorldCells(99); R.setRenderTarget(null); R.render(scene, camera); const a = screenLight(); gameStarted = true; CAM.on = gq('film') > 1; const b = BOOT.light = [a, through()]; if (a < 3 || b[1] > a * 0.08 || glLost || !cardAnswers(R.getContext())) return true;
+function bootEyes() { if (WEAK || CAM.dead) return true; const keep = [gameStarted, CAM.on], sky = [hemiLight.intensity, moon.intensity], pos = camera.position.clone(), q = camera.quaternion.clone(), R = renderer; const through = () => { drawWorld(); drawWorld(); return screenLight(); };
+  try { hemiLight.intensity = sky[0] * 4 + 1; moon.intensity = sky[1] * 5 + 0.6;   /* (bright as in a flash of lightning: black must be black for a reason) */ camera.position.set(0, Math.max(2.4, groundY(0, -13) + 1.6), -13); camera.lookAt(0, 1.6 + groundY(0, 0), 0); camera.updateMatrixWorld(true); updateWorldCells(99); R.setRenderTarget(null); R.render(scene, camera); const a = screenLight(); gameStarted = true; CAM.on = gq('film') > 1; const b = BOOT.light = [a, through()]; if (a < 3 || b[1] > a * 0.08 || glLost || !cardAnswers(R.getContext())) return true;
    
     CAM.dead = DEEP.dead = VIEWP.dead = true; CAM.on = false; VIEWP.set(false); try { R.setRenderTarget(null); deepFree(); camFree(); } catch (e) {} b.push(through()); reportGameError('eyes', 'the picture came out black: ' + b.map(v => v.toFixed(1)).join(', ') + ' ' + GPU_NAME); return false; }
-  catch (e) { reportGameError('eyes', e); return true; } finally { [gameStarted, CAM.on] = keep; camera.position.copy(pos); camera.quaternion.copy(q); camera.updateMatrixWorld(true); updateWorldCells(99); } }
+  catch (e) { reportGameError('eyes', e); return true; } finally { [gameStarted, CAM.on] = keep; [hemiLight.intensity, moon.intensity] = sky; camera.position.copy(pos); camera.quaternion.copy(q); camera.updateMatrixWorld(true); updateWorldCells(99); } }
 /* What is worked out once and kept: every haircut, every kind of car. It used to be done when the first of them came round a corner: a jerk each time (Update 24) */
 async function bootWarm() { if (WEAK) return; HU.RealisticHairBuilder.warm(); await breathe(); for (const t of ['classic', 'wagon', 'pickup', 'sedan', 'compact']) { try { carModel(t, { color: 0x808080, spin: true, lit: true, plate: 'VC 000' }); } catch (e) { reportGameError('warm', e); } await breathe(); } }
 async function boot() {
@@ -32402,14 +32526,77 @@ async function boot() {
   try { bootSay(0.34, 'Preparing surfaces'); await breathe(); await bootWarm(); await bootShaders(0.34, 0.88); BOOT.took.shaders = (performance.now() - T0) / 1000; await bootPictures(0.88, 0.94); try { await SHEETS.check(renderer, scene, () => bootPictures(0.94, 0.95), w => reportGameError('pictures', w + ' ' + GPU_NAME)); } catch (e) { reportGameError('pictures', e); } bootEyes(); await breathe(); await menuPicture(); await bootShaders2(0.95, 0.97); bootSay(0.97, 'Listening to the woods'); await Promise.race([Promise.all([window.__physReady, document.fonts ? document.fonts.ready : 0, bootSounds()].map(p => Promise.resolve(p).catch(() => {}))), breathe(9000)]); } catch (e) { reportGameError('boot', e); }
   if (BOOT.rt) { BOOT.rt.dispose(); BOOT.rt = null; } BOOT.took.all = (performance.now() - T0) / 1000; clearInterval(tips); bootSay(1, 'Ready'); while (!shEl('studio').classList.contains('gone')) await breathe(60); await breathe(260); bootReady(); }
 // (what the first pictures brought with them)
-async function bootShaders2(from, to) { const Q = renderer.info.programs.filter(p => !p.isReady || !p.isReady()), t0 = performance.now(); while (Q.some(p => !p.isReady()) && performance.now() - t0 < 60000) await breathe(30); bootSay(to, 'Compiling shaders'); void from; }
+async function bootShaders2(from, to) { await SHQ.settle(60000); bootSay(to, 'Compiling shaders'); void from; }
 async function bootSounds() { for (const k of ['cel', 'pno', 'vla', 'chime', 'knock1']) { try { samp(k); } catch (e) {} await breathe(); } }
 // (Update 26) after a tap a phone still sends a click, to whatever is under the finger by then: the tap that ended the loading screen opened the character page of the menu behind it
 function tapEnds() { const no = e => { e.preventDefault(); e.stopImmediatePropagation(); }; document.addEventListener('click', no, true); rawTimeout(() => document.removeEventListener('click', no, true), 450); }
-function bootReady() { if (BOOT.ready) return; BOOT.ready = true; try { creaturesFrom(); LEAN.shapes(scene); LEAN.pictures(scene); } catch (e) { reportGameError('lean', e); } const b = shEl('boot'); shEl('b-key').textContent = T(IS_TOUCH ? 'Tap the screen' : 'Press any key'); b.classList.add('ready');
+function bootReady() { if (BOOT.ready) return; BOOT.ready = true; if (!SHQ.staged()) try { sessionStorage.removeItem('berkhan-lost'); } catch (e) {} try { SHQ.rest(); } catch (e) { reportGameError('boot-rest', e); } try { creaturesFrom(); LEAN.shapes(scene); LEAN.pictures(scene); } catch (e) { reportGameError('lean', e); } const b = shEl('boot'); shEl('b-key').textContent = T(IS_TOUCH ? 'Tap the screen' : 'Press any key'); b.classList.add('ready');
   const go = e => { if (e && e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey || /^(F\d+|Meta|Control|Alt)/.test(e.key))) return; if (e) { e.preventDefault(); e.stopImmediatePropagation(); } document.removeEventListener('keydown', go, true); b.removeEventListener('pointerup', go); if (e && e.type === 'pointerup') tapEnds(); bootEnd(); };
   document.addEventListener('keydown', go, true); b.addEventListener('pointerup', go); BOOT.go = go; }
 function bootEnd() { BOOT.on = false; const b = shEl('boot'); b.classList.add('off'); rawTimeout(() => b.classList.add('gone'), 950); try { actx.resume(); } catch (e) {} shTick(1); if (gameStarted) return; { const t = mnTitle; t.style.animation = 'none'; ['.bk-logo img', '.m-nav', '.m-foot'].forEach(s => { const e = t.querySelector(s); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }); } menuContinue(); MN.pick(0, true); mscRun(); warmStart(); }
+/* ---- 10u2_shaders.js ---- */
+/* ================= FIRST WHAT YOU SEE, THEN THE REST (Update 29) =================
+   The loading screen used to order every shader of the whole county at once, four hundred of them, and wait. On Windows that is minutes of work for the browser, and after two and a half minutes the game stopped waiting and demanded the rest on the
+   spot: the browser's graphics process stood still, Windows (or Edge) took it for dead and shot it, the picture was gone, the page began again from nothing, and again.
+   Now there is a queue:
+     - the loading screen orders what its own pictures show (the stone house, the drive, the car) and nothing else;
+     - never more than a handful are out at a time, and nobody ever demands one that is not done;
+     - behind the menu the rest of what lies round the house is worked out, the shadows first, then what is nearest. If the night is started before that is done, the loading screen comes back for the remainder;
+     - what is far away (the asylum, Labanor, the lighthouse) is worked out as you come nearer. A thing whose shader is late is left out of the picture until it is there (LATE, 13b_pipeline.js).
+   A browser keeps finished shaders for the next start, but only six megabytes of them: before this update they did not fit, and every start was a first start. */
+/* Every kind of surface there is, once: a surface looks different to the graphics card on a thing with bones, on a thing that is there a thousand times, on a thing with colours in its corners */
+function shaderJobs(root = scene, K = { c: new Map(), s: new Map() }) { const L = [], S = [], put = (M, k, o, make, out) => { let j = M.get(k); if (!j) { M.set(k, j = make()); j.at = []; out.push(j); } if (j.at) j.at.push(o); }; root.traverse(o => { if (!o.material || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const A = o.geometry && o.geometry.attributes || {}, how = [o.isInstancedMesh ? (o.instanceColor ? 'I' : 'i') : '', o.isSkinnedMesh ? 's' : '', A.color ? 'c' + A.color.itemSize : '', A.tangent ? 't' : '', A.uv1 ? 'u' : '', A.normal ? '' : 'f', o.receiveShadow ? 'r' : '', o.geometry && o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length ? 'm' : ''].join('');
+    for (const m of [].concat(o.material)) { if (!m) continue; if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;   /* (13b_pipeline.js) */ const k = m.uuid + how; { if (o.isSkinnedMesh && m.isMeshPhysicalMaterial && m.normalMap && !A.tangent) put(K.c, k + '+', o, () => [o, m, null, true], L);   /* (a face that is looked at closely gets its tangents later) */ put(K.c, k, o, () => [o, m], L); } } if (o.isMesh) { const add = (k, f, as) => put(K.s, k, o, () => [o, f(), as], S); if (o.customDepthMaterial) for (const m of [].concat(o.material)) { if (!m) continue; for (const side of new Set([m.shadowSide !== null ? m.shadowSide : [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][m.side], THREE.FrontSide])) add([o.customDepthMaterial.uuid, how, side, !!m.map, m.alphaTest > 0].join(), () => o.customDepthMaterial, { side, map: m.map || null, alphaMap: m.alphaMap || null, alphaTest: m.alphaTest }); }   /* (Update 25: as three.js will ask for it: with the side, the picture and the holes of the thing it belongs to) */
+      else for (const m of [].concat(o.material)) { if (!m) continue; const side = m.shadowSide !== null ? m.shadowSide : renderer.shadowMap.type === THREE.VSMShadowMap ? m.side : [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][m.side], q = { side, alphaTest: m.alphaTest, map: m.map || null, alphaMap: m.alphaMap || null }, c = [how, side, m.alphaTest > 0, m.map ? 'm' + (m.map.channel || 0) + (m.map.colorSpace || '') : '', m.alphaMap ? 'a' : ''].join(); add('d' + c, () => shadowMat(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...q }))); if (side !== THREE.FrontSide) add('e' + c, () => shadowMat(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...q, side: THREE.FrontSide })));   /* (the map of where rain falls looks at the near side of things) */ add('p' + c, () => shadowMat(new THREE.MeshDistanceMaterial(q))); } } }); return [L, S]; }
+// (the shadow of a thing is drawn with a material of its own, which three.js makes when it first needs it. The same ones, ahead of time. They are kept, so that what was compiled for them is kept)
+const shadowMat = m => { (BOOT.keep = BOOT.keep || []).push(m); return m; };
+const bootAs = ([o, m, as, tan]) => Object.create(o, { material: { value: m }, bootAs: { value: as }, ...(tan ? { geometry: { value: Object.create(o.geometry, { attributes: { value: { ...o.geometry.attributes, tangent: o.geometry.attributes.normal } } }) } } : {}) });
+function bootCompile(batch, depth) { const R = renderer, f = scene.fog, was = R.getRenderTarget(), P = batch.map(bootAs), group = { traverse: g => P.forEach(p => { const as = p.bootAs, m = p.material; if (!as) return g(p); const was = {}; for (const k in as) { was[k] = m[k]; m[k] = as[k]; } try { g(p); } finally { Object.assign(m, was); } }), traverseVisible: () => {}, isScene: true }; if (!depth && was) R.setRenderTarget(null); if (depth) { if (!BOOT.rt) BOOT.rt = new THREE.WebGLRenderTarget(4, 4); scene.fog = null; R.setRenderTarget(BOOT.rt); } try { R.compile(group, camera, scene); } finally { if (depth) scene.fog = f; if (depth || was) R.setRenderTarget(was); } }
+const SHQ = { L: [], far: [], busy: new Set(), known: { c: new Map(), s: new Map() }, asked: 0, done: 0, reach: 300, lost: bootLost, calm: false, raf: 0, tp: 0, tf: 0, tl: 0, tv: 0, tg: 0, lights: [], open: false, colour: false,
+  staged: () => LATE.on && !/[?&]allshaders\b/.test(location.search),
+  // how many may be out at a time. (After the card was lost once: two)
+  room() { const c = navigator.hardwareConcurrency || 4; return this.lost || pv3 && pv3.wait ? 2 : IS_TOUCH ? 3 : gameStarted && !this.open && !BOOT.on ? 3 : Math.max(3, Math.min(10, c)); },
+  note(p) { p._at = performance.now(); this.busy.add(p); this.asked++; },
+  // whatever is done is taken in (three.js asks for its list of numbers here; before it is done, that question would stop everything)
+  poll(ms = 12) { const t = performance.now(); for (const p of this.busy) { if (p.program === undefined) { this.busy.delete(p); continue; } if (p.isReady && !p.isReady()) { if (!glLost && t - p._at > 120000) this.busy.delete(p); /* (it may come whenever it likes, nobody waits for it any more) */ continue; } try { p.getUniforms(); p.getAttributes(); } catch (e) { if (e !== LATE.why) reportGameError('shader', e); } this.busy.delete(p); this.done++; if (performance.now() - t > ms) break; } },
+  async settle(ms) { const t = performance.now(); while (this.busy.size && performance.now() - t < ms) { this.poll(); if (this.busy.size) await breathe(12); } },
+  // the next few of one list, from i on -> where the list goes on
+  ask(J, i, most = 4) { const d = J[i][1], n = i; while (i < J.length && i < n + most && J[i][1] === d) i++; this.colour = !d; try { bootCompile(J.slice(n, i).map(q => q[0]), d); } catch (e) { reportGameError('boot', e); } finally { this.colour = false; } for (let k = n; k < i; k++) J[k][0].at = null; return i; },
+  // everything the pictures of the loading screen and the menu will show
+  inView() { const W = new Set(), pos = camera.position.clone(), q = camera.quaternion.clone(), F = new THREE.Frustum(), M = new THREE.Matrix4(), S = new THREE.Sphere(), far = Math.min(260, 2.4 / Math.max(0.004, scene.fog && scene.fog.density || 0.004)), cam = new THREE.PerspectiveCamera(Math.min(100, camera.fov + 14), camera.aspect * 1.1, 0.05, 600);
+    for (const [x, y, z, a, b, c] of [...BOOT_VIEWS(), ...(WEAK ? [] : [[13, 1.05, -18, 7.9, 3.3, 0]])]) { cam.position.set(x, Math.max(y, groundY(x, z) + (y < 1.2 ? 1.05 : 1.6)), z); camera.position.copy(cam.position); cam.lookAt(a, b + groundY(a, c), c); camera.quaternion.copy(cam.quaternion); camera.updateMatrixWorld(true); cam.updateMatrixWorld(true); updateWorldCells(99); scene.updateMatrixWorld(); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      scene.traverseVisible(o => { if (!o.material || !o.geometry || W.has(o)) return; if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); S.copy(o.boundingSphere); } else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); S.copy(o.geometry.boundingSphere); } S.applyMatrix4(o.matrixWorld); if (S.center.distanceTo(cam.position) - S.radius > far) return; if (o.frustumCulled !== false && !F.intersectsSphere(S)) return; W.add(o); }); }
+    camera.position.copy(pos); camera.quaternion.copy(q); camera.updateMatrixWorld(true); updateWorldCells(99); return W; },
+  // what is left after the loading screen, in the order it will be wanted
+  him: null, rest() { if (!this.staged()) return; if (MSC.ready && !MSC.hasHim) try { this.him = makeBerkhanActor(); if (!this.him.group.parent) scene.add(this.him.group); this.him.group.visible = false; } catch (e) { reportGameError('menu-him', e); }
+    const [L, S] = shaderJobs(scene, this.known), always = new Set([playerGroup, carGroup, ...(this.him ? [this.him.group] : []), ...monsters.map(m => m.group), ...[...otherPlayers.values()].map(p => p.group)]), V = new THREE.Vector3(), at = [[0, 0], [150, 80], [carGroup.position.x, carGroup.position.z]]   /* (150, 80: where the first film begins) */, T = readTape(); scene.updateMatrixWorld();
+    if (T) for (const p of [T.me, T.car]) if (p && isFinite(p.x)) at.push([p.x, p.z]);
+    for (const j of L) { const P = new Map(); j.d = Infinity; for (const o of j.at || []) { if (!o.isMesh) { j.d = 0; break; } let q = o; while (q && !always.has(q)) q = q.parent; if (q) { j.d = 0; break; } const b = o.geometry && o.geometry.boundingSphere; if (b) V.copy(b.center).applyMatrix4(o.matrixWorld); else V.setFromMatrixPosition(o.matrixWorld); const r = b ? Math.min(60, b.radius) : 0; P.set((V.x / 32 | 0) + ',' + (V.z / 32 | 0), [V.x, V.z, r]); } j.P = [...P.values()]; for (const [x, z] of at) j.d = Math.min(j.d, this.dist(j, x, z)); j.at = null; }
+    L.sort((a, b) => a.d - b.d); this.L = [...S.map(j => [j, 1]), ...L.filter(j => j.d < this.reach).map(j => [j, 0])]; this.far = L.filter(j => j.d >= this.reach); this.known = null; if (!this.raf) this.raf = requestAnimationFrame(shqTick); },
+  dist: (j, x, z) => { let d = Infinity; for (const p of j.P) d = Math.min(d, Math.max(0, Math.hypot(p[0] - x, p[1] - z) - p[2])); return d; },
+  // somebody is (or will be) here: what stands round this place comes next
+  near(x, z) { if (!this.far.length) return; const N = [], F = []; for (const j of this.far) { j.d = this.dist(j, x, z); (j.d < this.reach ? N : F).push(j); } if (!N.length) return; N.sort((a, b) => a.d - b.d); this.far = F; this.L.unshift(...N.map(j => [j, 0])); },
+  // the first room and the car, each drawn once behind the menu: their pictures and shapes are then on the card when the night begins
+  views: null, warmViews(all) { if (!this.views) this.views = MORE_VIEWS(); const V = this.views; if (!V.length || glLost) return; const pos = camera.position.clone(), q = camera.quaternion.clone(); try { do { const [x, y, z, a, b, c] = V.shift(); camera.position.set(x, Math.max(y, groundY(x, z) + 1.6), z); camera.lookAt(a, b + groundY(a, c), c); camera.updateMatrixWorld(true); updateWorldCells(99); [moon, flashlight, ...headlightSpots].forEach(l => { if (l && l.shadow) l.shadow.needsUpdate = true; }); renderer.setRenderTarget(null); renderer.render(scene, camera); } while (all && V.length); } catch (e) { reportGameError('boot2', e); } finally { camera.position.copy(pos); camera.quaternion.copy(q); camera.updateMatrixWorld(true); updateWorldCells(99); } },
+  left() { return this.L.length + this.busy.size; },
+  work(ms, most) { const t = performance.now(); let i = 0; const J = this.L, room = this.room(); while (i < J.length && this.busy.size < room && performance.now() - t < ms) i = this.ask(J, i, Math.max(1, Math.min(most, room - this.busy.size))); if (i) J.splice(0, i); },
+  // the night begins: is everything there? If not, the loading screen again, for as long as it takes (but not for ever: then what is late comes late)
+  gate(go) { if (this.open) return; if (!this.staged() || !this.left()) return go(); this.poll(30); this.work(30, 8); if (!this.left()) return go(); this.open = true; const b = shEl('boot'), all = this.left(), t0 = performance.now(); BOOT.bar = 0; shEl('b-bar').classList.remove('run'); b.classList.remove('gone', 'off', 'ready'); b.classList.add('quick'); if (IS_TOUCH) enterMobileFullscreen(); try { actx.resume(); } catch (e) {}
+    const over = () => { this.open = false; try { this.warmViews(true); } catch (e) {} try { go(); } finally { b.classList.add('off'); rawTimeout(() => b.classList.add('gone'), 950); } }, step = () => { if (glLost) { rawTimeout(step, 200); return; } this.poll(20); this.work(24, 6); const n = this.left(); bootSay(1 - n / all, 'Getting the night ready'); if (n && performance.now() - t0 < 60000) { rawTimeout(step, 12); return; } bootSay(1, 'Getting the night ready'); rawTimeout(over, 30); }; step(); } };
+function shqTick(now) { const Q = SHQ; if (!Q.calm && !Q.L.length && !Q.busy.size) { Q.calm = true; try { sessionStorage.removeItem('berkhan-lost'); } catch (e) {} }   /* (everything is there and the card is still with us) */
+  if (Q.calm && !Q.L.length && !Q.busy.size && !gameStarted && !Q.open && !BOOT.on && !glLost && !(Q.views && !Q.views.length) && now - Q.tv > 700) { Q.tv = now; if (Q.him) { if (menuHim(Q.him)) Q.him = null; /* (else something of him was not ready: a moment later) */ } else Q.warmViews(); }
+  if (Q.him && gameStarted) { const h = Q.him; Q.him = null; try { disposeCreature(h.group); } catch (e) {} }
+  if (!Q.L.length && !Q.busy.size && !Q.far.length && (gameStarted || Q.views && !Q.views.length)) { Q.raf = 0; return; } Q.raf = requestAnimationFrame(shqTick); if (BOOT.on || Q.open || glLost) return; const play = gameStarted;
+  if (Q.busy.size && now - Q.tp > (play ? 100 : 40)) { Q.tp = now; Q.poll(play ? 1 : 6); }
+  if (Q.L.length && Q.busy.size < Q.room()) { if (!play) Q.work(7, 4); else { /* (in the night: one at a time, and only the lamps are walked, not the world) */ if (now - Q.tl > 1000) { Q.tl = now; const L = Q.lights = []; scene.traverseVisible(o => { if (o.isLight) L.push(o); }); } scene.traverseVisible = f => Q.lights.forEach(f); try { Q.work(1.2, 1); } finally { delete scene.traverseVisible; } } }
+  if (Q.far.length && now - Q.tf > 800) { Q.tf = now; Q.near(camera.position.x, camera.position.z); if (play) { Q.near(playerGroup.position.x, playerGroup.position.z); if (now - Q.tg > 4000) { Q.tg = now; const T = objectiveTarget(); if (T && Number.isFinite(T.x) && Number.isFinite(T.z)) Q.near(T.x, T.z); }   /* (where the story sends you next: ready before you, and before the film that waits there) */ } } }
+async function bootShaders(from, to) {
+  /* (Update 25: the hands at the wheel were dressed when you first sat down, and the night stood still for seven seconds) */ try { rigLookFrom(me); } catch (e) { reportGameError('boot-arms', e); }
+  const Q = SHQ, W = Q.staged() ? Q.inView() : null, [L, S] = W ? shaderJobs({ traverse: f => W.forEach(f) }, Q.known) : shaderJobs(), J = [...S.map(q => [q, 1]), ...L.map(q => [q, 0])], all = J.length, t0 = performance.now(); BOOT.all = all; BOOT.took.asked = t0; let i = 0; for (const p of renderer.info.programs) if (p.isReady && !p.isReady()) Q.note(p);
+  while (i < all || Q.busy.size) { const t = performance.now(), d0 = Q.done; Q.poll(20); while (i < all && Q.busy.size < Q.room() && performance.now() - t < 26) i = Q.ask(J, i, Math.max(1, Math.min(4, Q.room() - Q.busy.size))); BOOT.n = i;
+    if (SIGNS.ok && SIGNS.left) { const t1 = performance.now(); while (performance.now() - t1 < 24 && SIGNS.one('boot')); } else if (!LATE.warm.on) { if (SIGNS.ok || performance.now() - t0 > 6000) warmStart(true); } else if (LATE.warm.left) LATE.warm.step(24);
+    bootSay(from + (to - from) * Math.max(0, i - Q.busy.size * 2) / Math.max(1, all), 'Compiling shaders'); await breathe(Q.done > d0 || SIGNS.ok && SIGNS.left || LATE.warm.left ? 0 : 12); }
+  BOOT.programs = Q.done; }
 /* ---- 10w_gamepad.js ---- */
 /* ================= A CONTROLLER IN YOUR HANDS (Update 24) =================
    Xbox, PlayStation, Switch and whatever else calls itself a standard pad. Nothing to set up: plug it in or pair it, press any button, and the game changes over by itself; touch the mouse or a
@@ -33529,7 +33716,7 @@ const VisibilityManager = { cap: 0, n: 0, nc: 0, O: [], S: new Float64Array(0), 
       if (k !== R.k || g !== R.g || inst || o.isSprite === true) { let s; if (inst) { if (o.boundingSphere === null) o.computeBoundingSphere(); s = o.boundingSphere; } else if (o.isSprite === true) { s = S3; s.center.set(0, 0, 0); s.radius = 0.7071; } else { if (g.boundingSphere === null) g.computeBoundingSphere(); s = g.boundingSphere; }
         const c = s.center, x = e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12], y = e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13], z = e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14], a = e[0] * e[0] + e[1] * e[1] + e[2] * e[2], b = e[4] * e[4] + e[5] * e[5] + e[6] * e[6], d = e[8] * e[8] + e[9] * e[9] + e[10] * e[10], r = s.radius * Math.sqrt(a > b ? a > d ? a : d : b > d ? b : d);
         if (k !== R.k) { const first = R.k !== R.k; R.k = k; R.g = g; R.b = null; if (!first) mover(R, x, y, z, r, inst || o.isSprite === true ? null : o); } else if (g !== R.g) R.b = null; R.g = g; R.x = x; R.y = y; R.z = z; R.r = r >= 0 ? r : Infinity; } else if (V.frame - R.mv < 20) { const t = R.mv; mover(R, R.x, R.y, R.z, R.r, inst || o.isSprite === true ? null : o); R.mv = t; } }
-    if (R.m !== o.material) { R.m = o.material; if (o.material && o.material.transparent === true && o.material.side === THREE.DoubleSide && o.material.forceSinglePass === false) o.material._ds = true; R.ok = mats(o.material) && o.onBeforeRender === noop && !o.userData.noOcc; } S[q] = R.x; S[q + 1] = R.y; S[q + 2] = R.z; S[q + 3] = R.r; return i; };
+    if (R.m !== o.material) { R.m = o.material; if (o.material && o.material.transparent === true && o.material.side === THREE.DoubleSide && o.material.forceSinglePass === false) o.material.forceSinglePass = true;   /* (Update 29: a window is a flat thing, one side of it is all you ever see: once is enough, and its shader is one instead of two) */ R.ok = mats(o.material) && o.onBeforeRender === noop && !o.userData.noOcc; } S[q] = R.x; S[q + 1] = R.y; S[q + 2] = R.z; S[q + 3] = R.r; return i; };
   /* ---------- one walk ----------
      Three.js walked the whole world twice for every picture (once to work out where everything is, once to see what is in the view), and this list walked it a third time. Now it is walked once. On the way:
      - the place of a thing is worked out again only if its own place, turn or size has changed, or something above it has moved, or somebody has written into its matrix. Asking that is much cheaper than working it out
@@ -33744,10 +33931,11 @@ const FastLane = { on: true, n: 0, slow: 0, ep: 0, reset: null };
    And what the night will need, the pictures on the walls and the shapes of things, goes to the card while the loading screen waits for the shaders (what is left of it a little at a time in the menu), instead of all at once at the first step or the first corner of the town. */
 const LATE = { on: !!renderer.extensions.get('KHR_parallel_shader_compile'), why: {}, log: [], n: 0, cur: null, warm: { on: false, tex: 0, geo: 0, left: 0 } };
 { const L = LATE, R = renderer, A = R.info.programs, push = A.push, rb = R.renderBufferDirect;
-  A.push = function (p) { const o = L.cur; if (L.on && gameStarted && !BOOT.on && p && p.getUniforms) { if (L.log.length < 60) L.log.push(o ? [p.name, o.m.type, o.m.name, o.o.name || o.o.type, o.o.parent && o.o.parent.name, performance.now() | 0].join(' ') : p.name);
-      if (o && o.m.isMeshStandardMaterial) { const t0 = performance.now(), gu = p.getUniforms; p.getUniforms = function () { if (L.cur && !p.isReady() && performance.now() - t0 < 8000) throw L.why; p.getUniforms = gu; return gu.call(p); }; } } return push.call(this, p); };
-  const at = { m: null, o: null };
-  R.renderBufferDirect = function (c, sc, g, m, o, gr) { if (MIR.now === true && MIR.small(o, m, g)) return; if (!L.on || BOOT.on) return rb.call(this, c, sc, g, m, o, gr); at.m = m; at.o = o; L.cur = at; try { rb.call(this, c, sc, g, m, o, gr); } catch (e) { if (e !== L.why) throw e; L.n++; if (FastLane.reset) FastLane.reset(); } finally { L.cur = null; } }; }
+  /* (Update 29: every shader is left out until it is done, not only those that turn up in the night; and nobody waits for it after eight seconds any more. What draws a picture over the picture, the film and the glass before your eye, is waited for as before) */
+  A.push = function (p) { const o = L.cur; if (L.on && p && p.getUniforms) { if (gameStarted && !BOOT.on && o && L.log.length < 60) L.log.push([p.name, o.m.type, o.m.name, o.o.name || o.o.type, o.o.parent && o.o.parent.name, performance.now() | 0].join(' ')); SHQ.note(p);
+      if (o ? o.m.isMeshStandardMaterial || o.sc === scene : SHQ.colour) { const gu = p.getUniforms; let seen = 0; p.getUniforms = function () { const c = L.cur; if (c && (gameStarted || c.sc === scene) && !glLost) { const t = performance.now(); if (t - seen < 30 || !p.isReady()) { if (t - seen >= 30) seen = t; throw L.why; } } p.getUniforms = gu; return gu.call(p); }; } } return push.call(this, p); };
+  const at = { m: null, o: null, sc: null };
+  R.renderBufferDirect = function (c, sc, g, m, o, gr) { if (MIR.now === true && MIR.small(o, m, g)) return; if (!L.on) return rb.call(this, c, sc, g, m, o, gr); at.m = m; at.o = o; at.sc = sc; L.cur = at; try { rb.call(this, c, sc, g, m, o, gr); } catch (e) { if (e !== L.why) throw e; L.n++; if (FastLane.reset) FastLane.reset(); } finally { L.cur = null; } }; }
 function warmStart(early) { const W = LATE.warm, R = renderer; if (W.on) { if (!early && W.later) { const f = W.later; W.later = null; f(); } return; } if (WEAK || SAFE) return; W.on = true; const seen = new Set(), T3 = [], G = [], at = playerGroup.position, V3 = new THREE.Vector3(), far = o => { const g = o.geometry, b = g && g.boundingSphere; if (b) V3.copy(b.center).applyMatrix4(o.matrixWorld); else V3.setFromMatrixPosition(o.matrixWorld); return Math.hypot(V3.x - at.x, V3.z - at.z); }; let D = 0; const near = new Map(), has = new Map(), tex = t => { if (t && t.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture && !t.isDepthTexture && t.version > 0) { if (seen.has(t)) { if (near.get(t) > D) near.set(t, D); return; } seen.add(t); near.set(t, D); if (R.properties.get(t).__version !== t.version) T3.push(t); } };
   scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; D = far(o); for (const m of [].concat(o.material)) { if (!m) continue; let L = has.get(m); if (!L) { L = []; for (const k in m) { const v = m[k]; if (v && v.isTexture) L.push(v); } if (m.uniforms) for (const k in m.uniforms) { const u = m.uniforms[k]; if (u) [].concat(u.value).forEach(v => { if (v && v.isTexture) L.push(v); }); } has.set(m, L); } L.forEach(tex); } const g = o.geometry; if (o.isMesh && g && !seen.has(g) && g.attributes.position && !g.isInstancedBufferGeometry) { seen.add(g); near.set(g, D); G.push(g); } });
   // (the nearest first; and only as much as the card surely has room for. The rest comes when it is seen, as before)
@@ -34167,9 +34355,17 @@ let glLost = false, glLostTimer = null;
     try { saveTape(true); } catch (err) {}
     reportGameError('webgl', 'context lost');
     sig.style.display = 'flex'; setDom('signal-lost-sub', 'text', T('Reconnecting the camera…'));
-    clearTimeout(glLostTimer); glLostTimer = setTimeout(() => { if (glLost && !window.__NO_GL_RELOAD) { window.__glReload = true; location.reload(); } }, LEAN.on && (LEAN.geo > 0 || LEAN.tex > 0) ? 1200 : 6000);
+    clearTimeout(glLostTimer);
+    /* (Update 29) Lost while the game was still loading, or in the menu: the page used to begin again, at once and for ever. Now it counts. The second start asks the card for two shaders at a time, the third is a step lighter as well;
+       after that it does not begin again by itself, it says what is wrong and asks */
+    if (!gameStarted) { let n = 9; try { n = (+sessionStorage.getItem('berkhan-lost') || 0) + 1; sessionStorage.setItem('berkhan-lost', n); } catch (err) {}
+      if (n <= 3) { setDom('signal-lost-sub', 'text', T('The graphics card stopped for a moment. Starting again, more gently.') + '  ' + n + ' / 3'); if (!window.__NO_GL_RELOAD) glLostTimer = setTimeout(() => { window.__glReload = true; location.reload(); }, 2500); return; }
+      const sub = document.getElementById('signal-lost-sub'); sub.style.cssText += ';max-width:560px;line-height:1.7;font-size:14px;letter-spacing:.04em;opacity:.9;text-transform:none'; sub.textContent = T('The graphics card keeps stopping while the game loads. A newer graphics driver usually cures it. You can try again, or play with the simplest graphics.');
+      const row = document.createElement('div'); row.style.cssText = 'margin-top:22px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center'; const but = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = T(t); b.style.cssText = 'padding:12px 24px;background:none;border:1px solid #6a5a48;color:inherit;font:600 14px/1.2 "Courier New",monospace;cursor:pointer'; b.onclick = f; row.appendChild(b); };
+      but('Try again', () => { try { sessionStorage.removeItem('berkhan-lost'); } catch (err) {} location.reload(); }); but('Simplest graphics', () => { try { sessionStorage.removeItem('berkhan-lost'); } catch (err) {} location.search = '?safe'; }); if (!sig.querySelector('button')) sig.appendChild(row); return; } glLostTimer = setTimeout(() => { if (glLost && !window.__NO_GL_RELOAD) { window.__glReload = true; location.reload(); } }, LEAN.on && (LEAN.geo > 0 || LEAN.tex > 0) ? 1200 : 6000);
   }, false);
   cv.addEventListener('webglcontextrestored', () => {
+    if (!gameStarted) return;   // (the page is beginning again)
     if (LEAN.on && (LEAN.geo > 0 || LEAN.tex > 0) && !window.__NO_GL_RELOAD) return;   // (what was on the card was the only copy: the page starts again from the tape, see 13d_lean.js)
     glLost = false; clearTimeout(glLostTimer); sig.style.display = 'none';
     try { renderer.setSize(window.innerWidth, window.innerHeight); } catch (e) {}
