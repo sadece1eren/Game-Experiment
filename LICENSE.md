@@ -1,86 +1,213 @@
-# Berkhan: The Game License
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="images/banner-still.jpg">
+    <img src="images/banner.webp" width="100%" alt="Berkhan: The Game. An old house at night, in the rain. Lightning shows Berkhan standing on the balcony.">
+  </picture>
+</p>
+
+<p align="center">
+  <b>A co-op horror game for one to four players, on computers and phones.</b><br>
+  Two nights, sixteen chapters, nothing to install. In English and Turkish.
+</p>
+
+<p align="center">
+  <a href="https://sadece1eren.github.io/Game-Experiment/"><img src="images/play.png" width="380" alt="Play in your browser"></a>
+</p>
+
+<p align="center">
+  <a href="#the-story">Story</a> &nbsp;&nbsp;
+  <a href="#what-is-out-there">What is out there</a> &nbsp;&nbsp;
+  <a href="#controls">Controls</a> &nbsp;&nbsp;
+  <a href="#playing-together">Playing together</a> &nbsp;&nbsp;
+  <a href="#for-developers">For developers</a> &nbsp;&nbsp;
+  <a href="#credits">Credits</a>
+</p>
+
+## The story
+
+Berkhan has been missing for three weeks, and nobody is looking any more. You took the Jeep he lent you and drove up the lake road to find him. Somebody was standing in it.
+
+You wake up on the floor of a stone house. The clock has stopped at 23:47. Out in the fog, things wearing **Berkhan's** face and Berkhan's black suit are looking for you, and **Amajoun**, the man in the glasses, is calling them.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="images/asylum.jpg" width="100%" alt="Saint Verity Asylum behind its iron fence, with lights in the towers.">
+      <h3>Part One: The Stone House</h3>
+      The Stone House<br>
+      The Note<br>
+      The Humming<br>
+      The West Road<br>
+      Verity Manor<br>
+      The Station<br>
+      The Road<br>
+      The Asylum<br>
+      The Tower
+    </td>
+    <td width="50%" valign="top">
+      <img src="images/ferry.jpg" width="100%" alt="The old hospital ferry Mercy at the pier, in the rain.">
+      <h3>Part Two: A Good Face</h3>
+      <i>One year later, you go back.</i><br><br>
+      The Road Back<br>
+      Verity<br>
+      Room 6<br>
+      The Helpers<br>
+      The Crossing<br>
+      Under<br>
+      A Quarter to Midnight
+    </td>
+  </tr>
+</table>
+
+Part Two has four endings. After it, the whole valley is open to explore.
+
+## What is out there
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="images/house.jpg" width="100%" alt="The front door stands open. Amajoun is outside, looking in.">
+      <h3>The two of them</h3>
+      Berkhan freezes in the beam of your flashlight and moves when you look away. He hears engines, gunshots and running, and he calls the others.<br><br>
+      Amajoun is never seen moving. Stare him down and he leaves. Look away and he calls more of them.<br><br>
+      A director watches how your night is going and decides when to scare you, and when to let you wait for it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="images/town.jpg" width="100%" alt="Main Street in Verity at night, wet with rain.">
+      <h3>The valley</h3>
+      Three towns, a manor, an asylum, a motel, a summer camp, a county fair and a lighthouse, with forest and lakes between them. Roads go everywhere, and an old railway runs from Verity to Orinell.<br><br>
+      In Verity you can walk into shops and houses, and the bowling alley works.<br><br>
+      The storm builds and fades through the night, and the animals notice what is hunting you.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="images/jeep.jpg" width="100%" alt="Driving the Jeep into a covered bridge, both hands on the wheel.">
+      <h3>The Jeep</h3>
+      Berkhan's Jeep has five gears, a clutch, working dials and wipers, and seats for four.<br><br>
+      There is beer and there are cigarettes under the passenger seat. Driving gets harder with every bottle.<br><br>
+      Four more cars stand around town with the keys in them. One is a police cruiser with a siren.
+    </td>
+    <td width="50%" valign="top">
+      <img src="images/station.jpg" width="100%" alt="The hall of the sheriff's station, with a statue of Justice in the moonlight.">
+      <h3>You and your camcorder</h3>
+      Make your own face, hair, height and clothes. Your friends see you the way you made yourself.<br><br>
+      You film everything, with zoom, night vision and a battery that runs out. Every paper you find goes into your journal, next to a folding map of the county.
+    </td>
+  </tr>
+</table>
+
+## Start playing
+
+Open **[the game](https://sadece1eren.github.io/Game-Experiment/)** in an up-to-date Chrome, Edge, Firefox or Safari. Wear headphones.
+
+The first start takes the longest: the game downloads about 35 MB and prepares its graphics. Your progress is saved on your device, and you can start again from any chapter you have reached.
+
+## Controls
+
+| Key | On foot | In the car |
+| :-: | --- | --- |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Walk | Drive, steer, brake and reverse |
+| <kbd>Shift</kbd> | Run | Full throttle, together with <kbd>W</kbd> |
+| <kbd>Space</kbd> | Jump | Handbrake |
+| <kbd>E</kbd> | Use, read, pick up, get in the car | Get out |
+| <kbd>F</kbd> | Flashlight | Cabin lamp |
+| <kbd>L</kbd> | The Jeep's key fob | Headlights |
+| Left click | Hit or shoot | |
+| Right click (hold) | Zoom | |
+| <kbd>1</kbd> <kbd>2</kbd> or wheel | Hands, rifle, or swap | |
+| <kbd>N</kbd> | Night vision (drains the battery fast) | |
+| <kbd>T</kbd> | First or third person | |
+| <kbd>V</kbd> | | Inside or outside view |
+| <kbd>X</kbd> | | Wipers |
+| <kbd>H</kbd> | | Horn, or siren |
+| <kbd>R</kbd> | | Put a stuck car back on the road |
+| <kbd>G</kbd> <kbd>C</kbd> | | Ask your friend for a beer, or a cigarette |
+| <kbd>Y</kbd> <kbd>U</kbd> | | Hand it over, or say no |
+
+At any time: <kbd>Q</kbd> journal, <kbd>M</kbd> county map, <kbd>Tab</kbd> show where to go, <kbd>Esc</kbd> pause. Hold any key to skip a film.
+
+Every key can be changed in Settings → Controls.
+
+<details>
+<summary><b>Controller</b></summary>
+<br>
+
+Xbox, PlayStation, Switch and other standard controllers work. Plug it in or pair it and press any button. The hints on screen change to your controller's buttons.
+
+</details>
+
+<details>
+<summary><b>Phone and tablet</b></summary>
+<br>
+
+Hold the phone sideways. Phones get lighter graphics.
+
+- **Left thumb:** the thumbstick appears where you touch. Push it all the way to run. In the car it steers, drives and brakes.
+- **Right thumb:** drag to look around.
+- **Buttons:** hit or shoot, swap hands and rifle, jump, flashlight, headlights, night vision, journal and view. The use button tells you what it will do.
+- **↺** puts a stuck car back on the road.
+
+</details>
+
+<details>
+<summary><b>Settings worth knowing</b></summary>
+<br>
+
+- **Graphics:** Auto, Safe (for weak computers), Low, Medium, High or Ultra, with separate switches for single effects.
+- **Picture:** night brightness, field of view, render scale, dynamic resolution and frame cap.
+- **Sound:** separate volumes for effects, ambience, voices and music.
+- **Accessibility:** subtitle size and background, speaker names, sound captions, reduced flashes, less camera shake and head bob.
+- **HUD and camcorder:** choose what is on screen, how big and how visible.
+
+</details>
+
+## Playing together
+
+1. One player picks **Host a night**, chooses where in the story to start, and makes it public or private.
+2. Friends join with the five-letter code, or find public nights in the list.
+3. The host starts the night. Anyone who joins later drops straight in.
+
+Up to four players share the same story, world, weather, monsters and car: one drives, three ride. Phones and computers can play together. If your connection drops, you get your place back.
+
+> [!NOTE]
+> If nobody has played for a while, the server can take up to a minute to wake up.
+
+## For developers
+
+| Where | What it is |
+| --- | --- |
+| `index.html` | The page, menus and loader |
+| `game/berkhan-game.js` | The game |
+| `game/berkhan-data-1.js` to `berkhan-data-4.js` | Models, textures and recordings |
+| `images/` | The pictures on this page |
+| `server.js` | Multiplayer server (Node.js 18 or newer) |
+| `web.js` | Optional web part of the server |
+
+`index.html` and everything in `game/` belong together. If a file is missing or from another version, the game tells you which one.
+
+To run the server: `npm install`, then `npm start`.
+
+The game is written in plain JavaScript, with [Three.js](https://threejs.org/) for graphics, [Jolt Physics](https://github.com/jrouwe/JoltPhysics.js) for physics, [inkjs](https://github.com/y-lohse/inkjs) for the story of Part Two and [ws](https://github.com/websockets/ws) for multiplayer.
+
+## Credits
+
+Made by **Bruh Studios**. Berkhan and Amajoun appear as themselves.
+
+- Motion capture: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/)
+- Base body model: [MakeHuman](http://www.makehumancommunity.org/) (CC0)
+- Sound recordings: CC0 and public domain, except the one below
+- His cries of pain: [Michel Baradari](https://opengameart.org/node/2521), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), changed
+- Spoken lines: computer-generated, belonging to no real person
+
+The pictures on this page were taken in the game.
+
+## License
 
 Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 
-Version 1.0, 30 December 2026
+You can play the game for free, read the source code, and make videos and streams about it. Copying, changing, re-uploading or selling it, or using its parts in another project, needs written permission. See [LICENSE.md](LICENSE.md).
 
-**In short:** play it for free, read the code, stream it and make videos about it. Do not copy, change, re-upload or sell it, or use its parts in something else, unless you have written permission. This is not an open source license. The sections below are the actual terms.
+Parts made by other people keep their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## 1. Words used here
-
-- **The owner** is sadece1eren, who publishes under the name Bruh Studios.
-- **The game** is Berkhan: The Game and everything in this repository that belongs to it: the source code (game and server), 3D models, textures, pictures, animations, sounds, music, story, texts, translations, characters, names and logos. It does not include the material described in section 6.
-- **An official version** is one that the owner publishes, for example on the owner's GitHub Pages site.
-- **You** are anyone who plays, reads or otherwise uses the game.
-
-## 2. What you may do
-
-You may do the following, free of charge:
-
-1. **Play** any official version, alone or with others, including the copies that your browser or device has to make for that.
-2. **Read** the source code in this repository, to see how it works.
-3. **View and fork** this repository on GitHub, as far as [GitHub's Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) give every user that right. A fork gives you no further rights. In particular, you may not make a fork playable or downloadable for others outside the repository page, for example with GitHub Pages or releases.
-4. **Show the game**: make and publish screenshots, videos, live streams, reviews and articles about it, and earn money with them. Name the game, and do not present your work as made or approved by the owner.
-5. **Link** to any official version.
-
-These permissions are personal, non-exclusive and non-transferable. All other rights stay with the owner.
-
-## 3. What you need written permission for
-
-Without written permission from the owner you may not:
-
-1. copy, publish, re-upload, mirror or distribute the game or any part of it, beyond what section 2 allows;
-2. change the game, translate it, or make other works from it;
-3. use its code, models, pictures, sounds, music, story or texts in another project;
-4. run the game or its server as a service for other people;
-5. sell or rent the game, charge for access to it, or put it behind advertising;
-6. remove or change a copyright, license or credit notice;
-7. use the game to train, test or build artificial intelligence systems, or collect it by text and data mining. The owner expressly reserves these rights, including under Article 4(3) of Directive (EU) 2019/790. The game's web page also says so in machine-readable form (`tdm-reservation`). What GitHub itself may do with content on its service is decided by GitHub's own terms.
-
-You may also not attack, overload or disrupt the game's servers, or spoil the game for other players with cheats or automated tools.
-
-## 4. Names, logos and characters
-
-This license gives you no right to use the names "Berkhan: The Game" and "Bruh Studios", the logos, or the characters as your own, or in a way that suggests the owner made or approved something. Naming the game in order to talk about it is always fine.
-
-## 5. Real people
-
-Berkhan and Amajoun appear in the game as themselves. Their names, faces and likenesses are theirs. Nothing here allows you to use them outside the game, except where they can be seen in the screenshots, videos and streams that section 2 allows.
-
-## 6. Material from other people
-
-Some parts of the game come from other people and have their own licenses. They are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). For those parts, their licenses apply instead of this one, and nothing here limits the rights they give you.
-
-## 7. If you send something in
-
-If you send code, art, translations, ideas or other material to be used in the game, for example in a pull request:
-
-1. you keep your copyright;
-2. you confirm that you made it, or have the right to give it;
-3. you give the owner a permanent, worldwide, free and non-exclusive license to adapt and change it, to copy it, to distribute and sell it, to perform and show it in public, and to make it available to the public, including online, as part of the game and of anything made from the game, and to pass these rights on.
-
-In some countries such a license only counts on paper, with a signature. The owner may ask you for that before using what you sent.
-
-This applies instead of the default rule for contributions in GitHub's Terms of Service.
-
-## 8. Asking for permission
-
-Open an issue at <https://github.com/sadece1eren/Game-Experiment/issues> and say what you want to use, and where. Permission counts only when the owner gives it in writing, and only for what it says. No answer means no.
-
-## 9. When these permissions end
-
-If you break these terms, your permissions under section 2 end at once. The first time, they come back if you stop and put it right within 30 days of noticing, or of being told, whichever is earlier. After that, they come back only if the owner agrees in writing. This does not take away the owner's other rights.
-
-## 10. No warranty
-
-The game is free and is provided "as is", without warranty of any kind. The owner does not promise that it will be free of errors, that saved games will be kept, or that the servers will stay online.
-
-As far as the law allows, the owner is not liable for damage that comes from using the game or being unable to use it. This does not limit liability that the law does not allow to be limited, such as liability for intent, gross negligence, or injury to life or health.
-
-## 11. General
-
-1. Nothing here takes away rights that the law gives you and that a license cannot remove, for example rights as a consumer, the right to quote, or a lawful user's rights to study a program.
-2. If one part of this license turns out not to be valid, the rest still applies.
-3. This file replaces earlier license texts for the game. If a notice inside another file of the game says something different, this file counts.
-4. The owner may publish a new version of this license. It applies to versions of the game published after it.
-5. If this license is translated, the English text counts.
+<p align="center"><img src="images/bruh-studios.png" width="260" alt="Bruh Studios"></p>
