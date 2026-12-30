@@ -1285,7 +1285,7 @@
     (function () { var d = document, h = d.documentElement, s = d.getElementById('logo').src, q = d.querySelectorAll('.logo-copy'), i, t = 14; for (i = 0; i < q.length; i++) q[i].src = s; try { t = Math.max(2, Math.min(90, +localStorage.getItem('berkhan-boot') || 14)); if (sessionStorage.getItem('berkhan-quick')) { sessionStorage.removeItem('berkhan-quick'); d.getElementById('studio').className = 'gone'; d.getElementById('boot').className += ' quick'; } } catch (e) {} h.style.setProperty('--boot-t', t.toFixed(1) + 's'); window.__BOOT0 = performance.now(); })();</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>/* the game comes in several files: say so if one of them is missing or belongs to another version */
-window.__WANT = {"berkhan-data-1.js": "315d092c94", "berkhan-data-2.js": "330a53b1e6", "berkhan-data-3.js": "250f02cf6e", "berkhan-data-4.js": "d9338fdd59", "berkhan-game.js": "b23b78c5f3"}; window.__GOT = {};
+window.__WANT = {"berkhan-data-1.js": "315d092c94", "berkhan-data-2.js": "330a53b1e6", "berkhan-data-3.js": "250f02cf6e", "berkhan-data-4.js": "d9338fdd59", "berkhan-game.js": "faa779dd62"}; window.__GOT = {};
 window.__fileBad = function (name, why) {
   if (window.__BAD) return; window.__BAD = name;
   try { if (why === 'old' && !sessionStorage.getItem('berkhanReload')) { sessionStorage.setItem('berkhanReload', '1'); location.reload(); return; } sessionStorage.removeItem('berkhanReload'); } catch (e) {}
@@ -1308,6 +1308,6 @@ window.__file = function (name, v) {
 <script src="game/berkhan-data-2.js?v=330a53b1e6" onerror="__fileBad('berkhan-data-2.js', 'missing')"></script>
 <script src="game/berkhan-data-3.js?v=250f02cf6e" onerror="__fileBad('berkhan-data-3.js', 'missing')"></script>
 <script src="game/berkhan-data-4.js?v=d9338fdd59" onerror="__fileBad('berkhan-data-4.js', 'missing')"></script>
-<script src="game/berkhan-game.js?v=b23b78c5f3" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
+<script src="game/berkhan-game.js?v=faa779dd62" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
 </body>
 </html>
