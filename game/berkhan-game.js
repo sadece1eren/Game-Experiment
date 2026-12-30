@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', 'faa779dd62')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', '024d9f336a')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -228,7 +228,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-39';
+const GAME_VERSION = 'update-40';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -394,7 +394,8 @@ const KEY_ACTIONS = [
   ['run', 'ShiftLeft', 'Run'], ['jump', 'Space', 'Jump'], ['use', 'KeyE', 'Use / car'], ['torch', 'KeyF', 'Flashlight / lamp in the car'],
   ['nv', 'KeyN', 'Night vision'], ['journal', 'KeyQ', 'Journal'], ['map', 'KeyM', 'County map'], ['view', 'KeyT', 'Change view'], ['where', 'Tab', 'Where to go'],
   ['hands', 'Digit1', 'Hands'], ['rifle', 'Digit2', 'Rifle'], ['carview', 'KeyV', 'Car: inside / outside'], ['lights', 'KeyL', 'Car: lights / key fob'],
-  ['horn', 'KeyH', 'Car: horn'], ['wipers', 'KeyX', 'Car: wipers'], ['unstick', 'KeyR', 'Car: unstick']];
+  ['horn', 'KeyH', 'Car: horn'], ['wipers', 'KeyX', 'Car: wipers'], ['unstick', 'KeyR', 'Car: unstick'],
+  ['drink', 'KeyG', 'Car: ask for a beer'], ['smoke', 'KeyC', 'Car: ask for a cigarette'], ['yes', 'KeyY', 'Say yes'], ['no', 'KeyU', 'Say no']];
 let keyMap = {};
 function rebuildKeyMap() {
   keyMap = {}; const b = settings.keys || {}, bound = {};
@@ -967,6 +968,7 @@ const TR_CH15 = [
 TR_CH15.forEach(([a, b]) => TR.set(a, b));
 const trMemo = new Map();
 function T(s) {
+  if (typeof s === 'string' && s.includes(' ¦ ')) { const [en, tr] = s.split(' ¦ '); return settings.lang === 'tr' && tr ? tr : en; }   // (Update 39: written in both, 'English ¦ Türkçe'. A good many short messages came up with both halves)
   if (settings.lang !== 'tr' || typeof s !== 'string' || !s) return s;
   if (TR.has(s)) return TR.get(s);
   const memo = trMemo.get(s); if (memo !== undefined) return memo;
@@ -18307,7 +18309,7 @@ function poseWheelHands(rot) {
     _fpU.copy(_whE).sub(_whW).normalize(); const dev = Math.asin(Math.max(-1, Math.min(1, _fpU.dot(_whX)))), tip = Math.max(-0.3, Math.min(0.3, dev * 0.5));
     _whY.applyAxisAngle(_whZ, -tip * 1); _whB.crossVectors(_whY, _whZ).normalize(); _whW.copy(G).addScaledVector(_whY, 0.083).addScaledVector(_whZ, -(0.0118 + RIM_NOW.r));
     // the fingers close on this rim, whatever its thickness; a hand that swings over to a new grip opens as it goes
-    const rimG = gripPose(RIM_NOW.r, (arm.side < 0 ? 1 : -1) * Math.tan(tip)), onLever = arm.side > 0 && !RIDE.cur ? shiftHand(_whS) : 0; if (onLever > 0) shiftFingers(arm.H, onLever, rimG); else arm.H.pose(HAND_Q.relax, rimG, closed, lift * 0.8); _fpU.copy(_whE).sub(_whW).normalize();
+    const rimG = gripPose(RIM_NOW.r, (arm.side < 0 ? 1 : -1) * Math.tan(tip)), onLever = arm.side > 0 && !RIDE.cur ? shiftHand(_whS) : 0, onVice = arm.side > 0 ? viceHand(_whS) : 0; if (onVice > 0) viceFingers(arm.H, onVice, rimG); else if (onLever > 0) shiftFingers(arm.H, onLever, rimG); else arm.H.pose(HAND_Q.relax, rimG, closed, lift * 0.8); _fpU.copy(_whE).sub(_whW).normalize();
     _whM.makeBasis(_whB, _whY, _whZ); arm.rig.quaternion.setFromRotationMatrix(_whM); arm.rig.position.copy(_whW); if (!arm.onBody) arm.H.fore.quaternion.setFromUnitVectors(_UPY, _whF.copy(_fpU).applyQuaternion(_whQ.copy(arm.rig.quaternion).invert()));
     (arm.pole || (arm.pole = new THREE.Vector3())).copy(_whE).addScaledVector(_whW, -0.5).addScaledVector(_whS, -0.5).transformDirection(steeringWheel.matrix);
     // the sleeve: from just behind the wrist, over the elbow, to the shoulder; its cuff sits square on the forearm
@@ -18863,7 +18865,8 @@ function shiftTo(g) {
 }
 let crashCooldown = 0;
 const NO_INPUT = { gas: 0, full: false, brake: 0, steerIn: 0, cruise: false, hand: false };
-function driverInput() {
+function driverInput() { return viceDrive(driverHands()); }   // (what gets through of it after a few bottles: 06s_vice.js)
+function driverHands() {
   if (cutsceneActive) return NO_INPUT;   // (Update 34)
   if (PAD.on) return { gas: PAD.gas, full: PAD.gas > 0.9, brake: PAD.brake, steerIn: PAD.steer, cruise: false, hand: PAD.hand };   // (a controller: pedals you can press half way. 10w_gamepad.js)
   const jy = joy.active ? -joy.y : 0, jx = joy.active ? joy.x : 0;
@@ -19232,7 +19235,7 @@ function seatedLife(s, dt, bpm, seat) {
     s.leftArm.rotation.x = 0.35 + br * 0.025 + Math.sin(it * 0.4) * 0.025; s.rightArm.rotation.x = 0.35 + br * 0.025 + Math.sin(it * 0.33 + 1) * 0.025;
     s.leftArm.rotation.z = 0.08 + lat * 0.05; s.rightArm.rotation.z = -0.08 + lat * 0.05;
   }
-  seatedMoments(s, dt, seat, drv); s.seatRY = 0; if (drv) { shiftBody(s); s.seatRY = s.spine.rotation.y; }
+  seatedMoments(s, dt, seat, drv); s.seatRY = 0; if (drv) { shiftBody(s); s.seatRY = s.spine.rotation.y; } viceLife(s, seat); if (drv && VICE.acts.size) { s.seatRX = s.spine.rotation.x; s.seatRZ = s.spine.rotation.z; }
 }
 /* (update 6) The little things people do sitting in a car for a long time, so nobody sits like a mannequin:
    - everyone: now and then a deep breath, a sigh (the chest swells, the shoulders lift and drop, the head tips back);
@@ -24064,7 +24067,7 @@ function currentInteractable() {
   }
   if (ch === CH.TOWER && st >= 1 && Math.hypot(towerBase().x - p.x, towerBase().z - p.z) < 7) return { label: 'Key the broadcast', use: () => advanceStory(() => { storyDone = true; }) };
   const p2 = p2Interactable(p); if (p2) return p2;
-  const bri = brgInteractable(p); if (bri) return bri; const wy = wayInteractable(p); if (wy) return wy; const lore = loreInteractable(p); if (lore) return lore; const plc = placeInteractable(p); if (plc) return plc;
+  const vc = viceInteractable(p); if (vc) return vc; const bri = brgInteractable(p); if (bri) return bri; const wy = wayInteractable(p); if (wy) return wy; const lore = loreInteractable(p); if (lore) return lore; const plc = placeInteractable(p); if (plc) return plc;
   if (Math.abs(p.x) < 1.6 && p.z > -7.6 && p.z < -4.2 && p.y < 2) return { label: doorOpen ? 'Close the door' : 'Open the door', use: () => { setDoor(!doorOpen); sfxDoor(); } };
   for (const b of ammoBoxes) if (!b.taken && near(b.mesh, 2)) return { label: 'Take rifle rounds', use: () => { b.taken = true; scene.remove(b.mesh); ammo += 8; sfxPickup(); updateInventoryDisplay(); subtitle('+8 rounds', 2); } };
   for (const b of batteryProps) if (!b.taken && near(b.mesh, 1.8)) return { label: 'Take the batteries', use: () => { b.taken = true; b.mesh.visible = false; battery = 100; sfxKeys(); subtitle('Fresh batteries. Light at full.', 2.5); } };
@@ -24200,6 +24203,7 @@ function resetStoryLocal(epoch) {
 }
 /* everything else a night leaves behind: hunger for air, blood on the lens, the weather, the camera's own clock */
 function newNight() {
+  viceClear(true);
   heartRest(); clvClear(); playerHealth = 100; exertion = 0; fearShake = 0; camShake = 0; heartRate = 72; velocityY = 0; tapeT = 0; zoomed = false; zoomAmt = 0; lensDrops.length = 0; lastCardChapter = 0; ghostHP = vitHP = 100; bloodSplash = 0; lastHealthSeen = 100; objMarkT = 0;
   rainLevel = 0; rainTarget = 0; isRaining = false; if (typeof wetness !== 'undefined') wetness = 0; EASE.pin = null; EASE.pins.clear(); SD.t = 90; SD.jobs.length = 0; halluT = 200; amajounTension = 0; isThirdPerson = false;
 }
@@ -26059,6 +26063,166 @@ function railInteractable(p, near) {
   { const W = WEIR38; if (near(642.5, 289.8, 2.4)) return { label: 'Read the water board', use: () => { sfxDrip(new THREE.Vector3(640, WATER_LEVEL, 289)); w24Say('Three feet two. Beside the mark somebody has scratched a stroke for every year since 1968. There is room left for one more.', 'Doksan altı santim. Biri işaretin yanına 1968’den beri her yıl için bir çizik atmış. Bir tane daha sığacak kadar yer kalmış.', 6); } }; void W; }
   return null; }
 [['Pull the bell cord', 'Zil ipini çek'], ['Put a coin in the telescope', 'Dürbüne bozuk para at'], ['Read the water board', 'Su tahtasını oku'], ['MILL POND ROAD', 'DEĞİRMEN GÖLÜ YOLU'], ['LONG ROAD', 'UZUN YOL'], ['MANOR ROAD', 'KONAK YOLU'], ['REED LANE', 'SAZ YOLU'], ['WEIR ROAD', 'BENT YOLU'], ['SOUTH BANK ROAD', 'GÜNEY KIYI YOLU'], ['BACKWOODS ROAD', 'ARKA ORMAN YOLU'], ['ORINELL HALT', 'ORINELL DURAĞI'], ['THE WEIR', 'BENT'], ['THE RAILWAY', 'DEMİRYOLU'], ['he got down here', 'burada indi'], ['I slept here.|it goes round', 'burada uyudum.|dönüp duruyor']].forEach(([a, b]) => { if (!TR.has(a)) TR.set(a, b); });
+/* ---- 06s_vice.js ---- */
+/* ================= A BEER, A CIGARETTE, AND THE ROAD (Update 40) =================
+   What is under the passenger's seat belongs to everybody in the car: bottles of Lake Aubin lager and cigarettes. You find more of both about the county and put them there.
+     G / C        say it out loud: "Pass me a beer", "Got a smoke?". Whoever sits beside the driver is asked, and everybody hears it
+     Y / U        he says yes or no. Yes: he bends down, feels under his seat, comes up with it and holds it out (a cigarette he lights first); you take it out of his hand
+     alone        you reach under the seat yourself, with one hand on the wheel
+   A bottle is four long swallows. Between them it stands between your knees and the hand goes back to the wheel. A cigarette stays between the lips and is gone in a minute.
+   What it does: the hands come late, the car wanders, now and then it is pulled to one side, the foot is heavy and slow to come off; the picture swims, then there are two of it; past the fourth
+   bottle your eyes close by themselves. It wears off: about two minutes a bottle.
+   Everything is worked out from one message ("he gave it to me, now"), so every machine in the car sees the same hands do the same thing. No change to the server */
+const VICE = { beer: 2, smoke: 4, n: 0, bag: { beer: 0, smoke: 0 }, ask: null, mine: null, acts: new Map(), lv: 0, k: 0, last: -99, line: -99, lid: 0, lidT: 8, told: 0, seen: 0, d: { t: 0, st: 0, g: 0, b: 0, n: 6, l: 0, lt: 0, lT: 1 }, puffs: [], el: null, up: null, away: 0 };
+const VICE_SAY = { ask_b: [['Hey. Pass me a beer.', 'Hey, bana bir bira uzatsana.'], ['You got another one under there?', 'Orada bir tane daha var mı?']], ask_s: [['You got a smoke?', 'Sigaran var mı?'], ['Light me one, will you?', 'Bana da bir tane yaksana.']], give_b: [['Here. Don’t tell Hale.', 'Al bakalım. Şerife söyleme.'], ['Here you go. Eyes on the road.', 'Buyur. Gözün yolda olsun.']], give_s: [['Here. It’s lit.', 'Al, yaktım.'], ['Those things will kill you.', 'Bunlar seni öldürecek.']],
+  no: [['No way. You’re driving.', 'Olmaz. Araba kullanıyorsun.'], ['I think you’ve had enough.', 'Bence sana bu kadar yeter.']], self: [['One for the road.', 'Bu da yol için.'], ['Just the one.', 'Sadece bir tane.']], none: [['That was the last one.', 'Sonuncusu oydu.']], drunk: [['I’m fine. I’m totally fine.', 'İyiyim ben. Gayet iyiyim.'], ['Why are there two roads?', 'Yol neden iki tane?'], ['Who moved the trees?', 'Bu ağaçları kim oynattı?']] };
+const VSIP = 4, VSMOKE = 55;
+const viceName = n => { if (n === playerName) return typeof displayName === 'function' ? displayName() : playerName; const p = otherPlayers.get(n); return p ? p.nm || n : n; };
+const viceBody = n => (n === playerName ? me : otherPlayers.get(n) || null);
+const viceSeatOf = n => (n === playerName ? (inCar ? carSeat : null) : (p => p && p.inCar && !p.dead ? p.carSeat : null)(otherPlayers.get(n)));
+const viceIn = seat => { if (inCar && carSeat === seat) return playerName; let w = null; otherPlayers.forEach((p, n) => { if (!w && inSeat(p, seat)) w = n; }); return w; };
+// a line, out loud, from the mouth of whoever says it
+const _vcP = new THREE.Vector3();
+function viceSay(who, key, take) { const L = VICE_SAY[key], i = Math.min(L.length - 1, take || 0), tr = settings.lang === 'tr', s = viceBody(who), g = (who === playerName ? LOOK.g : s && s.armLook ? s.armLook.g : 'm') === 'f' ? 'f' : 'm'; const seat = viceSeatOf(who); if (seat) { bodyRoot.updateWorldMatrix(true, false); _vcP.copy(SEAT[seat]).applyMatrix4(bodyRoot.matrixWorld); } else _vcP.copy(who === playerName ? camera.position : s ? s.model.position : camera.position);
+  let h = 0; for (const c of who) h = (h * 31 + c.charCodeAt(0)) % 97; playS(`vo_${tr ? 'tr' : 'en'}_${g}_${key}`, { take: i, pos: who === playerName ? null : _vcP.clone(), gain: who === playerName ? 0.75 : 1.05, rate: 0.96 + h / 97 * 0.08, jit: 0, wet: 0.12, ref: 5, bus: 'voice' }); subtitle(P2(L[i][0], L[i][1]), 3.2, viceName(who)); }
+const viceSend = o => sendWorldEdit({ action: 'vice', ...o });
+const viceStock = () => ({ n: VICE.n, b: VICE.beer, c: VICE.smoke });
+function viceCount(o) { if (!o || !(o.n > VICE.n)) return; VICE.n = Math.min(1e6, o.n | 0); VICE.beer = Math.max(0, Math.min(99, o.b | 0)); VICE.smoke = Math.max(0, Math.min(99, o.c | 0)); }
+const viceBusy = n => VICE.acts.has(n);
+const viceAble = () => gameStarted && inCar && carSeat && !isDead && !cutsceneActive && !noteOpen && !inventoryOpen && !SH.open;
+
+/* ---------- asking, and the answer ---------- */
+function viceAsk(w) { if (!viceAble() || viceBusy(playerName) || VICE.mine) return; const beer = w === 'beer', k = beer ? 'b' : 's', left = beer ? VICE.beer : VICE.smoke, g = viceIn('passenger');
+  if (beer && VICE.lv > 1.12) { subtitle(P2('[You feel for the bottle and miss. That is enough for now.]', '[Elini şişeye atıyorsun, tutamıyorsun. Şimdilik bu kadar yeter.]'), 4); return; }
+  if (left < 1) { subtitle(beer ? P2('There is no beer left under the seat. Look for more: cottages, the halt, the weir.', 'Koltuğun altında bira kalmadı. Kulübelere, durağa, bende bak.') : P2('There are no cigarettes left under the seat. Look for more: cottages, the halt, the weir.', 'Koltuğun altında sigara kalmadı. Kulübelere, durağa, bende bak.'), 4.5); return; }
+  const i = Math.random() * 2 | 0;
+  if (!g || g === playerName) { viceSay(playerName, 'self', i); viceSend({ k: 'say', s: 'self', i }); viceGive(playerName, null, w, true); return; }
+  VICE.mine = { w, t: 0, g }; viceSay(playerName, 'ask_' + k, i); viceSend({ k: 'ask', w, i, to: g }); }
+function viceAnswer(yes) { const A = VICE.ask; if (!A) return; VICE.ask = null; viceCard(); const i = Math.random() * 2 | 0, k = A.w === 'beer' ? 'b' : 's'; if (!viceSeatOf(A.from) || carSeat !== 'passenger') return;
+  if (!yes) { const j = viceSeatOf(A.from) === 'driver' ? i : 1; viceSay(playerName, 'no', j); viceSend({ k: 'no', to: A.from, i: j }); return; }
+  if ((A.w === 'beer' ? VICE.beer : VICE.smoke) < 1) { viceSay(playerName, 'none', 0); viceSend({ k: 'no', to: A.from, i: 0, none: 1 }); return; }
+  viceSay(playerName, 'give_' + k, i); viceSend({ k: 'say', s: 'give_' + k, i }); viceGive(A.from, playerName, A.w, true); }
+// the moment it begins, on every machine
+function viceGive(to, from, w, tell) { if (viceBusy(to)) return; const seat = viceSeatOf(to); if (!seat) return; if (tell) { if (w === 'beer') VICE.beer--; else VICE.smoke--; VICE.n++; viceSend({ k: 'give', to, from, w, ...viceStock() }); }
+  VICE.acts.set(to, { w, t: 0, seat, from: from ? 'passenger' : null, by: from, sip: 0, hk: 0, gk: 0, puff: 3, done: {}, m: viceItem(w), p: new THREE.Vector3(), ax: new THREE.Vector3(0, 1, 0), g: new THREE.Vector3() }); if (to === playerName) VICE.mine = null; }
+function viceNet(m) { const who = String(m.name || '').slice(0, 40), beer = m.w === 'smoke' ? 'smoke' : 'beer', i = m.i === 1 || m.i === 2 ? m.i : 0; if (!who || who === playerName) return;
+  if (m.k === 'ask') { const k = 'ask_' + (beer === 'beer' ? 'b' : 's'); viceSay(who, k, i); if (m.to === playerName && inCar && carSeat === 'passenger') { VICE.ask = { from: who, w: beer, t: 0 }; viceCard(); } }
+  else if (m.k === 'no') { viceSay(who, m.none ? 'none' : 'no', i); if (m.to === playerName) VICE.mine = null; }
+  else if (m.k === 'say') { if (VICE_SAY[m.s]) viceSay(who, m.s, i); }
+  else if (m.k === 'give') { viceCount(m); const to = String(m.to || ''); viceGive(to, m.from ? String(m.from) : null, beer, false); }
+  else if (m.k === 'st') viceCount(m); }
+// the question on the screen of whoever is asked. Touch: tap the answer
+function viceCard() { let e = VICE.el; if (!VICE.ask) { if (e) e.style.display = 'none'; return; } if (!e) { e = VICE.el = document.createElement('div'); e.style.cssText = 'position:fixed;left:50%;bottom:27vh;transform:translateX(-50%);z-index:44;padding:12px 18px;background:rgba(8,7,6,.84);border-left:3px solid #b9822e;color:#ece4d0;font:500 clamp(17px,2.4vh,22px)/1.3 var(--sans);text-align:center'; document.body.appendChild(e); }
+  const tr = settings.lang === 'tr', A = VICE.ask, nm = viceName(A.from), key = id => { const a = KEY_ACTIONS.find(k => k[0] === id); return keyLabel((settings.keys || {})[id] || a[1]); }; e.innerHTML = ''; const h = document.createElement('div'); h.textContent = A.w === 'beer' ? (tr ? `${nm} bir bira istiyor` : `${nm} wants a beer`) : (tr ? `${nm} bir sigara istiyor` : `${nm} wants a cigarette`); e.appendChild(h);
+  const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:10px;justify-content:center;margin-top:8px'; [[1, tr ? 'Uzat' : 'Hand it over', 'yes'], [0, tr ? 'Olmaz' : 'No', 'no']].forEach(([y, t, id]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = IS_TOUCH ? t : `${key(id)}  ${t}`; b.style.cssText = 'min-height:44px;padding:6px 16px;background:rgba(236,228,208,.10);border:0;color:inherit;font:inherit;cursor:pointer'; b.addEventListener('click', ev => { ev.stopPropagation(); viceAnswer(!!y); }); r.appendChild(b); }); e.appendChild(r); e.style.display = 'block'; sfxClick(); }
+window.addEventListener('keydown', e => { if (!VICE.ask || e.repeat || !viceAble()) return; const c = keyRemap(e.code); if (c === 'KeyY' || c === 'KeyU') { e.stopImmediatePropagation(); viceAnswer(c === 'KeyY'); } }, true);
+// a phone has no G and no C: two words at the edge of the screen while you sit in the car
+function viceTouch() { if (!IS_TOUCH) return; const on = viceAble() && !VICE.ask; if (!VICE.tb) { if (!on) return; const d = VICE.tb = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:43;display:flex;gap:8px'; [['beer', 'Beer', 'Bira'], ['smoke', 'Smoke', 'Sigara']].forEach(([w, en, tr]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.en = en; b.dataset.tr = tr; b.style.cssText = 'min-width:64px;min-height:44px;padding:0 12px;background:rgba(0,0,0,.42);border:0;color:#e8e0cc;font:500 16px/1 var(--sans)'; b.addEventListener('click', ev => { ev.stopPropagation(); viceAsk(w); }); d.appendChild(b); }); document.body.appendChild(d); } const v = on ? 'flex' : 'none'; if (VICE.tb.style.display !== v || VICE.tbL !== settings.lang) { VICE.tbL = settings.lang; VICE.tb.style.display = v; [...VICE.tb.children].forEach(b => { b.textContent = settings.lang === 'tr' ? b.dataset.tr : b.dataset.en; }); } }
+
+/* ---------- the things themselves ---------- */
+const VMAT = {};
+function viceMats() { if (VMAT.glass) return VMAT; const std = o => { const m = new THREE.MeshStandardMaterial(o); cabinLit(m, 1); return m; };
+  VMAT.glass = std({ color: 0x3b1b07, roughness: 0.12, metalness: 0.1 }); VMAT.paper = std({ roughness: 0.75, map: canvasTex(256, (g, S) => { g.fillStyle = '#e2d6b4'; g.fillRect(0, 0, S, S); for (const x of [0, S / 2]) { g.fillStyle = '#7c1d14'; g.fillRect(x + 10, S * 0.13, S / 2 - 20, S * 0.13); g.fillRect(x + 10, S * 0.78, S / 2 - 20, S * 0.05); g.fillStyle = '#e8dcb8'; g.font = `700 ${S * 0.085}px Georgia, serif`; g.textAlign = 'center'; g.fillText('LAKE AUBIN', x + S / 4, S * 0.225); g.fillStyle = '#23303c'; g.font = `700 ${S * 0.15}px Georgia, serif`; g.fillText('LAGER', x + S / 4, S * 0.48); g.beginPath(); g.moveTo(x + S * 0.08, S * 0.66); for (let i = 0; i <= 12; i++) g.lineTo(x + S * (0.08 + i * 0.0285), S * (0.66 + 0.018 * Math.sin(i * 1.9))); g.lineTo(x + S * 0.42, S * 0.72); g.lineTo(x + S * 0.08, S * 0.72); g.fill(); g.font = `${S * 0.045}px Georgia, serif`; g.fillText('brewed in Verity since 1901', x + S / 4, S * 0.57); } }) });
+  VMAT.gold = std({ color: 0xb08a3a, roughness: 0.4, metalness: 0.7 }); VMAT.white = std({ color: 0xe6e2d8, roughness: 0.9 }); VMAT.cork = std({ color: 0xb8803e, roughness: 0.95 }); VMAT.ember = new THREE.MeshStandardMaterial({ color: 0x2a1a14, emissive: 0xff5a1c, emissiveIntensity: 1.6, roughness: 1 }); return VMAT; }
+const _lt = (P, n = 20) => new THREE.LatheGeometry(P.map(p => new THREE.Vector2(p[0], p[1])), n);
+// its own middle is where the hand holds it; +Y goes to the neck, or to the ember
+function viceItem(w) { const M = viceMats(), g = new THREE.Group(), add = (geo, m, y = 0) => { const q = new THREE.Mesh(geo, m); q.position.y = y; g.add(q); return q; };
+  if (w === 'beer') { add(_lt([[0, -0.072], [0.026, -0.072], [0.0305, -0.066], [0.0305, 0.048], [0.027, 0.070], [0.0165, 0.094], [0.0135, 0.112], [0.0128, 0.140], [0.0148, 0.143], [0.0148, 0.153], [0.0118, 0.156], [0.0, 0.150]]), M.glass); add(new THREE.CylinderGeometry(0.0309, 0.0309, 0.062, 24, 1, true), M.paper, -0.012); add(new THREE.CylinderGeometry(0.0141, 0.0148, 0.026, 16, 1, true), M.gold, 0.124); }
+  else { add(new THREE.CylinderGeometry(0.0039, 0.0039, 0.056, 10), M.white, 0.022); add(new THREE.CylinderGeometry(0.0040, 0.0040, 0.025, 10), M.cork, -0.0185); g.userData.ember = add(new THREE.SphereGeometry(0.0041, 8, 6), M.ember.clone(), 0.051); g.userData.ember.visible = false; }
+  g.visible = false; g.traverse(o => { o.castShadow = o.receiveShadow = false; }); bodyRoot.add(g); return g; }
+const _flameT = () => VMAT.fl || (VMAT.fl = canvasTex(64, (g, S) => { g.clearRect(0, 0, S, S); const q = g.createRadialGradient(S / 2, S * 0.62, 1, S / 2, S * 0.55, S * 0.44); q.addColorStop(0, 'rgba(255,244,200,1)'); q.addColorStop(0.35, 'rgba(255,176,60,.85)'); q.addColorStop(1, 'rgba(255,90,10,0)'); g.fillStyle = q; g.fillRect(0, 0, S, S); }, false));
+function viceFlame(p, on) { let f = VICE.flame; if (!f) { if (!on) return; f = VICE.flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: _flameT(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.scale.set(0.016, 0.034, 1); bodyRoot.add(f); } f.visible = on; if (on) { f.position.copy(p); f.scale.set(0.015 + Math.random() * 0.003, 0.030 + Math.random() * 0.008, 1); } }
+function vicePuff(p, big) { if (WEAK && VICE.puffs.filter(q => q.life > 0).length > 4) return; const T = VMAT.sm || (VMAT.sm = canvasTex(128, (g, S) => { g.clearRect(0, 0, S, S); const r = mulberry32(9); for (let i = 0; i < 26; i++) { const x = S * (0.5 + (r() - 0.5) * 0.5), y = S * (0.5 + (r() - 0.5) * 0.5), R = S * (0.10 + r() * 0.17), q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, 'rgba(210,214,220,.20)'); q.addColorStop(1, 'rgba(210,214,220,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, R * 2, R * 2); } }, false));
+  let q = VICE.puffs.find(a => a.life <= 0); if (!q) { if (VICE.puffs.length >= 16) return; q = { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: T, transparent: true, depthWrite: false, opacity: 0, color: 0x59606a })), v: new THREE.Vector3(), life: 0, T: 1, a: 0, z: 0 }; bodyRoot.add(q.s); VICE.puffs.push(q); }
+  q.T = q.life = big ? 3.2 : 1.6; q.a = big ? 0.42 : 0.16; q.z = big ? 0.10 : 0.018; q.s.position.copy(p); q.s.material.rotation = Math.random() * 6; q.v.set((Math.random() - 0.5) * 0.05, big ? 0.03 : 0.10, big ? 0.34 : 0.02); q.s.visible = true; }
+
+/* ---------- the whole thing, second by second. All places in the car's own space (+X the driver's left, +Z forward) ---------- */
+const _vE = new THREE.Vector3(), _vM = new THREE.Vector3(), _vA = new THREE.Vector3(), _vB = new THREE.Vector3(), _vC = new THREE.Vector3(), _vQ = new THREE.Quaternion(), _vY = new THREE.Vector3(0, 1, 0), _vS = new THREE.Vector3();
+const veas = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+const VAX = { up: new THREE.Vector3(0, 1, 0), drink: new THREE.Vector3(0, -0.36, -0.93).normalize(), carry: new THREE.Vector3(0, 0.94, -0.34).normalize(), cig: new THREE.Vector3(-0.10, -0.12, 0.98).normalize(), offer: new THREE.Vector3(0.1, 0.97, 0.22).normalize() };
+function viceEye(who, seat, out) { const s = viceBody(who), F = seatFit(s, seat[0] === 'r'); return out.set(SEAT[seat].x, SEAT[seat].y + F.ey, SEAT[seat].z + F.ez); }
+const vicePath = (out, P, t) => { for (let i = 0; i < P.length - 1; i++) if (t < P[i + 1][0] || i === P.length - 2) return out.copy(P[i][1]).lerp(P[i + 1][1], veas(P[i][0], P[i + 1][0], t)); return out; };
+function viceStep(name, A, dt) { const beer = A.w === 'beer', t0 = A.t; A.t += dt; const t = A.t, m = A.m, hit = x => t0 < x && t >= x, E = viceEye(name, A.seat, _vE), P = SEAT.passenger, mouth = _vM.set(E.x, E.y - 0.088, E.z + 0.105), rear = A.seat[0] === 'r', side = A.seat === 'driver' ? -1 : -Math.sign(E.x) || 1;
+  const under = _vA.set(P.x + 0.10, P.y - 0.79, P.z + 0.34); if (rear) under.set(P.x + 0.06, P.y - 0.78, P.z - 0.30); const meet = _vB.set((E.x + P.x) / 2 + (rear ? 0 : 0.05), E.y - (rear ? 0.24 : 0.36), rear ? -0.52 : E.z + 0.36), knee = _vC.set(E.x + (A.seat === 'driver' ? -0.015 : 0.02), E.y - 0.575, E.z + (rear ? 0.24 : 0.235));
+  const wm = p => _vS.copy(p).applyMatrix4(bodyRoot.matrixWorld).clone(), lit = !beer && A.from, T = A.from ? (lit ? 3.55 : 2.60) : (beer ? 1.95 : 1.95);   // T: it is in his hand
+  A.gk = 0; A.hk = 0; let show = true;
+  if (t < T) { // on its way
+    if (A.from) { const O = viceIn('passenger'); if (!O || O !== A.by) { A.t = 999; } const GM = SEAT.passenger, lap = new THREE.Vector3(GM.x + 0.10, GM.y - 0.50, GM.z + 0.30), mineG = A.by === playerName && carCockpit, lips = new THREE.Vector3(GM.x + 0.02, GM.y - (mineG ? 0.15 : 0.10), GM.z + (mineG ? 0.24 : 0.13));   // (out of your own eyes: a little further off, or your arm is all you see)
+      vicePath(A.g, lit ? [[0, lap], [0.95, under], [1.35, under], [2.05, lips], [2.75, lips], [3.25, meet], [9, meet]] : [[0, lap], [0.95, under], [1.35, under], [2.05, meet], [9, meet]], t); A.gk = veas(0.05, 0.4, t); A.p.copy(A.g); show = t > 1.2; A.ax.copy(beer ? VAX.offer : t > 1.5 && t < 2.8 ? VAX.cig : VAX.offer); A.hk = veas(T - 0.62, T - 0.05, t); A.bend = veas(0.1, 0.9, t) * (1 - veas(1.3, 1.95, t)); A.glance = veas(T - 0.9, T - 0.4, t);
+      if (hit(0.55)) playS('fabric', { pos: wm(under), gain: 0.5 }); if (hit(1.15)) playS(beer ? 'v_slosh' : 'paper', { pos: wm(under), gain: beer ? 0.8 : 0.25, bus: 'sfx' }); if (beer && hit(1.72)) { playS('v_cap', { pos: wm(A.p), gain: 0.9 }); }
+      if (lit) { if (hit(2.02)) playS('v_light', { pos: wm(lips), gain: 0.8 }); const on = t > 2.2 && t < 2.72; if (on) { viceFlame(_vS.set(lips.x - 0.005, lips.y + 0.004, lips.z + 0.068), true); A.fl = 1; domeLevel = Math.max(domeLevel, 0.25); } else if (A.fl) { A.fl = 0; viceFlame(null, false); } if (hit(2.45)) { playS('v_draw', { pos: wm(lips), gain: 0.7 }); } if (hit(2.95)) vicePuff(lips, true); if (t > 2.4) A.lit = 1; } }
+    else { const from = new THREE.Vector3(E.x + side * 0.12, E.y - 0.42, E.z + 0.32); vicePath(A.p, [[0, from], [0.85, under], [1.25, under], [T, beer ? knee : _vS.set(E.x + side * 0.10, E.y - 0.28, E.z + 0.30).clone()], [9, knee]], t); show = t > 1.15; A.hk = veas(0, 0.35, t); A.ax.copy(beer ? VAX.up : VAX.offer); A.bend = 0.62 * veas(0.1, 0.8, t) * (1 - veas(1.2, 1.8, t)); if (hit(0.6)) playS('fabric', { pos: wm(under), gain: 0.5 }); if (hit(1.12)) playS(beer ? 'v_slosh' : 'paper', { pos: wm(under), gain: beer ? 0.8 : 0.25 }); if (beer && hit(1.86)) playS('v_cap', { pos: wm(A.p), gain: 0.9 }); }
+    if (t >= T - 0.02) A.p0 = A.p.clone(); }
+  else if (beer) { const u = t - T, R = A.p0 || meet; A.bend = 0; if (A.r === undefined) { A.r = 0; A.st = 'lift'; A.f = R.clone(); A.fa = A.ax.clone(); A.hk = 1; playS('v_slosh', { pos: wm(A.p), gain: 0.5 }); } A.r += dt; void u;
+    const grip = _vS.copy(mouth).addScaledVector(VAX.drink, -0.166).clone();
+    if (A.st === 'lift') { const k = veas(0, 0.75, A.r); A.p.copy(A.f).lerp(grip, k); A.p.z += 0.05 * Math.sin(Math.PI * k); A.ax.copy(A.fa).lerp(VAX.drink, veas(0.25, 0.8, A.r)).normalize(); A.hk = 1; if (A.r > 0.8) { A.st = 'drink'; A.r = 0; playS('v_gulp', { take: A.sip % 4, pos: name === playerName ? null : wm(mouth), gain: name === playerName ? 0.75 : 0.9 }); } }
+    else if (A.st === 'drink') { A.p.copy(grip); const k = Math.min(1, A.r / 1.45); A.p.y += 0.012 * k + 0.0018 * Math.sin(A.r * 14); A.ax.copy(VAX.drink); A.ax.y -= 0.18 * k + A.sip * 0.06; A.ax.normalize(); A.p.copy(mouth).addScaledVector(A.ax, -0.166); A.hk = 1; A.tip = veas(0, 0.3, A.r) * (1 - veas(1.25, 1.5, A.r)); if (A.r > 1.5) { A.st = 'down'; A.r = 0; A.sip++; if (name === playerName) { VICE.lv = Math.min(1.3, VICE.lv + 0.068); } if (A.sip >= VSIP) { A.st = 'toss'; } A.f = A.p.clone(); A.fa = A.ax.clone(); } }
+    else if (A.st === 'down') { const k = veas(0, 0.85, A.r); A.p.copy(A.f).lerp(knee, k); A.p.z += 0.07 * Math.sin(Math.PI * k); A.ax.copy(A.fa).lerp(VAX.up, veas(0.05, 0.7, A.r)).normalize(); A.hk = 1; if (A.r > 0.95) { A.st = 'rest'; A.r = 0; A.wait = 3.4 + (A.sip * 1.7) % 2.6; playS('v_slosh', { pos: wm(knee), gain: 0.35 }); } }
+    else if (A.st === 'rest') { A.p.copy(knee); A.ax.copy(VAX.up); A.ax.x = -0.10 * (car.latA || 0) / 8; A.ax.normalize(); A.hk = 1 - veas(0.05, 0.42, A.r); if (A.r > A.wait - 0.42) A.hk = veas(A.wait - 0.42, A.wait, A.r); if (A.r > A.wait) { A.st = 'lift'; A.r = 0; A.f = A.p.clone(); A.fa = A.ax.clone(); } }
+    else { const end = new THREE.Vector3(E.x + side * 0.30, E.y - 0.72, E.z + (rear ? 0.10 : 0.02)), k = veas(0, 0.9, A.r); A.p.copy(A.f).lerp(end, k); A.p.z += 0.09 * Math.sin(Math.PI * k); A.ax.copy(A.fa).lerp(VAX.up, k).normalize(); A.hk = 1 - veas(0.95, 1.4, A.r); if (A.r > 0.92) { show = false; if (!A.done.drop) { A.done.drop = 1; playS('glasstap', { pos: wm(end), gain: 0.7, rate: 0.8 }); } } if (A.r > 1.45) A.t = 999; } }
+  else { const u = t - T, R = A.p0 || meet, lip = _vS.set(mouth.x + 0.012, mouth.y + 0.004, mouth.z + 0.012).clone(); A.bend = 0; if (u < 1.35) { if (!A.from && !A.lit) { /* his own lighter */ } const k = veas(0, 0.75, u); A.p.copy(R).lerp(lip, k); A.ax.copy(VAX.offer).lerp(VAX.cig, k).normalize(); A.hk = 1 - veas(0.95, 1.35, u); }
+    else { A.p.copy(lip); A.ax.copy(VAX.cig); A.ax.y += 0.05 * Math.sin(nowSec * 1.7); A.ax.normalize(); }
+    if (!A.lit) { const L = 1.7; if (u > L - 0.45) A.hk = Math.max(A.hk, veas(L - 0.45, L, u) * (1 - veas(L + 1.0, L + 1.5, u))); if (u > L - 0.45 && u < L + 1.5) A.free = _vS.set(lip.x + side * 0.015, lip.y - 0.045, lip.z + 0.085).clone(); else A.free = null; if (t0 - T < L && u >= L) playS('v_light', { pos: name === playerName ? null : wm(lip), gain: 0.75 }); const on = u > L + 0.18 && u < L + 0.85; if (on) { viceFlame(_vS.set(lip.x, lip.y + 0.004, lip.z + 0.066), true); A.fl = 1; domeLevel = Math.max(domeLevel, 0.25); } else if (A.fl) { A.fl = 0; viceFlame(null, false); } if (u > L + 0.8) { A.lit = 1; playS('v_draw', { pos: name === playerName ? null : wm(lip), gain: 0.7 }); } } else if (u > 3.4) A.free = null;
+    if (A.lit) { A.puff -= dt; if (A.puff < 1.3 && !A.dr) { A.dr = 1; playS('v_draw', { pos: name === playerName ? null : wm(lip), gain: 0.55 }); } if (A.puff <= 0) { A.puff = 6.5 + (A.sip++ * 2.3) % 4; A.dr = 0; const s = viceBody(name), g = (name === playerName ? LOOK.g : s && s.armLook ? s.armLook.g : 'm') === 'f' ? 'f' : 'm'; playS(g + 'B1', { take: 5 + A.sip % 5, pos: name === playerName ? null : wm(mouth), gain: 0.5 }); _vS.copy(mouth); vicePuff(_vS, true); _vS.z += 0.05; vicePuff(_vS, true); } }
+    if (u > VSMOKE) { const k = u - VSMOKE; A.hk = veas(0, 0.4, k) * (1 - veas(1.3, 1.7, k)); const w = _vS.set(E.x + Math.sign(E.x) * 0.26, E.y - 0.16, E.z + 0.30); if (k > 0.4) A.p.lerp(w, veas(0.4, 1.0, k)); if (k > 1.0) show = false; if (k > 1.7) A.t = 999; } }
+  if (m.userData.ember) { const e = m.userData.ember; e.visible = !!A.lit; if (A.lit) { e.material.emissiveIntensity = A.dr ? 5 : 1.1 + 0.4 * Math.sin(nowSec * 3.1); if (show && (A.tr = (A.tr || 0) - dt) <= 0) { A.tr = 0.55; vicePuff(_vS.copy(A.p).addScaledVector(A.ax, 0.052), false); } } }
+  m.visible = show; m.position.copy(A.p); m.quaternion.copy(_vQ.setFromUnitVectors(_vY, A.ax)); }
+
+/* ---------- the driver's right hand: from the rim to it and back (the same as the hand on the gear lever, 06m_shift.js) ---------- */
+const viceAt = seat => { for (const A of VICE.acts.values()) if (A.seat === seat) return A; return null; };
+const _vX = new THREE.Vector3(), _vYY = new THREE.Vector3(), _vZ = new THREE.Vector3(), _vW = new THREE.Vector3(), _vG = new THREE.Vector3();
+// the elbow: hanging down beside the ribs when he drinks, further out when he reaches across
+function viceElbow(sh, w, up) { _fpU.copy(sh).sub(w); let d = _fpU.length(); _fpU.divideScalar(d); d = Math.max(Math.abs(ARM_F - ARM_U) + 0.02, Math.min(ARM_F + ARM_U - 0.004, d)); const along = (ARM_F * ARM_F - ARM_U * ARM_U + d * d) / (2 * d), hgt = Math.sqrt(Math.max(0, ARM_F * ARM_F - along * along)); _fpP.set(-0.55 + 0.27 * up, -0.55 - 0.42 * up, -0.25 + 0.15 * up).transformDirection(_whInv); _fpP.addScaledVector(_fpU, -_fpP.dot(_fpU)).normalize(); _whE.copy(w).addScaledVector(_fpU, along).addScaledVector(_fpP, hgt); }
+function viceHand(sh) { const A = VICE.acts.size && viceAt('driver'); if (!A || A.hk <= 0.001) return 0; const k = A.hk, e = k * k * (3 - 2 * k), r = A.w === 'beer' && !A.free ? 0.0305 : 0.006; _vG.copy(A.free || A.p).applyMatrix4(_whInv); _vX.copy(A.w === 'beer' ? A.ax : VAX.offer).negate().transformDirection(_whInv); const up = veas(SEAT.driver.y - 0.40, SEAT.driver.y - 0.12, (A.free || A.p).y);
+  _whE.copy(sh).add(_vG).multiplyScalar(0.5); _whE.y -= 0.12; for (let i = 0; i < 3; i++) { _vYY.copy(_whE).sub(_vG); _vYY.addScaledVector(_vX, -_vYY.dot(_vX)).normalize(); _vZ.crossVectors(_vX, _vYY).normalize(); _vW.copy(_vG).addScaledVector(_vYY, 0.083).addScaledVector(_vZ, -(0.0118 + r)); if (i < 2) viceElbow(sh, _vW, up); }
+  _sM.makeBasis(_whB, _whY, _whZ); _sQ.setFromRotationMatrix(_sM); _sM.makeBasis(_vX, _vYY, _vZ); _sQ2.setFromRotationMatrix(_sM); _sQ.slerp(_sQ2, e); const arc = Math.sin(Math.PI * e); _whW.lerp(_vW, e); _whW.addScaledVector(_vS.set(-0.02, 0.01, -0.05).transformDirection(_whInv), arc * 0.05);
+  _whB.set(1, 0, 0).applyQuaternion(_sQ); _whY.set(0, 1, 0).applyQuaternion(_sQ); _whZ.set(0, 0, 1).applyQuaternion(_sQ); viceElbow(sh, _whW, up); return e; }
+function viceFingers(H, e, rim) { const A = viceAt('driver'), G = gripPose(A && A.w === 'beer' ? 0.0305 : 0.0075); if (e < 0.5) H.pose(rim, HAND_Q.relax, THREE.MathUtils.smoothstep(e, 0.02, 0.4)); else H.pose(HAND_Q.relax, G, THREE.MathUtils.smoothstep(e, 0.62, 0.99)); }
+/* ---------- everybody else's arms, and everybody's back and head ---------- */
+const _vR = new THREE.Vector3(), _vPole = { x: 0.5, y: -1, z: 0.15 };
+function viceLife(s, seat) { if (!VICE.acts.size || !s.spine) return; for (const [n, A] of VICE.acts) { const giver = A.from === seat && viceBody(A.by) === s, drinker = A.seat === seat && viceBody(n) === s; if (!giver && !drinker) continue; const self = drinker && !A.from;
+    if ((giver || self) && A.bend > 0) { s.spine.rotation.x += 0.52 * A.bend * (giver ? 1 : 0.7); if (giver) s.spine.rotation.z += 0.10 * A.bend; else if (seat === 'driver') s.spine.rotation.z -= 0.16 * A.bend; if (s.headG) s.headG.rotation.x -= 0.25 * A.bend * (giver ? 1 : 0.2); }
+    if (giver && A.glance > 0 && s.headG && A.gk > 0) s.headG.rotation.y += 0.55 * A.glance; if (drinker && A.tip && s.headG) s.headG.rotation.x += 0.22 * A.tip;
+    if (seat === 'driver') continue;   // (his hands are the ones on the wheel)
+    bodyRoot.updateWorldMatrix(true, false); const w = giver ? A.gk : A.hk; if (w <= 0.001) continue; const sd = giver ? -1 : 1, P = _vR.copy(giver ? A.g : A.free || A.p); P.y -= 0.012; P.applyMatrix4(bodyRoot.matrixWorld); reachIK(s, sd, P, w, _vPole); setHands(s, sd < 0 ? 0.85 : 0.2, sd > 0 ? 0.85 : 0.2); } }
+
+/* ---------- what it does to you ---------- */
+function viceDrive(i) { const k = VICE.k, D = VICE.d, dt = Math.max(0, Math.min(0.1, nowSec - D.t)); D.t = nowSec; if (k < 0.08 || carSeat !== 'driver') { D.st = i.steerIn; D.g = i.gas; D.b = i.brake; return i; } const a = Math.min(1, (k - 0.08) / 0.92), v = Math.abs(car.speed), run = veas(2.5, 11, v), nod = VICE.lid > 0.7;
+  D.st += ((nod ? 0 : i.steerIn * (1 + 0.45 * a)) - D.st) * (1 - Math.exp(-dt / (0.05 + 0.40 * a)));
+  const w = (Math.sin(nowSec * 0.53) + 0.6 * Math.sin(nowSec * 1.27 + 1.3) + 0.35 * Math.sin(nowSec * 2.9 + 0.4)) / 1.95; D.n -= dt * run; if (D.n < 0) { D.n = (11 - 7.6 * a) * (0.6 + Math.random() * 0.8); D.l = (Math.random() < 0.5 ? -1 : 1) * (0.3 + 0.55 * a); D.lT = D.lt = 0.4 + 0.55 * a; } D.lt = Math.max(0, D.lt - dt); const pull = D.lt > 0 ? D.l * Math.sin(Math.PI * D.lt / D.lT) : 0;
+  D.g += (i.gas - D.g) * (1 - Math.exp(-dt / (i.gas > D.g ? 0.09 + 0.1 * a : 0.06 + 0.8 * a))); if (i.gas === 0 && D.g < 0.03) D.g = 0; D.b += (i.brake - D.b) * (1 - Math.exp(-dt / (0.03 + 0.34 * a))); if (i.brake === 0 && D.b < 0.03) D.b = 0;
+  const gas = i.brake > 0 ? 0 : Math.max(0, Math.min(1, D.g * (1 + 0.5 * a * Math.max(0, Math.sin(nowSec * 0.41)))));
+  return { ...i, steerIn: Math.max(-1, Math.min(1, D.st + run * (0.55 * a * w + pull * a))), gas, full: i.full || gas > 0.9, brake: D.b, cruise: gas > 0 && gas < 1 }; }
+// the head is heavy: the horizon rolls, slowly, and never quite where you left it
+function viceView(dt) { const k = VICE.k * (settings.calm ? 0.45 : 1); if (k > 0.05 && !cutsceneActive) { const t = nowSec, s = (settings.shake ?? 1) * 0.5 + 0.5; camera.rotateZ((Math.sin(t * 0.83) * 0.055 + Math.sin(t * 1.9 + 1) * 0.014) * k * s); camera.rotateX((Math.sin(t * 0.67 + 2) * 0.020 + Math.sin(t * 1.43) * 0.007) * k * s); camera.rotateY(Math.sin(t * 0.51 + 0.7) * 0.030 * k * s); }
+  // the eyes
+  if (VICE.k > 0.55 && !cutsceneActive && !isDead && gameStarted) { VICE.lidT -= dt; if (VICE.lidT <= 0 && !VICE.lidOn) { VICE.lidOn = VICE.k > 0.92 ? 1.9 : 0.9; VICE.lidS = 0; } } if (VICE.lidOn) { VICE.lidS += dt; const T = VICE.lidOn, u = VICE.lidS / T; VICE.lid = veas(0, 0.38, u) * (1 - veas(0.72, 1, u)) * (T > 1 ? 1 : 0.82); if (u >= 1) { VICE.lidOn = 0; VICE.lid = 0; VICE.lidT = (VICE.k > 0.92 ? 9 : 14) * (0.7 + Math.random() * 0.8); } }
+  const L = VICE.lid; if (L > 0.002 || VICE.lidEl && VICE.lidEl[0].dataset.h !== '0') { if (!VICE.lidEl) VICE.lidEl = [0, 1].map(i => { const e = document.createElement('div'); e.style.cssText = `position:fixed;left:-10vw;right:-10vw;height:62vh;z-index:39;pointer-events:none;background:#020101;box-shadow:0 0 60px 40px #020101;border-radius:${i ? '50% 50% 0 0/16% 16% 0 0' : '0 0 50% 50%/0 0 16% 16%'};${i ? 'bottom' : 'top'}:0;transform:translateY(${i ? '' : '-'}140%)`; e.dataset.h = '0'; document.body.appendChild(e); return e; }); VICE.lidEl.forEach((e, i) => { const y = 122 - 104 * L; e.dataset.h = L > 0.002 ? '1' : '0'; e.style.display = L > 0.002 ? 'block' : 'none'; e.style.transform = `translateY(${i ? '' : '-'}${y.toFixed(1)}%)`; }); } }
+// on foot: the ground will not hold still either
+function viceWalk(dt) { const k = VICE.k; if (k < 0.12 || inCar || cutsceneActive || isDead) return; const go = keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || joy.active; if (go) yaw += (Math.sin(nowSec * 0.9) * 0.55 + Math.sin(nowSec * 2.1 + 1) * 0.3) * k * dt; }
+
+/* ---------- where more of it lies ---------- */
+const VSTUFF = []; const VST_BACK = 420;
+{ const box = canvasTex(128, (g, S) => { g.fillStyle = '#7c1d14'; g.fillRect(0, 0, S, S); g.fillStyle = '#e2d6b4'; g.fillRect(0, S * 0.30, S, S * 0.36); g.fillStyle = '#23303c'; g.font = `700 ${S * 0.17}px Georgia, serif`; g.textAlign = 'center'; g.fillText('LAGER', S / 2, S * 0.54); }), pk = canvasTex(128, (g, S) => { g.fillStyle = '#d9d2bf'; g.fillRect(0, 0, S, S); g.fillStyle = '#1f3a2c'; g.fillRect(0, 0, S, S * 0.4); g.font = `700 ${S * 0.2}px Georgia, serif`; g.textAlign = 'center'; g.fillText('MERCY', S / 2, S * 0.68); g.fillStyle = '#d9d2bf'; g.font = `${S * 0.1}px Georgia, serif`; g.fillText('filter', S / 2, S * 0.26); });
+  const mb = new THREE.MeshStandardMaterial({ map: box, roughness: 0.85 }), mp = new THREE.MeshStandardMaterial({ map: pk, roughness: 0.8 }), gb = new THREE.BoxGeometry(0.20, 0.14, 0.135), gp = new THREE.BoxGeometry(0.057, 0.088, 0.023), gl = new THREE.MeshStandardMaterial({ color: 0x3b1b07, roughness: 0.15 }), nk = _lt([[0.027, 0], [0.0165, 0.024], [0.0135, 0.042], [0.0148, 0.082], [0, 0.084]], 12);
+  const put = (w, x, y, z, ry = 0) => { const g = new THREE.Group(); if (w === 'beer') { const b = new THREE.Mesh(gb, mb); b.position.y = 0.07; g.add(b); const N = new THREE.InstancedMesh(nk, gl, 6), M4 = new THREE.Matrix4(); for (let i = 0; i < 6; i++) N.setMatrixAt(i, M4.makeTranslation(-0.066 + (i % 3) * 0.066, 0.125, i < 3 ? -0.033 : 0.033)); g.add(N); } else [[0, 0], [0.066, 0.02]].forEach(([a, r], i) => { const p = new THREE.Mesh(gp, mp); p.position.set(a, i ? 0.0115 : 0.0115, r * 0.5); p.rotation.set(-Math.PI / 2, 0, r * 14); g.add(p); }); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); VSTUFF.push({ w, g, x, y, z, t: 0 }); };
+  cottageCenters.forEach(([x, z, base], i) => put(i % 2 ? 'smoke' : 'beer', x + 1.72, base + 0.505, z + 1.24, 0.5 + i));
+  put('beer', HALT38.x0 + 5.2, HALT38.t + 0.47, HALT38.z1 - 0.4, 0.2); put('smoke', WEIR38.book.x, WEIR38.book.y, WEIR38.z + 0.55, 0.4); put('smoke', TENT38.note.x + 0.24, TENT38.note.y - 0.005, TENT38.note.z - 0.08, 1.1); put('beer', TENT38.x + 1.5, groundY(TENT38.x + 1.5, TENT38.z + 1.0), TENT38.z + 1.0, 0.6); put('beer', VIEW38.note.x + 0.04, VIEW38.note.y + 0.005, VIEW38.note.z - 0.1, 0.3); }
+const _vD = new THREE.Vector3();
+function viceDoor() { carGroup.updateWorldMatrix(true, false); return _vD.set(-CAR_HALF_W - 0.35, 1, SEAT.passenger.z + 0.2).applyMatrix4(carGroup.matrixWorld); }
+function viceInteractable(p) { if (inCar || isDead) return null; if (VICE.bag.beer + VICE.bag.smoke > 0) { const d = viceDoor(); if (Math.hypot(d.x - p.x, d.z - p.z) < 1.15) return { label: 'Put it under the seat', use: viceStash }; }
+  for (const S of VSTUFF) if (S.g.visible && Math.abs(S.x - p.x) < 1.6 && Math.hypot(S.x - p.x, S.z - p.z) < 1.35 && Math.abs(S.y - p.y - 0.4) < 1.6) return { label: S.w === 'beer' ? 'Take the beer' : 'Take the cigarettes', use: () => { S.g.visible = false; S.t = nowSec + VST_BACK; sfxPickup(); if (S.w === 'beer') playS('v_slosh', { gain: 0.6 }); VICE.bag[S.w] += S.w === 'beer' ? 6 : 8; subtitle(S.w === 'beer' ? P2('Six bottles. They go under the passenger seat of the car.', 'Altı şişe. Yerleri arabada, yolcu koltuğunun altı.') : P2('Cigarettes. They go under the passenger seat of the car.', 'Sigara. Yeri arabada, yolcu koltuğunun altı.'), 4); } }; return null; }
+function viceStash() { const B = VICE.bag; if (B.beer + B.smoke < 1) return; VICE.beer = Math.min(99, VICE.beer + B.beer); VICE.smoke = Math.min(99, VICE.smoke + B.smoke); if (B.beer) playS('v_slosh', { gain: 0.8 }); else playS('paper', { gain: 0.4 }); B.beer = B.smoke = 0; VICE.n++; viceSend({ k: 'st', ...viceStock() }); subtitle(P2(`Under the seat: ${VICE.beer} beers, ${VICE.smoke} cigarettes.`, `Koltuğun altında: ${VICE.beer} bira, ${VICE.smoke} sigara.`), 4); }
+function viceClear(all) { VICE.acts.forEach(A => bodyRoot.remove(A.m)); VICE.acts.clear(); VICE.ask = VICE.mine = null; viceCard(); viceFlame(null, false); if (all) { VICE.lv = VICE.k = 0; VICE.lid = VICE.lidOn = 0; VICE.beer = 2; VICE.smoke = 4; VICE.n = 0; VICE.bag.beer = VICE.bag.smoke = 0; VSTUFF.forEach(S => { S.g.visible = true; }); } }
+function updateVice(dt) { const V = VICE; if (filmRuns() || isDead) { if (V.acts.size || V.ask || V.mine) viceClear(); }
+  if (V.acts.size) { bodyRoot.updateWorldMatrix(true, false); for (const [n, A] of V.acts) { if (viceSeatOf(n) !== A.seat) A.t = 999; else try { viceStep(n, A, dt); } catch (e) { A.t = 999; reportGameError('vice', e); } if (A.t >= 999) { if (A.fl) viceFlame(null, false); bodyRoot.remove(A.m); V.acts.delete(n); } } }
+  if (V.ask && ((V.ask.t += dt) > 10 || !viceSeatOf(V.ask.from) || !inCar || carSeat !== 'passenger')) { V.ask = null; viceCard(); } if (V.mine && ((V.mine.t += dt) > 11 || !inCar)) { if (inCar && V.mine.t > 11) subtitle(P2('[No answer.]', '[Cevap yok.]'), 2.5); V.mine = null; }
+  V.puffs.forEach(q => { if (q.life <= 0) return; q.life -= dt; const u = 1 - q.life / q.T; q.v.multiplyScalar(Math.exp(-dt * 1.6)); q.v.y += 0.02 * dt; q.s.position.addScaledVector(q.v, dt); const z = q.z * (1 + u * 3.2); q.s.scale.set(z, z, 1); q.s.material.opacity = q.a * Math.min(1, u * 8) * (1 - u) ** 1.5; if (q.life <= 0) q.s.visible = false; });
+  V.lv = Math.max(0, V.lv - dt * 0.0022); V.k += (Math.min(1, V.lv) - V.k) * Math.min(1, dt * 0.35); if (V.k < 0.004 && V.lv === 0) V.k = 0; viceWalk(dt); viceTouch();
+  if (V.k > 0.5 && inCar && carSeat === 'driver' && !cutsceneActive && nowSec - V.line > 38 && !(typeof inkBusy === 'function' && inkBusy())) { V.line = nowSec + Math.random() * 25; const i = Math.random() * 3 | 0; viceSay(playerName, 'drunk', i); viceSend({ k: 'say', s: 'drunk', i }); }
+  if (inCar && carSeat && !cutsceneActive) { if (V.bag.beer + V.bag.smoke > 0) viceStash(); if (!settings.viceTold && !IS_TOUCH && !noteOpen && !(typeof inkBusy === 'function' && inkBusy()) && storyChapter > 0 && (V.told += dt) > 40) { settings.viceTold = 1; saveSettings(); subtitle(P2('There is something under the passenger seat. G: beer · C: cigarette', 'Yolcu koltuğunun altında bir şeyler var. G: bira · C: sigara'), 5.5); } }
+  if ((V.away -= dt) <= 0) { V.away = 1; const c = camera.position, near = viewK() * 26; VSTUFF.forEach(S => { if (S.t) { if (nowSec > S.t && Math.hypot(c.x - S.x, c.z - S.z) > 60) { S.t = 0; S.g.visible = true; } } else S.g.visible = Math.hypot(c.x - S.x, c.z - S.z) < near; }); if (otherPlayers.size > V.seen && isAuthority()) viceSend({ k: 'st', ...viceStock() }); V.seen = otherPlayers.size; } }
+[['Put it under the seat', 'Koltuğun altına koy'], ['Take the beer', 'Biraları al'], ['Take the cigarettes', 'Sigaraları al'], ['Car: ask for a beer', 'Araba: bira iste'], ['Car: ask for a cigarette', 'Araba: sigara iste'], ['Say yes', 'Evet de'], ['Say no', 'Hayır de']].forEach(([a, b]) => { if (!TR.has(a)) TR.set(a, b); });
 /* ---- 09g2_motel16.js ---- */
 /* ================= PINE REST, WITH THE LIGHTS ON (Update 16) =================
    A motor court of 1957 that was proud of itself once. The sign is most of the money: two steel masts, a turquoise panel, a star, an arrow full of bulbs, a pine
@@ -30459,6 +30623,8 @@ document.addEventListener('keydown', e => {
   if (code === 'KeyH' && carSeat) honk();
   if (code === 'KeyX' && carSeat === 'driver') { const S = rideWipers(); if (S) { S.turn(); sfxClick(); tellGfx(WIPE_NAMES[S.sw]); } }
   if (code === 'KeyR' && carSeat === 'driver') resetCar();
+  if (code === 'KeyG' && carSeat) viceAsk('beer');
+  if (code === 'KeyC' && carSeat) viceAsk('smoke');
   if (code === 'Digit1') selectItem('hands');
   if (code === 'Digit2' || code === 'Digit4') selectItem('rifle');
 });
@@ -31636,7 +31802,7 @@ void main(){ vec4 c0 = texture2D(tP, vUv); vec3 sum = c0.rgb; float tot = 1.0, n
   const drops = new THREE.Mesh(LDROP.geo, new THREE.ShaderMaterial({ uniforms: { uAs: fl(1.78) }, depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'attribute vec4 aA; attribute vec4 aB; uniform float uAs; varying vec2 q; varying vec4 vB; varying float vL; void main(){ vB = aB; vL = aA.w; q = vec2(position.x * 1.5, position.y > 0.0 ? 1.5 + aB.y * 3.4 : -1.5); vec2 p = aA.xy + q * aA.z; gl_Position = vec4(p.x * 2.0 / uAs, p.y * 2.0 - 1.0, 0.0, 1.0); }',
     fragmentShader: 'varying vec2 q; varying vec4 vB; varying float vL; void main(){ float a = atan(q.x, q.y), s = vB.x * 40.0, o = 1.0 + 0.10 * sin(a * 2.0 + s) + 0.07 * sin(a * 3.0 + s * 1.7) + 0.05 * sin(a * 5.0 + s * 2.3); float r = length(q) / o, c = smoothstep(1.12, 0.62, r); vec2 n = q * r * 0.9; if (q.y > 0.0 && vB.y > 0.03) { float t = q.y / (1.0 + vB.y * 3.4), w = mix(0.62, 0.12, t); float tc = smoothstep(w * 1.6, w * 0.4, abs(q.x + 0.12 * sin(q.y * 2.1 + s) * t)) * smoothstep(1.05, 0.5, t) * vB.y * 0.7; if (tc > c) { c = tc; n = vec2(q.x / w * 0.7, 0.15); } } c *= vL; if (c < 0.004) discard; gl_FragColor = vec4(n * c, c, c); }' })); drops.frustumCulled = false;
-  const last = mat(`varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tB; uniform sampler2D tS; uniform sampler2D tW; uniform vec2 uPx; uniform vec4 uLens; uniform vec4 uGrade; uniform vec4 uNoise; uniform vec4 uNv; uniform vec3 uWB; uniform vec4 uWet; uniform vec4 uGl; uniform vec3 uTint; uniform float uDofOn; uniform float uLow; uniform vec3 uEm; uniform vec4 uHit; uniform vec4 uIr; ${Z}
+  const last = mat(`varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tB; uniform sampler2D tS; uniform sampler2D tW; uniform vec2 uPx; uniform vec4 uLens; uniform vec4 uGrade; uniform vec4 uNoise; uniform vec4 uNv; uniform vec3 uWB; uniform vec4 uWet; uniform vec4 uGl; uniform vec3 uTint; uniform float uDofOn; uniform float uLow; uniform vec3 uEm; uniform vec4 uHit; uniform vec4 uIr; uniform vec2 uDrk; ${Z}
 ${IGN}
 ${EM_GLOW}
 float hs(vec2 p, float s){ uvec2 u = uvec2(ivec2(p) + 32768); uint n = u.x * 1973u + u.y * 9277u + uint(s) * 26699u; n = (n << 13u) ^ n; n = n * (n * n * 15731u + 789221u) + 1376312589u; return float(n & 0x7fffffffu) / 2147483647.0; }
@@ -31650,8 +31816,10 @@ void main(){ vec2 p = vUv - 0.5; float as = uPx.y / uPx.x, r2 = dot(p * vec2(as,
      ripples like jelly; for an instant it loses its hold and slips a frame; the colours come apart; and the head of the tape has jumped: torn lines wander up through it */
   float hit = uHit.x, tear = 0.0; if (hit + uHit.w > 0.001) { float t = uHit.y; uv.x += ((vUv.y - 0.5) * uHit.z * 0.10 + sin(vUv.y * 21.0 - t * 47.0) * 0.010 + sin(vUv.y * 57.0 + t * 83.0) * 0.004) * hit + sin(vUv.y * 13.0 - uGl.y * 41.0) * 0.0035 * uHit.w; if (hit > 0.55 && t < 0.13) uv.y = fract(uv.y + 0.13 * hit * (1.0 - t / 0.13) + 1.0);
     float b0 = fract(t * 0.9 + 0.12), w0 = 0.05 + 0.10 * hit, tb = smoothstep(w0, 0.0, abs(vUv.y - b0)) + 0.6 * smoothstep(0.03, 0.0, abs(vUv.y - fract(t * 1.7 + 0.55))); tear = tb * smoothstep(0.05, 0.4, hit); if (tear > 0.0) { float ln = floor(gl_FragCoord.y / 2.0); uv.x += (hs(vec2(ln, floor(t * 30.0)), 31.0) - 0.42) * 0.10 * tear; } }
+  if (uDrk.x > 0.02) uv += vec2(sin(vUv.y * 5.0 + uDrk.y * 1.1), cos(vUv.x * 4.0 + uDrk.y * 0.8)) * 0.0065 * uDrk.x;   // (Update 39: a few bottles. The picture swims...)
   uv = clamp(uv, uPx, 1.0 - uPx); float ca = uLens.y * r2 * r + (0.004 + 0.022 * r) * hit; vec3 c = pic(uv);
   if (ca > 0.0002) { c.r = pic(uv + p * ca).r; c.b = pic(uv - p * ca).b; }
+  if (uDrk.x > 0.25) { float k = smoothstep(0.25, 1.0, uDrk.x); vec2 o = vec2(cos(uDrk.y * 0.47) * 0.6 + 0.5, sin(uDrk.y * 0.61) * 0.34) * 0.030 * k; c = mix(c, (pic(clamp(uv + o, uPx, 1.0 - uPx)) + c) * 0.5, 0.92 * k); }   // (...and then there are two of it)
   // the little halo of sharpening every camcorder puts round an edge
   { vec3 a = texture2D(tC, uv + vec2(uPx.x * 1.5, 0.0)).rgb, b = texture2D(tC, uv - vec2(uPx.x * 1.5, 0.0)).rgb, d = texture2D(tC, uv + vec2(0.0, uPx.y * 1.5)).rgb, e = texture2D(tC, uv - vec2(0.0, uPx.y * 1.5)).rgb, m = texture2D(tC, uv).rgb; float k = uDofOn > 0.5 ? 1.0 - smoothstep(0.3, 1.2, texture2D(tB, uv).a) : 1.0; vec3 lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e))), g = (hi - lo) * 0.10, v = sqrt(max(c, 0.0)); vec3 q = v + (m * 4.0 - a - b - d - e) * 0.12 * k; q = clamp(q, min(v, lo - g), max(v, hi + g)); c = q * q; }   // (Update 35: worked out in the numbers the eye sees, and never further than a tenth past the dots around it. It used to be added to the light itself: in the dark that was many times what was there, and every strand of hair, every brow and lash, had a black line and a white one round it)
   // glow and the veil a bright lamp draws over the glass
@@ -31684,7 +31852,7 @@ void main(){ vec2 p = vUv - 0.5; float as = uPx.y / uPx.x, r2 = dot(p * vec2(as,
   if (hit > 0.02 && uNv.x < 0.5) o = mix(o, o * vec3(1.0, 0.42, 0.36) + vec3(0.05, 0.0, 0.0), hit * 0.75 * smoothstep(0.35, 1.1, r));
   if (uGl.z > 0.0) { float t = floor(uGl.y * 24.0), ln = floor(gl_FragCoord.y / 3.0); if (hs(vec2(ln, t), 21.0) < uGl.z * 0.05) o = mix(o, vec3(hs(vec2(floor(gl_FragCoord.x / 6.0), ln), t)), 0.55); }
   gl_FragColor = vec4(clamp(o, 0.0, 1.0) + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0); }`,
-    { tC: tx(), tB: tx(), tS: tx(), tW: tx(), uPx: v2(), uLens: v4(), uGrade: v4(), uNoise: v4(), uNv: v4(), uWB: { value: new THREE.Vector3(1, 1, 1) }, uWet: v4(), uGl: v4(), uTint: { value: new THREE.Vector3(1, 1, 1) }, uDofOn: fl(0), uLow: fl(0), uEm: { value: new THREE.Vector3() }, uHit: v4(), uIr: v4(), tD: tx(), uCam });
+    { tC: tx(), tB: tx(), tS: tx(), tW: tx(), uPx: v2(), uLens: v4(), uGrade: v4(), uNoise: v4(), uNv: v4(), uWB: { value: new THREE.Vector3(1, 1, 1) }, uWet: v4(), uGl: v4(), uTint: { value: new THREE.Vector3(1, 1, 1) }, uDofOn: fl(0), uLow: fl(0), uEm: { value: new THREE.Vector3() }, uHit: v4(), uIr: v4(), uDrk: v2(), tD: tx(), uCam });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const quad = new THREE.Mesh(g, last), sc = new THREE.Scene(), ds = new THREE.Scene(); quad.frustumCulled = false; sc.add(quad); ds.add(drops); sc.matrixAutoUpdate = ds.matrixAutoUpdate = false; return { focus, small, pre, gather, drops, last, quad, sc, ds, cam: new THREE.Camera(), uCam }; };
 function camSize(w, h) { const C = CAM; if (C.w === w && C.h === h && C.small) return; camFree(); C.w = w; C.h = h; const o = { depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }, hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
   C.small = new THREE.WebGLRenderTarget(Math.ceil(w / 4), Math.ceil(h / 4), { ...o, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }); C.half = [new THREE.WebGLRenderTarget(hw, hh, o), new THREE.WebGLRenderTarget(hw, hh, o)]; C.drop = new THREE.WebGLRenderTarget(400, 225, o);
@@ -31705,7 +31873,7 @@ function camLook(src, depth, cam, w, h) {
   const u = M.last.uniforms, calm = settings.calm ? 0.35 : 1, g = C.grade; u.tC.value = src; u.tB.value = C.half[1].texture; u.tS.value = C.small.texture; u.tW.value = C.drop.texture; u.uPx.value.set(1 / w, 1 / h); u.uEm.value.set(1 / C.small.width, 1 / C.small.height, DEEP.on || nightVision ? 0 : VIEWP.k); u.uDofOn.value = k ? 1 : 0; const jump = C.nvT < 0.2 ? Math.sin(C.nvT * 70) * 0.012 * (1 - C.nvT / 0.2) * calm : 0;
   u.uLens.value.set(film ? 0.0 : 0.028, film ? 0.0012 : 0.0040, film ? 0 : Math.max(-0.02, Math.min(0.02, C.yawV * 0.0036)), jump); u.uGrade.value.set(g.x, g.y, g.z, film ? 0.10 : 0.27); const gain = Math.min(1.4, camGain + (envScale < 0.5 ? 0.15 : 0)); u.uNoise.value.set((film ? 0.013 : 0.017 + 0.040 * Math.pow(gain, 1.3)) * (settings.grain ?? 1), C.frame, settings.grain ?? 1, 0);
   u.tD.value = depth; { const lowB = battery < 14 ? 0.72 + 0.28 * Math.max(0, Math.sin(nowSec * 7.3) * Math.sin(nowSec * 2.9) + 0.6) : 1; u.uIr.value.set(film ? 40 : inCar ? 26 : 11.5 * (1 + 0.6 * Math.max(0, 0.55 / tanH - 1)), film ? 0.4 : 0.10, Math.min(1, lowB), 0); } u.uHit.value.set(film ? 0 : C.hit * calm, C.hitT, C.hitS, film ? 0 : Math.min(1, camShake * 0.9) * calm);
-  u.uNv.value.set(nightVision ? 1 : 0, settings.calm && C.nvT < 0.7 ? 0.7 : C.nvT, settings.nvWhite ? 0 : 1, 1.75); u.uWB.value.copy(C.wb); u.uWet.value.set(film ? 0 : C.wet, film ? 0 : C.fog, film ? 9 : C.wipe, DEEP.on ? 0.55 : 1); u.uGl.value.set(film ? 0 : C.glitch * calm, nowSec % 100, film ? 0 : C.glitch * calm, 0); pass(M.last, null); R.autoClear = ac;
+  u.uDrk.value.set(film ? 0 : VICE.k * (settings.calm ? 0.5 : 1), nowSec); u.uNv.value.set(nightVision ? 1 : 0, settings.calm && C.nvT < 0.7 ? 0.7 : C.nvT, settings.nvWhite ? 0 : 1, 1.75); u.uWB.value.copy(C.wb); u.uWet.value.set(film ? 0 : C.wet, film ? 0 : C.fog, film ? 9 : C.wipe, DEEP.on ? 0.55 : 1); u.uGl.value.set(film ? 0 : C.glitch * calm, nowSec % 100, film ? 0 : C.glitch * calm, 0); pass(M.last, null); R.autoClear = ac;
   if (!C.tried) { C.tried = true; const gl = R.getContext(); [M.small, M.last, ...(k ? [M.focus, M.pre, M.gather] : [])].forEach(m => { const p = R.properties.get(m).currentProgram; if (!p || !gl.getProgramParameter(p.program, gl.LINK_STATUS)) throw new Error('a shader of the camera was refused'); }); }
 }
 const _cc0 = new THREE.Color();
@@ -33672,6 +33840,7 @@ function applyWorldEdit(msg) {
     case 'ud': udNet(msg); break;
     case 'q15': q15Net(msg); break;
     case 'pin': pinNet(msg); break;
+    case 'vice': viceNet(msg); break;
   }
 }
 
@@ -34122,6 +34291,48 @@ Object.assign(SNDBANK, {
   fB5: [{"t":[[0.03,0.63],[0.74,0.64],[1.46,0.7],[2.24,0.805],[3.125,0.91],[4.115,0.635],[4.83,0.665],[5.575,0.705]]},__D[712]],
   fOuch: [{"t":[[0.03,0.3],[0.41,0.73],[1.22,0.35],[1.65,0.755],[2.485,0.32],[2.885,0.85],[3.815,0.285]]},__D[713]],
   fAgony: [{"t":[[0.03,1.86],[1.97,2.325],[4.375,2.14],[6.595,1.975],[8.65,2.215],[10.945,2.27]]},__D[714]]
+});
+/* ---- 13a_vice39.js ---- */
+/* ================= A BOTTLE, A LIGHTER, AND WHAT IS SAID ABOUT THEM (generated by tools/vice39.py; do not edit) =================
+   Lighter: "Zippo click sound" by dawith, CC0. Glass and liquid: "Water + glass bottle, sloshing 2" by giddster, CC0. Lines: English Kokoro 82M, Turkish Supertonic 3 */
+Object.assign(SNDBANK, {
+  v_cap: [{"t":[[0.03,0.455],[0.565,0.455],[1.1,0.455]]},__D[715]],
+  v_gulp: [{"t":[[0.03,1.3529],[1.4629,1.2767],[2.8196,1.3728],[4.2724,1.3516]]},__D[716]],
+  v_slosh: [{"t":[[0.03,0.3091],[0.4191,0.1758],[0.6749,0.1818],[0.9367,0.3515]]},__D[717]],
+  v_light: [{"t":[[0.03,1.145],[1.255,1.145]]},__D[718]],
+  v_draw: [{"t":[[0.03,1.0],[1.11,1.0],[2.19,1.0]]},__D[719]],
+  vo_en_m_ask_b: [{"t":[[0.03,1.28],[1.39,1.6719]]},__D[720]],
+  vo_en_f_ask_b: [{"t":[[0.03,1.1494],[1.2594,1.5151]]},__D[721]],
+  vo_tr_m_ask_b: [{"t":[[0.03,1.489],[1.599,1.3845]]},__D[722]],
+  vo_tr_f_ask_b: [{"t":[[0.03,1.4367],[1.5468,1.28]]},__D[723]],
+  vo_en_m_ask_s: [{"t":[[0.03,1.071],[1.181,1.3061]]},__D[724]],
+  vo_en_f_ask_s: [{"t":[[0.03,0.9927],[1.1027,1.2017]]},__D[725]],
+  vo_tr_m_ask_s: [{"t":[[0.03,0.9404],[1.0504,1.28]]},__D[726]],
+  vo_tr_f_ask_s: [{"t":[[0.03,0.836],[0.946,1.1755]]},__D[727]],
+  vo_en_m_give_b: [{"t":[[0.03,1.3061],[1.4161,1.8286]]},__D[728]],
+  vo_en_f_give_b: [{"t":[[0.03,1.3061],[1.4161,1.7241]]},__D[729]],
+  vo_tr_m_give_b: [{"t":[[0.03,1.8547],[1.9647,1.6719]]},__D[730]],
+  vo_tr_f_give_b: [{"t":[[0.03,1.5674],[1.6774,1.3584]]},__D[731]],
+  vo_en_m_give_s: [{"t":[[0.03,0.9927],[1.1027,1.4367]]},__D[732]],
+  vo_en_f_give_s: [{"t":[[0.03,0.9927],[1.1027,1.28]]},__D[733]],
+  vo_tr_m_give_s: [{"t":[[0.03,0.627],[0.737,1.2017]]},__D[734]],
+  vo_tr_f_give_s: [{"t":[[0.03,0.7315],[0.8415,1.1755]]},__D[735]],
+  vo_en_m_no: [{"t":[[0.03,1.3322],[1.4423,1.489]]},__D[736]],
+  vo_en_f_no: [{"t":[[0.03,1.2017],[1.3117,1.3322]]},__D[737]],
+  vo_tr_m_no: [{"t":[[0.03,1.8808],[1.9908,1.4367]]},__D[738]],
+  vo_tr_f_no: [{"t":[[0.03,1.6719],[1.7819,1.28]]},__D[739]],
+  vo_en_m_self: [{"t":[[0.03,1.1233],[1.2333,0.9404]]},__D[740]],
+  vo_en_f_self: [{"t":[[0.03,1.0449],[1.1549,0.8882]]},__D[741]],
+  vo_tr_m_self: [{"t":[[0.03,0.7576],[0.8676,0.9143]]},__D[742]],
+  vo_tr_f_self: [{"t":[[0.03,0.8098],[0.9198,0.9927]]},__D[743]],
+  vo_en_m_none: [{"t":[[0.03,1.3584]]},__D[744]],
+  vo_en_f_none: [{"t":[[0.03,1.2017]]},__D[745]],
+  vo_tr_m_none: [{"t":[[0.03,0.9927]]},__D[746]],
+  vo_tr_f_none: [{"t":[[0.03,0.862]]},__D[747]],
+  vo_en_m_drunk: [{"t":[[0.03,1.9592],[2.0692,1.5151],[3.6643,1.489]]},__D[748]],
+  vo_en_f_drunk: [{"t":[[0.03,1.907],[2.017,1.3584],[3.4553,1.3584]]},__D[749]],
+  vo_tr_m_drunk: [{"t":[[0.03,1.7763],[1.8863,1.1233],[3.0896,1.5935]]},__D[750]],
+  vo_tr_f_drunk: [{"t":[[0.03,1.5413],[1.6513,1.1494],[2.8807,1.3845]]},__D[751]]
 });
 /* ---- 13a_nightlight.js ---- */
 /* ================= THE LIGHT OF THE NIGHT (Update 19) =================
@@ -35099,6 +35310,7 @@ function tick(dt, hidden, at) {
   wd(updateWetness, dt);
 
   if (cutsceneActive && PCAR.mode === 'GAMEPLAY') PCAR.setMode('CUTSCENE'); if (cutsceneActive && WALKER.mode === 'GAMEPLAY') WALKER.setMode('CUTSCENE'); wd(looseTick, dt); wd(physFrame, dt);   // (whoever has not asked for the physics yet this picture: it runs anyway)
+  wd(updateVice, dt); wd(viceView, dt);
   // Camera shake (gunshots, jumpscares, crashes)
   if (camShake > 0) {
     camera.rotation.x += (Math.random() - 0.5) * camShake * 0.02 * (settings.shake ?? 1);
