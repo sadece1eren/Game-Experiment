@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="readme-banner-still.jpg">
-    <img src="readme-banner.webp" width="100%" alt="Berkhan: The Game. An old house at night, in the rain. Lightning shows Berkhan standing on the balcony.">
+    <source media="(prefers-reduced-motion: reduce)" srcset="images/banner-still.jpg">
+    <img src="images/banner.webp" width="100%" alt="Berkhan: The Game. An old house at night, in the rain. Lightning shows Berkhan standing on the balcony.">
   </picture>
 </p>
 
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://sadece1eren.github.io/Game-Experiment/"><img src="readme-play.png" width="380" alt="Play in your browser"></a>
+  <a href="https://sadece1eren.github.io/Game-Experiment/"><img src="images/play.png" width="380" alt="Play in your browser"></a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ You wake up on the floor of a stone house. The clock has stopped at 23:47. Out i
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="readme-asylum.jpg" width="100%" alt="Saint Verity Asylum behind its iron fence, with lights in the towers.">
+      <img src="images/asylum.jpg" width="100%" alt="Saint Verity Asylum behind its iron fence, with lights in the towers.">
       <h3>Part One: The Stone House</h3>
       The Stone House<br>
       The Note<br>
@@ -45,7 +45,7 @@ You wake up on the floor of a stone house. The clock has stopped at 23:47. Out i
       The Tower
     </td>
     <td width="50%" valign="top">
-      <img src="readme-ferry.jpg" width="100%" alt="The old hospital ferry Mercy at the pier, in the rain.">
+      <img src="images/ferry.jpg" width="100%" alt="The old hospital ferry Mercy at the pier, in the rain.">
       <h3>Part Two: A Good Face</h3>
       <i>One year later, you go back.</i><br><br>
       The Road Back<br>
@@ -66,29 +66,29 @@ Part Two has four endings. After it, the whole valley is open to explore.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="readme-house.jpg" width="100%" alt="The front door stands open. Amajoun is outside, looking in.">
+      <img src="images/house.jpg" width="100%" alt="The front door stands open. Amajoun is outside, looking in.">
       <h3>The two of them</h3>
       Berkhan freezes in the beam of your flashlight and moves when you look away. He hears engines, gunshots and running, and he calls the others.<br><br>
       Amajoun is never seen moving. Stare him down and he leaves. Look away and he calls more of them.<br><br>
       A director watches how your night is going and decides when to scare you, and when to let you wait for it.
     </td>
     <td width="50%" valign="top">
-      <img src="readme-town.jpg" width="100%" alt="Main Street in Verity at night, wet with rain.">
+      <img src="images/town.jpg" width="100%" alt="Main Street in Verity at night, wet with rain.">
       <h3>The valley</h3>
-      Three towns, a manor, an asylum, a motel, a summer camp, a county fair and a lighthouse, with forest and lakes between them.<br><br>
+      Three towns, a manor, an asylum, a motel, a summer camp, a county fair and a lighthouse, with forest and lakes between them. Roads go everywhere, and an old railway runs from Verity to Orinell.<br><br>
       In Verity you can walk into shops and houses, and the bowling alley works.<br><br>
       The storm builds and fades through the night, and the animals notice what is hunting you.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="readme-jeep.jpg" width="100%" alt="Driving the Jeep into a covered bridge, both hands on the wheel.">
+      <img src="images/jeep.jpg" width="100%" alt="Driving the Jeep into a covered bridge, both hands on the wheel.">
       <h3>The Jeep</h3>
       Berkhan's Jeep has five gears, a clutch, working dials and wipers, and seats for four.<br><br>
       Four more cars stand around town with the keys in them. One is a police cruiser with a siren.
     </td>
     <td width="50%" valign="top">
-      <img src="readme-station.jpg" width="100%" alt="The hall of the sheriff's station, with a statue of Justice in the moonlight.">
+      <img src="images/station.jpg" width="100%" alt="The hall of the sheriff's station, with a statue of Justice in the moonlight.">
       <h3>You and your camcorder</h3>
       Make your own face, hair, height and clothes. Your friends see you the way you made yourself.<br><br>
       You film everything, with zoom, night vision and a battery that runs out. Every paper you find goes into your journal, next to a folding map of the county.
@@ -172,15 +172,16 @@ Up to four players share the same story, world, weather, monsters and car: one d
 
 ## For developers
 
-| File | What it is |
+| Where | What it is |
 | --- | --- |
 | `index.html` | The page, menus and loader |
-| `berkhan-game.js` | The game |
-| `berkhan-data-1.js` to `berkhan-data-3.js` | Models, textures and recordings |
+| `game/berkhan-game.js` | The game |
+| `game/berkhan-data-1.js` to `berkhan-data-4.js` | Models, textures and recordings |
+| `images/` | The pictures on this page |
 | `server.js` | Multiplayer server (Node.js 18 or newer) |
 | `web.js` | Optional web part of the server |
 
-`index.html` and the `berkhan-*.js` files belong together. If one is missing or from another version, the game tells you which one.
+`index.html` and everything in `game/` belong together. If a file is missing or from another version, the game tells you which one.
 
 To run the server: `npm install`, then `npm start`.
 
@@ -192,8 +193,9 @@ Made by **Bruh Studios**. Berkhan and Amajoun appear as themselves.
 
 - Motion capture: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/)
 - Base body model: [MakeHuman](http://www.makehumancommunity.org/) (CC0)
-- Sound recordings: CC0 and public domain
-- Voices: computer-generated, belonging to no real person
+- Sound recordings: CC0 and public domain, except the one below
+- His cries of pain: [Michel Baradari](https://opengameart.org/node/2521), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), changed
+- Spoken lines: computer-generated, belonging to no real person
 
 The pictures on this page were taken in the game.
 
@@ -201,6 +203,8 @@ The pictures on this page were taken in the game.
 
 Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 
-You can read the source code here, but you may not copy, modify, distribute or use it without written permission. See [LICENSE.md](LICENSE.md).
+You can play the game for free, read the source code, and make videos and streams about it. Copying, changing, re-uploading or selling it, or using its parts in another project, needs written permission. See [LICENSE.md](LICENSE.md).
 
-<p align="center"><img src="bruh_studios.png" width="260" alt="Bruh Studios"></p>
+Parts made by other people keep their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+<p align="center"><img src="images/bruh-studios.png" width="260" alt="Bruh Studios"></p>
