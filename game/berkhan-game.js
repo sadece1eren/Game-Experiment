@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', 'b23b78c5f3')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', 'faa779dd62')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -165,8 +165,16 @@ const PACE = { js: 0, cpu: false, fps: 60, ms: 16, worst: 16, t: 0, n: 0, slow: 
 if (IS_TOUCH) document.documentElement.classList.add('touch');
 
 // Mouse lock only exists on computers (iOS Safari doesn't have it at all)
+/* (Update 39) Who has the mouse. Asking for it is a wish: the browser grants it a moment later, or not at all (for about a second after Esc it always says no, and it wants a key or a click first).
+   So the wish is kept (LOCK.wait): the night goes on, you can already look around, and the next key or click asks again. And if it is granted late, when a menu is open by then, it is handed straight back.
+   It used to close that menu ("Settings" in the journal did nothing), or leave you on a black "click to go on" after every Esc. */
+const LOCK = { wait: false, since: 0, out: false };   // (out: it is on its way out, which takes a moment as well)
+// something is open that needs the cursor
+function mouseNeeded() { try { return inventoryOpen || noteOpen || SH.open || SH.leaving || storyDone && endingShown; } catch (e) { return false; } }
 function lockPointer() {
-  if (IS_TOUCH || !document.body.requestPointerLock) return;
+  if (IS_TOUCH || !document.body.requestPointerLock || document.pointerLockElement && !LOCK.out || mouseNeeded()) return;
+  if (!LOCK.wait) { LOCK.wait = true; LOCK.since = performance.now(); }
+  if (LOCK.out) return;   // (asked for again as soon as it is out: 10u_shell.js)
   try { const r = document.body.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
 }
 // Only touch the page when a value actually changes. Rewriting the same text
@@ -183,7 +191,7 @@ function setDom(id, key, value) {
   else if (key === 'className') el.className = value;
   else el.style[key] = value;
 }
-function unlockPointer() { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
+function unlockPointer() { LOCK.wait = false; if (document.pointerLockElement && document.exitPointerLock) { LOCK.out = true; document.exitPointerLock(); } }
 
 const scene = new THREE.Scene();
 const NIGHT_SKY = 0x0b0e13;
@@ -220,7 +228,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-38';
+const GAME_VERSION = 'update-39';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -23819,8 +23827,9 @@ cottageCenters.forEach(([x, z, base]) => {
   ammoBoxes.push({ mesh: crate, taken: false });
 });
 
+let noteBack = false;   // (Update 39: it was taken out of the journal, and goes back into it)
 function openNote(html, id) {
-  noteOpen = true;
+  noteOpen = true; noteBack = false;
   const h = id ? docHtml(id, html) : html; document.getElementById('note-text').innerHTML = noteBody(id, h); noteLook(id, h);
   ovShow('note-overlay', true);
   unlockPointer();
@@ -23833,7 +23842,7 @@ function closeNote() {
   noteOpen = false;
   ovShow('note-overlay', false);
   sfxPaper();
-  lockPointer();
+  if (noteBack && !isDead && !cutsceneActive) { noteBack = false; if (!inventoryOpen) toggleInventory(); } else lockPointer();
   if (storyChapter === CH.NOTE && chStep === 0) advanceStory(() => { chStep = 1; });
   if (pendingStep) { const f = pendingStep; pendingStep = null; advanceStory(f); }
 }
@@ -28192,14 +28201,14 @@ function p10Docs(on) { Object.values(P2_DOCS).forEach(d => placeDocs[d.key].forE
 let choiceOpen = null;
 function askChoice(title, options, cb) {
   closeChoice(); const el = document.createElement('div'); el.id = 'choice'; el.setAttribute('role', 'dialog');
-  el.style.cssText = 'position:fixed;left:50%;bottom:21vh;transform:translateX(-50%);z-index:60;min-width:min(520px,86vw);background:rgba(8,7,6,.86);border:1px solid rgba(200,180,140,.35);padding:14px 18px 12px;font-family:var(--body,Georgia,serif);color:#e8dfc8;font-size:clamp(15px,2.1vh,20px);line-height:1.35;pointer-events:auto';
+  el.style.cssText = 'position:fixed;left:50%;bottom:21vh;transform:translateX(-50%);z-index:57;min-width:min(520px,86vw);background:rgba(8,7,6,.86);border:1px solid rgba(200,180,140,.35);padding:14px 18px 12px;font-family:var(--body,Georgia,serif);color:#e8dfc8;font-size:clamp(15px,2.1vh,20px);line-height:1.35;pointer-events:auto';
   const h = document.createElement('div'); h.textContent = title; h.style.cssText = 'opacity:.7;margin-bottom:8px;font-style:italic'; el.appendChild(h);
   options.forEach((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = 'display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(200,180,140,.14);color:inherit;font:inherit;padding:9px 4px;cursor:pointer'; const k = document.createElement('kbd'); k.textContent = i + 1; k.style.marginRight = '10px'; b.append(k, document.createTextNode(o)); b.addEventListener('click', e => { e.stopPropagation(); pickChoice(i); }); el.appendChild(b); });
   document.body.appendChild(el); choiceOpen = { el, n: options.length, cb };
 }
 function pickChoice(i) { const C = choiceOpen; if (!C || i >= C.n) return; closeChoice(); C.cb(i); }
 function closeChoice() { if (choiceOpen) { choiceOpen.el.remove(); choiceOpen = null; } }
-window.addEventListener('keydown', e => { if (!choiceOpen) return; const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (m) { e.stopImmediatePropagation(); pickChoice(+m[1] - 1); } }, true);
+window.addEventListener('keydown', e => { if (!choiceOpen || SH.open || noteOpen || inventoryOpen) return; const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (m) { e.stopImmediatePropagation(); pickChoice(+m[1] - 1); } }, true);
 
 /* ---------- the chapter's opening film, and the bell's ---------- */
 const TY = TOWN.y;
@@ -30346,7 +30355,7 @@ function collectDocument(id, title, html) {
   if (!documentsFound.some(d => d.id === id)) { documentsFound.push({ id, title, html }); setTimeout(() => subtitle(`Added to your journal: ${docTitle(id, title)}`, 2.5), 400); }
   updateInventoryDisplay();
 }
-function readDocument(i) { const d = documentsFound[i]; if (!d) return; if (inventoryOpen) toggleInventory(); openNote(d.html, d.id); }
+function readDocument(i) { const d = documentsFound[i]; if (!d) return; const back = inventoryOpen; dropInventory(); openNote(d.html, d.id); noteBack = back; }
 function updateInventoryDisplay() {
   document.getElementById('ammo-count').textContent = ammo;
   document.getElementById('ammo').style.display = rifleEquipped ? 'block' : 'none';
@@ -30374,6 +30383,8 @@ function requestEquipSwitch() {
   lastEquipKey = key; equipSwitchActive = true; equipSwitchT = 0; equipSwapPending = true;
 }
 
+// put away without taking the mouse back: something else opens at once
+function dropInventory() { if (!inventoryOpen) return; inventoryOpen = false; ovShow('inventory-overlay', false); }
 function toggleInventory() {
   inventoryOpen = !inventoryOpen;
   ovShow('inventory-overlay', inventoryOpen);
@@ -30431,7 +30442,7 @@ document.addEventListener('keydown', e => {
   if (e.repeat) { if (/^Shift/.test(code)) runKey(false); return; }
   if (/^Shift/.test(code) && !cutsceneActive && !noteOpen && !inventoryOpen) runKey(true);
 
-  if (noteOpen) { if (code === 'KeyE' || code === 'Escape' || (mapOpen && code === 'KeyM')) closeNote(); return; }
+  if (noteOpen) { if (code === 'KeyQ') { noteBack = false; closeNote(); return; } if (code === 'KeyE' || code === 'Escape' || (mapOpen && code === 'KeyM')) closeNote(); return; }
   if (code === 'Tab') e.preventDefault();
   if (code === 'KeyQ') toggleInventory();
   if (code === 'Escape' && inventoryOpen) toggleInventory();
@@ -30455,7 +30466,7 @@ document.addEventListener('keydown', e => {
 /* ---------- Mouse ---------- */
 document.addEventListener('wheel', e => { if (gameStarted && !inventoryOpen && !carSeat && !isThirdPerson && document.pointerLockElement) selectItem(rifleEquipped ? 'hands' : 'rifle'); }, { passive: true });
 document.addEventListener('mousemove', e => {
-  if (document.pointerLockElement !== document.body || cutsceneActive) return; // the film has the camera
+  if (document.pointerLockElement !== document.body && !(LOCK.wait && gameStarted && !mouseNeeded()) || cutsceneActive) return; // the film has the camera
   lookInput(e.movementX * 0.0022, e.movementY * 0.0022);
 });
 // Mouse and touch both end up here (dx, dy in radians at sensitivity 1)
@@ -32124,7 +32135,7 @@ function chapterStrip(box) {
 
 /* ---------- the story so far ---------- */
 function storySoFar() { const two = storyChapter > CH.TOWER, L = []; for (let n = two ? CH_IX : 1; n <= storyChapter; n++) if (RECAP[n]) L.push(`<b>${T(CHAPTERS[n - 1])}</b><br>${recapOf(n)}`); return `<b>${T('THE STORY SO FAR')}</b><br><br>${L.join('<br><br>')}`; }
-function openSoFar() { if (inventoryOpen) toggleInventory(); openNote(storySoFar()); }
+function openSoFar() { const back = inventoryOpen; dropInventory(); openNote(storySoFar()); noteBack = back; }
 const SOFAR = { want: false, t: 0, el: null };
 function sofarTick(dt) {
   if (!SOFAR.want && SOFAR.t <= 0) return; if (SOFAR.want) { if (cutsceneActive || chapCut || noteOpen || inventoryOpen || (typeof inkBusy === 'function' && inkBusy()) || !recapOf(storyChapter)) { if (!recapOf(storyChapter) && gameStarted && !cutsceneActive) SOFAR.want = false; return; } SOFAR.want = false; SOFAR.t = 9 + recapOf(storyChapter).length / 22;
@@ -32150,11 +32161,11 @@ function soundCheck() { if (soundCheckT > performance.now()) return; soundCheckT
      light     it lies in the light of your lamp, which is never quite still; with the lamp off it is grey; read in the rain, it gets drops on it
      hands     it comes up from below, tips flat, and is held: it moves a little. You put it down, and it goes the way it came. The camera's lens runs to it and back: what is behind it is soft
      overlays  the journal, the map, the menu cards, the pause: none of them blinks on or off any more. ovShow() brings them in and takes them away, and one can go while another comes */
-const OVT = new Map();
+const OVT = new Map(), ovLater = window.setTimeout.bind(window);   // (Update 39: the browser's own clock. The game's stands still in a pause, and what was being put away stayed there, unseen, over the buttons)
 function ovShow(el, on, disp = 'flex', ms = 300) {
   const e = typeof el === 'string' ? document.getElementById(el) : el; if (!e) return; clearTimeout(OVT.get(e)); e.classList.add('ov');
   if (on) { e.classList.remove('ov-out'); if (e.style.display !== disp) { e.classList.remove('ov-on'); e.style.display = disp; void e.offsetWidth; } e.classList.add('ov-on'); }
-  else { if (e.style.display === 'none' || !e.style.display) { e.style.display = 'none'; e.classList.remove('ov-on'); return; } e.classList.remove('ov-on'); e.classList.add('ov-out'); OVT.set(e, setTimeout(() => { e.style.display = 'none'; e.classList.remove('ov-out'); }, settings.calm ? 120 : ms)); }
+  else { if (e.style.display === 'none' || !e.style.display) { e.style.display = 'none'; e.classList.remove('ov-on'); return; } e.classList.remove('ov-on'); e.classList.add('ov-out'); OVT.set(e, ovLater(() => { e.style.display = 'none'; e.classList.remove('ov-out'); }, settings.calm ? 120 : ms)); }
 }
 // what kind of paper it is
 const DOC_KIND = { gazette: 'news', closure: 'news', log: 'ruled hand', hunter: 'ruled hand', photo: 'album', radio: 'typed', map: 'hand', sheriffNotice: 'poster', notice: 'poster', deputy: 'poster', fire71: 'typed', intake: 'typed form', treatment: 'typed form', drawing: 'child', polaroid: 'pola', note: 'hand', coat: 'pola', hale: 'typed form', invite: 'card', placeCard: 'card',
@@ -32959,7 +32970,7 @@ const pmEl = shEl('pmenu'), PN = shNav(pmEl, 'p-hint');
 const pauseAlone = () => otherPlayers.size === 0;
 function canPause() { return gameStarted && !cutsceneActive && !isDead && !storyDone && !SH.open && !SH.leaving && !glLost && !endBusy; }
 function openPause() {
-  if (!canPause()) return false; if (noteOpen) closeNote(); if (inventoryOpen) { inventoryOpen = false; ovShow('inventory-overlay', false); }
+  if (!canPause()) return false; SH.at = performance.now(); noteBack = false; if (noteOpen) closeNote(); dropInventory();
   Object.keys(keys).forEach(k => { keys[k] = false; }); skipHeld = false; skipHold = 0; SH.open = true; SH.pane = null; if (pauseAlone()) freeze(true);
   const film = cutsceneActive, ch = T(CHAPTERS[storyChapter] || ''), txt = document.getElementById('obj-task').textContent.trim(); shEl('p-chapter').textContent = ch; shEl('p-task').textContent = SH.frozen ? (film ? T('The film waits for you.') : txt) : T('The night goes on: your friends are still out there.');
   { const t = readTapeAt(storyChapter > CH.TOWER ? TAPE_KEY2 : TAPE_KEY), ok = SH.frozen && !!t && !film; shEl('p-back').style.display = ok ? '' : 'none'; if (ok) { SH.tape = JSON.parse(JSON.stringify(t)); shEl('p-back').querySelector('small').textContent = T(CHAPTERS[t.story.chapter] || '') + ' · ' + mnAgo(t.t); } }
@@ -32983,16 +32994,21 @@ pmEl.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', ()
 pmEl.addEventListener('click', e => e.stopPropagation()); pmEl.addEventListener('mousedown', e => e.stopPropagation());
 document.addEventListener('keydown', e => { // (caught before the game sees it)
   if (SH.leaving) { e.stopImmediatePropagation(); return; }
-  if (!SH.open) { if (e.code === 'Escape' && !e.repeat && gameStarted && !document.pointerLockElement && !noteOpen && !inventoryOpen && !choiceOpen && openPause()) { e.stopImmediatePropagation(); e.preventDefault(); } return; }
+  if (!SH.open) { if (e.code === 'Escape' && !e.repeat && gameStarted && !document.pointerLockElement && !noteOpen && !inventoryOpen && openPause()) { e.stopImmediatePropagation(); e.preventDefault(); } return; }
   if (rebinding) return;   // (a new key is being chosen: 10g_access.js listens)
   if (e.target && /^(INPUT|SELECT)$/.test(e.target.tagName) && e.code !== 'Escape') { e.stopImmediatePropagation(); return; }
   e.stopImmediatePropagation();
-  if (e.code === 'Escape') { if (e.repeat) return; shTick(2); if (SH.pane) { pausePane(null); PN.pick(Math.max(0, PN.i), true); } else closePause(); return; }
+  if (e.code === 'Escape') { if (e.repeat || performance.now() - SH.at < 250) return;   /* (some browsers send the key that let the mouse go a second time: it opened the menu and shut it again) */ shTick(2); if (SH.pane) { pausePane(null); PN.pick(Math.max(0, PN.i), true); } else closePause(); return; }
   if (!SH.pane) PN.key(e);
 }, true);
 // Esc with the mouse caught never reaches the page as a key: the browser takes it to let the mouse go. That is the moment
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { hadPointerLock = true; if (SH.open && !SH.leaving) closePause(false); return; } if (gameStarted && hadPointerLock && !IS_TOUCH && !inventoryOpen && !noteOpen && !choiceOpen) rawTimeout(() => { if (!document.pointerLockElement && !inventoryOpen && !noteOpen && !choiceOpen) openPause(); }, 30); });
-shEl('inv-settings').addEventListener('click', e => { e.stopPropagation(); toggleInventory(); unlockPointer(); if (openPause()) pausePane('set'); }); shEl('inv-menu').addEventListener('click', e => { e.stopPropagation(); toggleInventory(); unlockPointer(); openPause(); });
+document.addEventListener('pointerlockchange', () => { const mine = LOCK.out; LOCK.out = false; if (document.pointerLockElement) { hadPointerLock = true; LOCK.wait = false; if (!gameStarted || mouseNeeded()) unlockPointer(); return; } if (mine && LOCK.wait) { lockPointer(); return; } if (gameStarted && hadPointerLock && !IS_TOUCH && !mouseNeeded()) rawTimeout(() => { if (gameStarted && !document.pointerLockElement && !LOCK.wait && !mouseNeeded() && !openPause()) { LOCK.wait = true; LOCK.since = performance.now(); } }, 30); });   // (a film, or dead: no menu now, but the mouse is wanted back afterwards)
+// the wish is still open: any key and any click is a new chance
+const lockAgain = e => { if (LOCK.wait && gameStarted && !document.pointerLockElement && !mouseNeeded() && !cutsceneActive && e.code !== 'Escape' && !e.repeat) lockPointer(); };
+document.addEventListener('keydown', lockAgain); document.addEventListener('mousedown', lockAgain);
+window.addEventListener('blur', () => { if (LOCK.wait && gameStarted && !mouseNeeded()) openPause(); });   // (gone to another window meanwhile)
+let lockEl = null; function lockHint() { const on = LOCK.wait && gameStarted && hadPointerLock && !PAD.on && !cutsceneActive && !isDead && !mouseNeeded() && performance.now() - LOCK.since > 1600; if (!lockEl) { if (!on) return; lockEl = document.createElement('div'); lockEl.style.cssText = 'position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);z-index:41;padding:6px 14px;background:rgba(0,0,0,.55);color:#e8e0cc;font:500 17px/1.3 var(--sans);pointer-events:none;transition:opacity .2s;opacity:0'; document.body.appendChild(lockEl); } const v = on ? '1' : '0'; if (lockEl.style.opacity !== v) { lockEl.textContent = settings.lang === 'tr' ? 'Kamerayı tutmak için tıkla' : 'Click to take hold of the camera'; lockEl.style.opacity = v; } }
+shEl('inv-settings').addEventListener('click', e => { e.stopPropagation(); dropInventory(); if (openPause()) pausePane('set'); else lockPointer(); }); shEl('inv-menu').addEventListener('click', e => { e.stopPropagation(); dropInventory(); if (!openPause()) lockPointer(); });
 
 /* ================= OUT OF THE NIGHT ================= */
 let shVeil = null;
@@ -35030,12 +35046,9 @@ function animate(at0) {
   if (!gameStarted) return;
   if (!cutsceneActive) updateDynRes(); else PACE.last = 0;
   // (Update 23) the menu is open and you are alone: the picture stands still, and nothing is worked out. With friends the night goes on behind the menu
-  if (SH.frozen) return;
-  // Alone and the mouse got released: really pause. With friends the night goes on.
-  const paused = hadPointerLock && !IS_TOUCH && !PAD.on && !document.pointerLockElement && !inventoryOpen && !noteOpen && !isDead && !storyDone && !cutsceneActive && !SH.open && !SH.leaving;
-  if (paused !== pausedWas) { pausedWas = paused; ovShow('paused', paused, 'flex', 220); }
-  if (paused && otherPlayers.size === 0) { setDom('paused-sub', 'text', 'PAUSED · CLICK TO KEEP RECORDING'); drawWorld(); return; }
-  if (paused) setDom('paused-sub', 'text', 'NOT PAUSED · OTHERS ARE STILL OUT THERE · CLICK');
+  if (SH.frozen) { if (otherPlayers.size === 0) return; freeze(false); shEl('p-task').textContent = T('The night goes on: your friends are still out there.'); }   // (Update 39: somebody has come in while you were paused)
+  lockHint();
+  // (the mouse let go: the pause menu opens, 10u_shell.js. There used to be a second, black "click to go on" page here that came up in between and stayed)
   const t0 = performance.now(), at = netNow(); for (let i = n - 1; i > 0; i--) { tick(dt, true, at - i * dt); nowSec += dt; } const t1 = performance.now(); tick(dt, false, at); if (n > 1) SLOW.ms += ((t1 - t0) / (n - 1) - SLOW.ms) * 0.2; else if (SLOW.probe-- <= 0) SLOW.ms = 0; PACE.js += performance.now() - t0; if (_F3.on) overlayEnd();
 }
 // One frame of the game (tests call this directly with the loop paused)
