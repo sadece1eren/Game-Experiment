@@ -85,6 +85,7 @@ Part Two has four endings. After it, the whole valley is open to explore.
       <img src="images/jeep.jpg" width="100%" alt="Driving the Jeep into a covered bridge, both hands on the wheel.">
       <h3>The Jeep</h3>
       Berkhan's Jeep has five gears, a clutch, working dials and wipers, and seats for four.<br><br>
+      There is beer and there are cigarettes under the passenger seat. Driving gets harder with every bottle.<br><br>
       Four more cars stand around town with the keys in them. One is a police cruiser with a siren.
     </td>
     <td width="50%" valign="top">
@@ -121,6 +122,8 @@ The first start takes the longest: the game downloads about 35 MB and prepares i
 | <kbd>X</kbd> | | Wipers |
 | <kbd>H</kbd> | | Horn, or siren |
 | <kbd>R</kbd> | | Put a stuck car back on the road |
+| <kbd>G</kbd> <kbd>C</kbd> | | Ask your friend for a beer, or a cigarette |
+| <kbd>Y</kbd> <kbd>U</kbd> | | Hand it over, or say no |
 
 At any time: <kbd>Q</kbd> journal, <kbd>M</kbd> county map, <kbd>Tab</kbd> show where to go, <kbd>Esc</kbd> pause. Hold any key to skip a film.
 
