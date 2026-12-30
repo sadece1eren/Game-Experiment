@@ -19,7 +19,7 @@ You may do the following, free of charge:
 
 1. **Play** any official version, alone or with others, including the copies that your browser or device has to make for that.
 2. **Read** the source code in this repository, to see how it works.
-3. **View and fork** this repository on GitHub, as far as [GitHub's Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) give every user that right. A fork gives you no further rights.
+3. **View and fork** this repository on GitHub, as far as [GitHub's Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) give every user that right. A fork gives you no further rights. In particular, you may not make a fork playable or downloadable for others outside the repository page, for example with GitHub Pages or releases.
 4. **Show the game**: make and publish screenshots, videos, live streams, reviews and articles about it, and earn money with them. Name the game, and do not present your work as made or approved by the owner.
 5. **Link** to any official version.
 
@@ -35,7 +35,7 @@ Without written permission from the owner you may not:
 4. run the game or its server as a service for other people;
 5. sell or rent the game, charge for access to it, or put it behind advertising;
 6. remove or change a copyright, license or credit notice;
-7. use the game to train, test or build artificial intelligence systems, or collect it by text and data mining. The owner expressly reserves these rights, including under Article 4(3) of Directive (EU) 2019/790. What GitHub itself may do with content on its service is decided by GitHub's own terms.
+7. use the game to train, test or build artificial intelligence systems, or collect it by text and data mining. The owner expressly reserves these rights, including under Article 4(3) of Directive (EU) 2019/790. The game's web page also says so in machine-readable form (`tdm-reservation`). What GitHub itself may do with content on its service is decided by GitHub's own terms.
 
 You may also not attack, overload or disrupt the game's servers, or spoil the game for other players with cheats or automated tools.
 
@@ -57,7 +57,9 @@ If you send code, art, translations, ideas or other material to be used in the g
 
 1. you keep your copyright;
 2. you confirm that you made it, or have the right to give it;
-3. you give the owner a permanent, worldwide, free and non-exclusive right to use, change, publish and sell it as part of the game and of anything made from the game, and to pass that right on.
+3. you give the owner a permanent, worldwide, free and non-exclusive license to adapt and change it, to copy it, to distribute and sell it, to perform and show it in public, and to make it available to the public, including online, as part of the game and of anything made from the game, and to pass these rights on.
+
+In some countries such a license only counts on paper, with a signature. The owner may ask you for that before using what you sent.
 
 This applies instead of the default rule for contributions in GitHub's Terms of Service.
 
@@ -67,7 +69,7 @@ Open an issue at <https://github.com/sadece1eren/Game-Experiment/issues> and say
 
 ## 9. When these permissions end
 
-If you break these terms, your permissions under section 2 end at once. They come back if you stop and put it right within 30 days of noticing, or of being told. This does not take away the owner's other rights.
+If you break these terms, your permissions under section 2 end at once. The first time, they come back if you stop and put it right within 30 days of noticing, or of being told, whichever is earlier. After that, they come back only if the owner agrees in writing. This does not take away the owner's other rights.
 
 ## 10. No warranty
 
