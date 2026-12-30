@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', '5063f4c477')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', '2c3ff0bda4')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -220,7 +220,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-34';
+const GAME_VERSION = 'update-35';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -18611,24 +18611,49 @@ let curWipers = jeepWipers, curGlass = WS, dirtRoot = bodyRoot;   // (whichever 
 let carCamSnap = true; // jump the camera into place the first frame after getting in
 let inCar = false;
 let carSeat = null;          // null | 'driver' | 'passenger' | 'rearL' | 'rearR'
-let carVersion = 0;          // increases with every authoritative car update
+let carVersion = 0;          // increases with every authoritative car update, within one claim of the wheel (see OWN)
 let carSnap = null;          // latest remote snapshot
 let carSendTimer = 0;
 let carCamYaw = 0, carCamPitch = 0.28, lastCarCamInput = 0; const chase3 = { on: false, a: 0, y: 0, pull: 0 }, _chW = new THREE.Vector3();
 const SEATS = ['driver', 'passenger', 'rearL', 'rearR'];
 
+/* ---------- Whose car it is, and who sits where (Update 35) ----------
+   The car used to have one number that only ever went up, and whoever had the higher one was believed. Two people who had both had the wheel could end up with one of them hundreds
+   ahead: he then saw nothing of the other's driving, sat in a parked car, and dragged it back to where he had last seen it when the seat came free. Two and a half seconds without a
+   word (a page that stood still for a moment) also gave the wheel to the passenger, while the driver was still driving.
+   Now every time somebody sits down he takes a number one higher than any he has heard of, from anybody, and says it with everything he sends. The same rule everywhere:
+     - one seat, two people: the higher number has it (the same number: the first name in the alphabet), the other moves over, or gets out if there is no room;
+     - the car is where the highest claim of the wheel says it is; carVersion only counts within one claim. A driver who hears of a higher one that nobody is driving on takes a new one.
+   So every machine comes to the same answer, whatever order things arrive in. The wheel is never given away because somebody was quiet: he has to get out, or be gone from the night. */
+const OWN = { top: 0, me: 0, sq: 0, by: '', last: null, free: 0, told: -99 };
+const QUIET = 9500;   // (ms. After ten seconds without a word they are taken out of the night: 12_net.js)
+const seatHeard = q => { q = +q; if (Number.isFinite(q) && q >= 0 && q < 1e9) { OWN.top = Math.max(OWN.top, Math.floor(q)); return Math.floor(q); } return 0; };
+const claimOver = (q, a, r, b) => q !== r ? q > r : a < b;   // (does claim q of a go before claim r of b)
+const inSeat = (p, seat) => p.inCar && !p.dead && p.carSeat === seat && Date.now() - p.lastUpdate < QUIET;
+function claimSeat(seat) { carSeat = seat; OWN.me = ++OWN.top; if (seat === 'driver') { OWN.sq = OWN.me; OWN.by = playerName; carVersion = 1; carSnap = null; carSendTimer = 0; } seatSaid(); }
+function seatSaid() { if (netJoined && otherPlayers.size) netSend(buildStatePayload('update')); }   // (at once, not with the next beat)
 function getRemoteDriver() {
-  let driver = null;
-  otherPlayers.forEach((p, name) => { if (p.carSeat === 'driver' && Date.now() - p.lastUpdate < 2500) driver = name; });
+  let driver = null, q = -1;
+  otherPlayers.forEach((p, name) => { if (inSeat(p, 'driver') && (driver === null || claimOver(p.sq || 0, name, q, driver))) { driver = name; q = p.sq || 0; } });
   return driver;
 }
+const remoteDriverName = () => { const d = getRemoteDriver(), p = d && otherPlayers.get(d); return p ? p.nm || d : null; };
 function seatTaken(seat) {
   let t = false;
-  otherPlayers.forEach(p => { if (p.inCar && p.carSeat === seat && Date.now() - p.lastUpdate < 2500) t = true; });
+  otherPlayers.forEach(p => { if (inSeat(p, seat)) t = true; });
   return t;
 }
-function freeSeat() { return SEATS.find(s => s !== carSeat && !seatTaken(s)) || null; }
-function switchSeat(seat) { carSeat = seat; carCamSnap = true; carCamYaw = 0; }
+function freeSeat() { return ['passenger', 'rearL', 'rearR', 'driver'].find(s => s !== carSeat && !seatTaken(s)) || null; }
+function switchSeat(seat) { const was = carSeat; if (was === 'driver' && seat !== 'driver') offTheWheel(); claimSeat(seat); if (seat === 'driver') { car.speed = 0; car.gear = 0; } carCamSnap = true; carCamYaw = 0; cockpitPitch = seat === 'driver' ? -0.285 : -0.08; }
+function offTheWheel() { wheelHands.forEach(h => { h.rig.visible = false; h.upper.visible = false; }); RIDE.siren = 0; car.brake = false; car.throttle = 0; }
+/* somebody else has a claim on the seat we sit in */
+function seatContest(q, name) { if (!carSeat || !claimOver(q, name, OWN.me, playerName)) return false; const s = freeSeat(); if (s) switchSeat(s); else { if (carSeat === 'driver') { offTheWheel(); carSeat = 'rearR'; } exitCar(); } return true; }
+/* the driver has got out: whoever wants to go on takes the wheel, with the pedal. (It used to happen by itself, and the driver came back to find his seat gone) */
+function seatFree(dt) { if (!carSeat || carSeat === 'driver' || cutsceneActive || getRemoteDriver() || netRoom && !netJoined) { OWN.free = 0; return; } OWN.free += dt; if (OWN.free < 0.8) return;
+  const g = driverInput(); if (g.gas > 0 || g.brake > 0) { switchSeat('driver'); if (!headlightsOn && settings.autoLights !== 0) { setHeadlights(true); CARE.auto = true; } return; }
+  if (nowSec - OWN.told > 45) { OWN.told = nowSec; subtitle(IS_TOUCH ? P2('Nobody is at the wheel. Push the stick forward to take it.', 'Direksiyonda kimse yok. Geçmek için çubuğu ileri it.') : P2('Nobody is at the wheel. Press W to take it.', 'Direksiyonda kimse yok. Geçmek için W’ye bas.'), 3.5); } }
+/* a film moves the car about on every machine by itself: that is not news for the others */
+const filmHasCar = () => cutsceneDriving || !!(chapCut && chapCut.carWas) || cutsceneActive && !chapCut;
 
 /* ---------- Suspension: the body rides on four springs ---------- */
 /* What makes one car drive differently from another. top: road speed at the red line in each gear, pull: m/s² in each gear;
@@ -18880,21 +18905,25 @@ function driveCar(dt) {
 
 function carSnapshot(full = false) {   // (full: with the driver's hands and the time on it, CARNET in 12a_tracks.js)
   const r = n => Math.round(n * 1000) / 1000;
-  if (carSeat !== 'driver' && carSnap) return Object.assign({}, carSnap.s, { ver: carVersion });
-  return rideState({ x: r(carGroup.position.x), z: r(carGroup.position.z), h: r(car.heading), spd: r(car.speed), yr: r(car.yawRate), st: r(car.steer), g: car.gear, th: r(car.throttle), br: car.brake ? 1 : 0, lights: headlightsOn, ver: carVersion, ...(full ? { t: q3(NET.sentCar === NET.t && full === 2 ? NET.t + 0.004 : NET.t), n: carRow(), by: playerName } : {}) });
+  if (filmHasCar()) return OWN.last;
+  const own = { ver: carVersion, sq: OWN.sq, by: OWN.by, d: carSeat === 'driver' ? 1 : 0, lights: headlightsOn };
+  if (carSeat !== 'driver' && carSnap) { const s = Object.assign({}, carSnap.s, own); delete s.n; delete s.t; return (OWN.last = s); }
+  return OWN.last = rideState({ x: r(carGroup.position.x), z: r(carGroup.position.z), h: r(car.heading), spd: r(car.speed), yr: r(car.yawRate), st: r(car.steer), g: car.gear, th: r(car.throttle), br: car.brake ? 1 : 0, ...own, ...(full ? { t: q3(NET.sentCar === NET.t && full === 2 ? NET.t + 0.004 : NET.t), n: carRow() } : {}) });
 }
 
 function remoteGear(sg) { sg = Math.round(sg); if (sg !== car.gear) { if (getRemoteDriver() && (inCar || carGroup.position.distanceTo(camera.position) < 25)) sfxGearShift(sg < 0 || car.gear < 0 ? 'reverse' : sg === 0 ? 'neutral' : sg > car.gear ? 'up' : 'down', carGroup.position); car.gear = sg; } car.reversing = car.gear < 0; }
 /* Everyone else: adopt newer snapshots, predict, blend */
 function receiveCarState(s) {
-  if (!s || carSeat === 'driver' || !(s.ver > carVersion)) return;
-  carVersion = s.ver;
-  if (!cutsceneActive) rideReceive(s);
-  carSnap = { s, t: nowSec }; if (s.n && s.by) { const C = CARNET; if (C.who !== s.by) { C.who = s.by; C.K.clear(); C.o = null; } C.K.add(s.t, s.n); }
+  if (!s || typeof s !== 'object' || !Number.isFinite(s.x) || !Number.isFinite(s.z) || !Number.isFinite(s.h)) return; const q = seatHeard(s.sq), by = typeof s.by === 'string' ? s.by : '', same = q === OWN.sq && by === OWN.by, over = !same && claimOver(q, by, OWN.sq, OWN.by);
+  if (carSeat === 'driver') { if (same && s.ver > carVersion) carVersion = +s.ver + 1; if (!over) return; if (!s.d || !seatContest(q, by)) { claimSeat('driver'); return; } }   // (somebody drives on a higher claim: it is theirs. Nobody does: ours goes above it)
+  if (!over && !(same && s.ver > carVersion)) return;
+  carVersion = +s.ver || 0; OWN.sq = q; OWN.by = by;
+  carSnap = { s, t: nowSec, new: true }; if (s.n && s.by) { const C = CARNET; if (C.who !== s.by) { C.who = s.by; C.K.clear(); C.o = null; } C.K.add(s.t, s.n); }
   if (s.lights !== undefined && s.lights !== headlightsOn) setHeadlights(s.lights);
 }
 function followRemoteCar(dt) {
   if (carSeat === 'driver' || !carSnap) return;
+  if (carSnap.new) { carSnap.new = false; rideReceive(carSnap.s); }   // (which car it is. What came during a film is looked at after it)
   const s = carSnap.s, o = carShow();
   if (o) { const p = carGroup.position, prev = car.speed; if (CARNET.K.jumped) { CARNET.K.jumped = false; p.y = o[CN.y]; } p.x = o[CN.x]; p.z = o[CN.z]; car.heading = o[CN.h]; car.speed = o[CN.spd]; car.yawRate = o[CN.yr]; car.steer = o[CN.st]; car.throttle = o[CN.th]; car.brake = o[CN.br] > 0.05; car.accel += ((car.speed - prev) / Math.max(dt, 1e-3) - car.accel) * Math.min(1, dt * 5); remoteGear(o[CN.g]); placeCarOnTerrain(dt); return; }
   if (nowSec - carSnap.t > 2) { car.speed *= Math.max(0, 1 - dt * 3); car.throttle = 0; placeCarOnTerrain(dt); return; }   // (nobody has said anything about it for a while: it stands)
@@ -19026,12 +19055,12 @@ function toggleCarView() { carCockpit = !carCockpit; carCamSnap = true; carCamYa
 
 function enterCar(seat) {
   if (!seat) { subtitle('There is no room left in the car.', 2.5); return; }
-  carSeat = seat; inCar = true;
+  if (carSnap && carSnap.new && !cutsceneActive) { carSnap.new = false; rideReceive(carSnap.s); }
+  inCar = true; claimSeat(seat); OWN.free = 0;
   torchBeforeCar = flashlightOn; flashlightOn = false;                     // (whatever it was, it is that again when you get out)
   carCamYaw = 0; carCamPitch = 0.22; cockpitPitch = seat === 'driver' ? -0.285 : -0.08; carCamSnap = true;
   sfxCarDoor('in', carGroup.position.clone(), true); domeLevel = 3;
   if (seat === 'driver') {
-    carSnap = null; carVersion += 1000; // jump ahead so our state wins everywhere
     car.speed = 0; car.gear = 0;
     if (!headlightsOn && settings.autoLights !== 0) { setHeadlights(true); CARE.auto = true; }
   }
@@ -19053,7 +19082,7 @@ function exitCar() {
   if (torchBeforeCar) { torchBeforeCar = false; if (battery > 0) { flashlightOn = true; lightOnT = 0; } }
   sfxCarDoor('out', carGroup.position.clone(), false); domeLevel = 3;
   seatBody(me, null);
-  if (wasDriver) { car.speed = 0; car.yawRate = 0; car.slip = 0; car.slide = 0; RIDE.siren = 0; car.gear = 0; car.brake = false; car.spin = 0; car.throttle = 0; carVersion++; { const C = CARNET.me; C.vx = C.vz = C.vh = 0; } sendWorldEdit({ action: 'car', state: carSnapshot(2) }); }
+  if (wasDriver) { car.speed = 0; car.yawRate = 0; car.slip = 0; car.slide = 0; RIDE.siren = 0; car.gear = 0; car.brake = false; car.spin = 0; car.throttle = 0; carVersion++; { const C = CARNET.me; C.vx = C.vz = C.vh = 0; } sendWorldEdit({ action: 'car', sure: 1, state: carSnapshot(2) }); }
   const p = playerGroup.position;
   const side = seat && SEAT[seat] ? Math.sign(SEAT[seat].x) : 1, sz = seat && SEAT[seat] ? SEAT[seat].z : -0.3;
   for (const [ox, oz] of [[side * 2.2, sz], [-side * 2.2, sz], [0, -3.4], [0, 3.6]]) {
@@ -19064,7 +19093,7 @@ function exitCar() {
   }
   if (checkCollision(p)) unstick(p);
   velocityY = 0;
-  yaw = car.heading + carCamYaw + Math.PI; pitch = 0;
+  yaw = car.heading + carCamYaw + Math.PI; pitch = 0; seatSaid();
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   wheelHands.forEach(h => { h.rig.visible = false; h.upper.visible = false; });
 }
@@ -19267,9 +19296,7 @@ let cockpitBobY = 0, cockpitBobV = 0; const headSway = { x: 0, z: 0 }, _swv = ne
 function updateCar(dt) {
   seatsSet(dt);
   if (!cutsceneActive) followRemoteCar(dt);
-  if (carSeat === 'passenger' && !getRemoteDriver()) { // driver got out: slide over
-    carSeat = 'driver'; carSnap = null; carVersion += 1000;
-  }
+  seatFree(dt);
   if (carSeat === 'driver' && filmRuns()) { if (PCAR.mode === 'GAMEPLAY') PCAR.setMode('CUTSCENE'); if (!cutsceneDriving) { car.throttle = 0; car.brake = false; car.reversing = false; } }   /* (Update 34: in a film the car goes where the film puts it, or stands. The driver's own code moved it as well, every picture, before the film put it back) */
   else if (carSeat === 'driver') driveCar(dt); else if (PCAR.mode === 'GAMEPLAY') PCAR.setMode('CUTSCENE');
   else if (!getRemoteDriver() && !cutsceneDriving) { car.brake = false; car.reversing = false; car.throttle = 0; }
@@ -20257,7 +20284,7 @@ function enterRide(R) {
   if (getRemoteDriver() || seatTaken('passenger') || seatTaken('rearL') || seatTaken('rearR')) { subtitle('Somebody is using the Jeep. One car at a time, for everybody.', 3); return; }
   carSnap = null; setRide(R.id); enterCar('driver'); if (!RIDE.told) { RIDE.told = true; subtitle('The keys are in it. The Jeep will wait where you left it.', 4); }
 }
-function rideEmpty() { if (inCar) return false; let n = false; otherPlayers.forEach(p => { if (p.inCar && Date.now() - p.lastUpdate < 2500) n = true; }); return !n; }
+function rideEmpty() { if (inCar) return false; let n = false; otherPlayers.forEach(p => { if (p.inCar && Date.now() - p.lastUpdate < QUIET) n = true; }); return !n; }
 // (sent with the car, so everyone sees the same cars in the same places)
 function rideState(o) { const r = n => Math.round(n * 100) / 100; if (RIDE.cur) { o.rd = RIDE.cur; o.jp = [r(JEEP_AT.position.x), r(JEEP_AT.position.z), r(JEEP_AT.rotation.y)]; } const m = RIDES.filter(R => R.moved && R.id !== RIDE.cur); if (m.length) o.rp = m.map(R => [R.id, r(R.g.position.x), r(R.g.position.z), r(R.g.rotation.y)]); if (RIDE.siren) o.sr = 1; return o; }
 function rideReceive(s) {
@@ -23984,7 +24011,7 @@ function updatePrompt() {
   else if (carSeat) html = '<kbd>E</kbd> get out &nbsp; <kbd>V</kbd> inside / outside' + (IS_TOUCH ? '' : ' &nbsp; <kbd>F</kbd> cabin lamp');
   else if (!isDead && rideNear(playerGroup.position)) html = `<kbd>E</kbd> ${T('drive')} ${T(rideNear(playerGroup.position).name)}`;
   else if (!isDead && playerGroup.position.distanceTo(carGroup.position) < 3.6) {
-    const d = getRemoteDriver();
+    const d = remoteDriverName();
     const seat = chooseSeat();
     html = !seat ? 'The car is full' : d ? `<kbd>E</kbd> ride with ${d}` : '<kbd>E</kbd> drive';
   }
@@ -24158,7 +24185,7 @@ function die() {
     standUp(true);
     isDead = false;
     respawnInHouse();
-    monsters.forEach(m => { if (m.group.position.distanceTo(playerGroup.position) < 35) { m.dead = true; m.deathT = 99; } });
+    monstersAway(playerGroup.position, 35);
     subtitle(storyChapter === CH.ASYLUM && asyStep >= 1 ? 'You come to on cold tile. Your camera is still recording.' : storyChapter <= CH.HUM ? 'You wake up on the floor of the stone house. Your head is pounding.' : 'You come to on wet ground. Your camera is still recording.', 4);
   }, 3800 + late);
 }
@@ -24633,8 +24660,33 @@ function cineCaption(text) { setDom('cine-cap', 'text', text || ''); setDom('cin
 let cutFastForward = false; // a skipped film runs on to its end in an instant: its one-off moments are passed over, as a skip always did
 function once(key, fn) { if (!cineDone.has(key)) { cineDone.add(key); if (!cutFastForward) fn(); } }
 
+/* ---------- who sits where (Update 35) ----------
+   Every machine works its films out for itself, so the seats go by one order that is the same for all: the host drives, then the others by name. Whoever really sits in the car keeps his seat (real).
+   It used to be: you drive, on every screen, and nobody else is in the car. */
+function filmOrder() { const crew = crewNow(), h0 = crew.length ? mnPlayers.find(q => q.host) : null, host = h0 ? h0.name : getHostName(); return [...new Set([playerName, ...otherPlayers.keys(), ...crew])].sort((a, b) => (b === host) - (a === host) || (a < b ? -1 : 1)); }
+function filmSeats(real = true, old = null) {
+  const M = new Map(old || []), taken = s => { for (const v of M.values()) if (v === s) return true; return false; };
+  if (real) { if (inCar && SEAT[carSeat]) M.set(playerName, carSeat); otherPlayers.forEach((p, n) => { if (p.inCar && !p.dead && SEAT[p.carSeat] && !taken(p.carSeat)) M.set(n, p.carSeat); }); }
+  for (const n of filmOrder()) { if (M.has(n) || (n === playerName ? isDead : (otherPlayers.get(n) || {}).dead)) continue; const s = SEATS.find(q => !taken(q)); if (s) M.set(n, s); }
+  return M; }
+/* the fine face and hair of whoever will be seen, made while the picture is still black. -> are they all there? */
+function filmFine(list) { if (!humanNearWanted()) return true; let ok = true; for (const s of list) { const H = s && s.H; if (!H || H.blank || H.hi || !H.src) continue; if (H.ready) { try { humanNearNow([H]); } catch (e) { reportGameError('film-face', e); } } else ok = false; } return ok; }
+/* everybody of the night in the car of the opening. o.phone: you hold the phone, so you are at the wheel, and whoever would drive has your place; o.eyes: the picture is out of your own eyes; o.out: nobody is in it */
+const CSIT = { M: null, n: -1, t: 0 };
+const cineMine = () => (CSIT.M && CSIT.M.get(playerName)) || 'driver';
+function cineSit(o = {}) {
+  if (!CSIT.M || otherPlayers.size !== CSIT.n || nowSec - CSIT.t > 2) { CSIT.M = filmSeats(false, CSIT.M); CSIT.n = otherPlayers.size; CSIT.t = nowSec; }
+  const mine = cineMine(), at = o.phone ? 'driver' : mine;
+  if (!o.out && !o.eyes) { playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, at); placeSeated(playerGroup, at); if (!o.phone) { seatedLife(me, cineDt, 82, at); if (at === 'driver') driverIK(me, playerGroup); } }
+  else if (playerGroup.visible) { playerGroup.visible = false; seatBody(me, null); }
+  otherPlayers.forEach((p, n) => { let s = CSIT.M.get(n); if (s === at && s !== mine) s = mine; p.filmSeat = s || 'none'; const on = !o.out && !!s; p.model.visible = on; p.nameTag.visible = p.rifle.visible = p.beam.visible = false; if (p.spot) p.spot.light.intensity = 0; if (!on) return;
+    p.seated = true; seatBody(p, s); placeSeated(p.model, s); seatedLife(p, cineDt, 82, s); if (s === 'driver') driverIK(p, p.model); });
+}
+// the film is over: they are where they are
+function cineStand() { CSIT.M = null; CSIT.n = -1; otherPlayers.forEach(p => { if (!p.filmSeat) return; p.filmSeat = null; seatBody(p, null); p.seated = false; p.nameTag.visible = true; p.model.position.copy(p.targetPos); p.model.rotation.set(0, p.targetYaw || 0, 0); }); }
+
 function startCutscene() {
-  cutsceneActive = true; filmClears(); cineHold = { t: 0, ok: 0 }; cineT = -PRE; cineDone.clear(); blackTo(1, 0); soundFade(1, 9, 0.0);
+  cutsceneActive = true; filmClears(); cineHold = { t: 0, ok: 0 }; cineStand(); cineT = -PRE; cineDone.clear(); blackTo(1, 0); soundFade(1, 9, 0.0);
   cineSaved = { x: carGroup.position.x, z: carGroup.position.z, h: car.heading, lights: headlightsOn };
   document.documentElement.classList.add('cinema'); cineShow(true);
   setDom('cine-skip', 'text', IS_TOUCH ? 'HOLD TO SKIP' : 'HOLD ANY KEY TO SKIP'); skipHeld = false; skipHold = 0;
@@ -24657,7 +24709,7 @@ function endCutscene() {
   setHeadlights(carSnap ? !!carSnap.s.lights : cineSaved.lights);
   liftWheels();
   if (amajoun.scripted) { amajoun.group.visible = amajoun.visible = false; amajoun.state = 'hidden'; amajoun.scripted = false; }
-  seatBody(me, null); wheelHands.forEach(hd => { hd.rig.visible = false; hd.upper.visible = false; });
+  cineStand(); seatBody(me, null); wheelHands.forEach(hd => { hd.rig.visible = false; hd.upper.visible = false; });
   respawnInHouse();
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   lockPointer();
@@ -24674,6 +24726,8 @@ function endCutscene() {
   if (cineBeatFrom !== null) { const b = cineBeatFrom; cineBeatFrom = null; setTimeout(() => onChapterBeats(b), 6500); }
 }
 
+// your own eyes. From the back seat they look between the two in front
+function cineEyes(to) { const m = cineMine(), S = SEAT[m]; return to.set(S.x * (m[0] === 'r' ? 0.3 : 1), S.y + (m[0] === 'r' ? 0.05 : 0), S.z + (m[0] === 'r' ? 0.22 : 0)).applyMatrix4(bodyRoot.matrixWorld); }
 function carPoseAt(t) {
   if (t < DRIVE_START) { const p = cinePath.getPointAt(0), q = cinePath.getPointAt(0.002); return { p, h: Math.atan2(q.x - p.x, q.z - p.z), speed: 0, steer: 0 }; }
   if (t < DRIVE_END) {
@@ -24729,7 +24783,7 @@ function updateCutscene(dt) {
   if (chapCut) { if (updateSkipHold(dt)) return; updateChapterCut(dt); return; }
   if (updateSkipHold(dt)) return;
   /* (Update 34) the film does not begin before its picture is there: the first ones are drawn behind the black, and its clock starts when they come evenly and nothing is missing from them */
-  if (cineHold) { const H = cineHold, now = performance.now(), d = H.at ? now - H.at : 999; H.at = now; H.t += Math.min(0.5, d / 1000); H.ok = d < 70 && LATE.n === H.late ? H.ok + 1 : 0; H.late = LATE.n; if (H.ok >= 4 || H.t > 5 || window.__FILMNOW || window.__AUTO_PLAY) cineHold = null; else { updatePreroll(1e-4, 0); return; } }
+  if (cineHold) { const H = cineHold, now = performance.now(), d = H.at ? now - H.at : 999; H.at = now; H.t += Math.min(0.5, d / 1000); const all = filmFine([me, ...otherPlayers.values()]) && otherPlayers.size >= crewNow().length - 1; H.ok = all && d < 70 && LATE.n === H.late ? H.ok + 1 : 0; H.late = LATE.n; if (H.ok >= 4 || H.t > 5 || window.__FILMNOW || window.__AUTO_PLAY) cineHold = null; else { updatePreroll(1e-4, 0); return; } }
   cineT += dt * proPace(dt);
   if (cineT >= CINE_LEN) { endCutscene(); return; }
   if (cineT < 0) { updatePreroll(dt, cineT + PRE); return; }
@@ -24794,22 +24848,19 @@ function updateCutscene(dt) {
     camera.position.set(31, groundY(31, 53) + 1.35, 53); _ct.set(cp.x + (Math.sin(car.heading) * 1.2), cp.y + 1, cp.z + Math.cos(car.heading) * 1.2); if (!cineLook.on) { cineLook.on = true; cineLook.p.copy(_ct); } cineLook.p.lerp(_ct, 1 - Math.exp(-dt * 7)); camera.lookAt(cineLook.p); const d = camera.position.distanceTo(cp); fov = THREE.MathUtils.clamp(2 * Math.atan(3.4 / Math.max(4, d)) * 57.3, 15, 46); handHeld(t, 0.9); camFocusAt = _ct;
   } else if (t < 21) {         // C1: from the passenger seat: the driver's hands, the wipers fighting the rain
     bodyRoot.updateWorldMatrix(true, false);
-    camera.position.copy(SEAT.passenger).applyMatrix4(bodyRoot.matrixWorld);
     bodyRoot.getWorldQuaternion(_carQ);
-    _eul.set(-0.16 + Math.sin(t * 0.9) * 0.01, Math.PI + 0.5 + Math.sin(t * 0.5) * 0.03, 0.01); _lookQ.setFromEuler(_eul);
-    camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 62;
-    playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver'); seatedLife(me, cineDt, 82, 'driver'); driverIK(me, playerGroup);
-  } else if (t < DRIVE_END) {  // C2: the driver's eyes. Someone in the road.
-    playerGroup.visible = false;
+    if (otherPlayers.size) { camera.position.set(-0.03, 1.60, -0.94).applyMatrix4(bodyRoot.matrixWorld); _eul.set(-0.09 + Math.sin(t * 0.9) * 0.01, Math.PI + 0.10 + Math.sin(t * 0.5) * 0.03, 0.01); fov = 60; }   // (somebody sits where the camera was: from between the seats, over both shoulders)
+    else { camera.position.copy(SEAT.passenger).applyMatrix4(bodyRoot.matrixWorld); _eul.set(-0.16 + Math.sin(t * 0.9) * 0.01, Math.PI + 0.5 + Math.sin(t * 0.5) * 0.03, 0.01); fov = 62; } _lookQ.setFromEuler(_eul);
+    camera.quaternion.copy(_carQ).multiply(_lookQ);
+  } else if (t < DRIVE_END) {  // C2: your own eyes, from your own seat. Someone in the road.
     bodyRoot.updateWorldMatrix(true, false);
-    camera.position.copy(SEAT.driver).applyMatrix4(bodyRoot.matrixWorld);
+    cineEyes(camera.position);
     bodyRoot.getWorldQuaternion(_carQ);
     _eul.set(-0.06 + Math.sin(t * 7) * 0.002, Math.PI, 0); _lookQ.setFromEuler(_eul);
     camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 64 - (t - 21) * 3.2; handHeld(t * 1.4, 0.35); // a slow push in on him
   } else if (t < 26.15) {      // D1: the same eyes: both hands haul the wheel over, and the whole view goes round
-    bodyRoot.updateWorldMatrix(true, false); camera.position.copy(SEAT.driver).applyMatrix4(bodyRoot.matrixWorld); bodyRoot.getWorldQuaternion(_carQ); const k = (t - DRIVE_END) / 0.65; _eul.set(-0.16 - k * 0.12, Math.PI - k * 0.22, k * 0.07); _lookQ.setFromEuler(_eul); camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 66; handHeld(t * 5, 1.6);
+    bodyRoot.updateWorldMatrix(true, false); cineEyes(camera.position); bodyRoot.getWorldQuaternion(_carQ); const k = (t - DRIVE_END) / 0.65; _eul.set(-0.16 - k * 0.12, Math.PI - k * 0.22, k * 0.07); _lookQ.setFromEuler(_eul); camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 66; handHeld(t * 5, 1.6);
   } else if (t < 28.9) {       // D2: from the yard, low, with a long lens: it comes at you sideways, and past
-    if (playerGroup.visible) { playerGroup.visible = false; seatBody(me, null); }
     camera.position.set(-15.4, groundY(-15.4, -11.4) + 0.62, -11.4); _ct.set(cp.x, cp.y + 0.72, cp.z); if (cineLook.on !== 2) { cineLook.on = 2; cineLook.p.copy(_ct); } cineLook.p.lerp(_ct, 1 - Math.exp(-dt * 11)); camera.lookAt(cineLook.p); const d = camera.position.distanceTo(cp); fov = THREE.MathUtils.clamp(2 * Math.atan(2.7 / Math.max(3, d)) * 57.3, 20, 60); handHeld(t * 2.4, 1.5); camFocusAt = _ct;
   } else if (t < 32.4) {       // D3: beside it as it rocks to a stop: steam, the wipers still going, and behind it, between the trees, a house
     const k = smoothstep(28.9, 32.4, t); camera.position.set(-15.2 + k * 0.7, groundY(-15, -20.5) + 1.15 + k * 0.12, -21.2 + k * 0.3); _ct.set(cp.x + 0.6, cp.y + 1.05, cp.z + 0.4); camera.lookAt(_ct); fov = 47 - k * 5; handHeld(t * 1.3, 1.1); camFocusAt = _ct;
@@ -24827,7 +24878,8 @@ function updateCutscene(dt) {
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
   // in the car: hands on the wheel, rain on the glass
   const inside = t >= 18.5 && t < 26.15;
-  if (!FINE.s) wheelHands.forEach(hd => { hd.rig.visible = inside && !playerGroup.visible; });
+  cineSit({ out: t >= 32.4, eyes: t >= 21 && t < 26.15 });   // (seen from outside as well, through the glass: it used to drive with nobody in it)
+  if (!FINE.s) wheelHands.forEach(hd => { hd.rig.visible = inside && !playerGroup.visible && cineMine() === 'driver'; });
   windRain.visible = inside;
   if (inside) updateWindscreenRain(dt);
   updateSideRain(dt, inside);
@@ -24973,7 +25025,7 @@ function updateVmPhone(t) {
 const cineLook = { on: false, p: new THREE.Vector3() };
 function updatePreroll(dt, t) {
   const pose = carPoseAt(0); carGroup.position.set(pose.p.x, groundY(pose.p.x, pose.p.z), pose.p.z); car.heading = pose.h; car.speed = 0; car.yawRate = 0; car.accel = 0; placeCarOnTerrain(dt); once('pre0', () => { setHeadlights(false); cineLook.on = false; }); if (t > 1.9) once('pre1', () => blackTo(0, 3.6)); if (t > PRE - 1.15) once('pre2', () => blackTo(1, 0.9)); if (t > PRE - 0.12) once('pre3', () => blackTo(0, 1.3));
-  playerGroup.position.copy(carGroup.position); playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver'); holdPhone(0.1); const k = smoothstep(1.5, PRE + 1.5, t), h = car.heading, fx = Math.sin(h), fz = Math.cos(h), cp = carGroup.position;
+  playerGroup.position.copy(carGroup.position); cineSit({ phone: true }); holdPhone(0.1); const k = smoothstep(1.5, PRE + 1.5, t), h = car.heading, fx = Math.sin(h), fz = Math.cos(h), cp = carGroup.position;
   camera.rotation.order = 'YXZ'; const D = 9.5 - k * 5.6, S = 5.2 - k * 2.5; camera.position.set(cp.x + fx * D + fz * S, groundY(cp.x + fx * D + fz * S, cp.z + fz * D - fx * S) + 1.35 + k * 0.15, cp.z + fz * D - fx * S); me.headG.getWorldPosition(_ct); _ct.y -= 0.16; camera.lookAt(_ct); handHeld(t * 0.8, 0.7); camFocusAt = _ct; const fov = 40 - k * 9; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); } windRain.visible = true; updateWindscreenRain(dt); updateSideRain(dt, true); cineCaption(''); cineClear(cp);
 }
 /* the prologue: no driving yet, the Jeep waits at the start of the road with its engine running */
@@ -25004,7 +25056,7 @@ function updatePrologue(dt, t) {
   if (t < 26) {
     // in the parked Jeep, engine off, rain on the glass: the driver holds the phone and plays the messages back.
     // Over the right shoulder; the screen lights the hands and face. A slow push in, a little handheld drift.
-    playerGroup.position.copy(carGroup.position); playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver');
+    playerGroup.position.copy(carGroup.position); cineSit({ phone: true });
     holdPhone(t);
     const k = smoothstep(0, 24, t);
     bodyRoot.getWorldDirection(_proF);                                           // the car's forward
@@ -25013,25 +25065,24 @@ function updatePrologue(dt, t) {
     camera.position.copy(_proS).addScaledVector(_proF, 0.045 + k * 0.06).addScaledVector(_proR, 0.085 - k * 0.055).add(_proU.set(0, 0.165 - k * 0.03, 0));
     camera.lookAt(_ct.copy(cinePhone.position).addScaledVector(_proU.set(0, 1, 0), -0.012)); fov = 40 - k * 9; handHeld(t * 0.7, 0.14); camFocusAt = cinePhone.position;
   } else if (t < 35) {         // over Saint Verity: a slow orbit, coming down
-    if (cinePhone.visible) { putPhoneAway(); if (cineRim) cineRim.intensity = 0; playerGroup.visible = false; seatBody(me, null); }
+    if (cinePhone.visible) { putPhoneAway(); if (cineRim) cineRim.intensity = 0; } cineSit({ out: true });
     const k = (t - 26) / 9, a = 2.2 + k * 0.6, r = 92 - k * 22;
     camera.position.set(250 + Math.sin(a) * r, groundY(250, 125) + 46 - k * 16 + Math.sin(t * 0.7) * 0.4, 125 + Math.cos(a) * r);
     _proT.set(250, groundY(250, 125) + 9, 125); camera.lookAt(_proT); fov = 44; handHeld(t * 0.6, 2.5); camFocusAt = _proT;
     playerGroup.position.set(250, groundY(250, 125), 125);
   } else if (t < 45) {         // Verity Landing: drifting along the pier toward MERCY on the shoal
-    const k = smoothstep(35, 45, t);
+    cineSit({ out: true }); const k = smoothstep(35, 45, t);
     camera.position.set(366 - k * 9, 2.6 + Math.sin(t * 0.9) * 0.08, 146.5 - k * 2.5);
     _proT.set(346, 3.2, 133.5); camera.lookAt(_proT); fov = 46 - k * 6; handHeld(t, 1); camFocusAt = _proT;
     playerGroup.position.set(320, PY, 140);
   } else {                     // the Jeep at the start of the road: from the passenger seat, the driver, the wipers
     bodyRoot.updateWorldMatrix(true, false);
-    camera.position.copy(SEAT.passenger).applyMatrix4(bodyRoot.matrixWorld);
     bodyRoot.getWorldQuaternion(_carQ);
     const k = smoothstep(45, 55, t);
-    _eul.set(-0.12 - k * 0.05 + Math.sin(t * 0.8) * 0.008, Math.PI + 0.62 - k * 0.5, 0.01); _lookQ.setFromEuler(_eul);
-    camera.quaternion.copy(_carQ).multiply(_lookQ); fov = 60;
-    playerGroup.position.copy(carGroup.position);
-    playerGroup.visible = true; setBodyShadowOnly(false); seatBody(me, 'driver'); placeSeated(playerGroup, 'driver'); seatedLife(me, cineDt, 82, 'driver'); driverIK(me, playerGroup);
+    if (otherPlayers.size) { camera.position.set(-0.10 + k * 0.08, 1.47, 0.54 - k * 0.05).applyMatrix4(bodyRoot.matrixWorld); _eul.set(-0.07 + Math.sin(t * 0.8) * 0.008, 0.10 - k * 0.12, 0.01); fov = 66; }   // (with friends: from the dashboard, looking back at all of you)
+    else { camera.position.copy(SEAT.passenger).applyMatrix4(bodyRoot.matrixWorld); _eul.set(-0.12 - k * 0.05 + Math.sin(t * 0.8) * 0.008, Math.PI + 0.62 - k * 0.5, 0.01); fov = 60; } _lookQ.setFromEuler(_eul);
+    camera.quaternion.copy(_carQ).multiply(_lookQ);
+    playerGroup.position.copy(carGroup.position); cineSit();
   }
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const inside = t >= 45 || t < 26;
@@ -26197,19 +26248,23 @@ const gpt = (x, z, h = 0) => new THREE.Vector3(x, groundY(x, z) + h, z);
 // The cast is whoever is actually there: everyone within reach of where the film happens, each starting where they
 // really are (on foot) or at their own car door (if they drove up), or still in their seat when the film is about the car.
 const CAST_RANGE = 70;
-function castLooks(stage) {
-  const out = [], near = q => !stage || q.distanceTo(stage) < CAST_RANGE;
+/* (Update 35) ride: the film is about the car. Then everybody of the night is in it, wherever they stand, in the seat they have on every screen (filmSeats in 09c_cinematic.js): 1 they sit there from the start, 2 they get in. And the cast comes in one
+   order for all, so that the one who goes first on your screen goes first on his: it used to be whoever was watching */
+function castLooks(stage, ride = 0) {
+  const out = [], near = q => !stage || ride || q.distanceTo(stage) < CAST_RANGE;
   const me0 = inCar ? carGroup.position : playerGroup.position;
-  if (!isDead && near(me0)) out.push({ look: LOOK, name: displayName(), pos: me0.clone(), inCar, seat: carSeat, self: true });
-  otherPlayers.forEach((p, k) => { if (out.length >= 4 || p.dead) return; const q = p.inCar ? carGroup.position : p.model.position; if (!near(q)) return;
-    out.push({ look: decodeLook(p.lk) || { g: 'm', jacket: 0x4a3c2a, legs: 0x1f2633, hair: 0x241a13, skin: 0xb8917a }, name: p.nm || k, pos: q.clone(), inCar: !!p.inCar, seat: p.carSeat }); });
+  if (!isDead && near(me0)) out.push({ look: LOOK, name: displayName(), pos: me0.clone(), inCar, seat: carSeat, self: true, id: playerName });
+  otherPlayers.forEach((p, k) => { if (out.length >= 4 || p.dead || !p.model) return; const q = p.inCar ? carGroup.position : p.model.position; if (!near(q)) return;
+    out.push({ look: decodeLook(p.lk) || { g: 'm', jacket: 0x4a3c2a, legs: 0x1f2633, hair: 0x241a13, skin: 0xb8917a }, name: p.nm || k, pos: q.clone(), inCar: !!p.inCar, seat: p.carSeat, id: k }); });
+  if (out.length > 1) { const O = filmOrder(); out.sort((a, b) => O.indexOf(a.id) - O.indexOf(b.id)); }
+  if (ride) { const M = filmSeats(); out.forEach(c => { const s = M.get(c.id); if (!s) return; c.filmSeat = s; if (ride === 1) { c.inCar = true; c.seat = s; } }); }
   return out;
 }
 /* (Update 32) A face that looks into the lens and is large in the picture is what the shot is about, wherever it stands: the lens goes to it. It used to go to the middle of the picture, so the wall was sharp and the person before it a blur */
 const _ffP = new THREE.Vector3(), _ffN = new THREE.Vector3(), _ffO = new THREE.Vector3();
 function filmFace(C) { let best = 0.075; const tan = Math.tan(camera.fov * Math.PI / 360); C.actors.forEach(a => { const s = a && (a.s || a), h = s && s.headG; if (!h || !s.group || s.group.visible === false) return; _ffN.set(0, 0, -1).transformDirection(h.matrixWorld); _ffP.setFromMatrixPosition(h.matrixWorld).addScaledVector(_ffN, 0.08); const d = _ffP.distanceTo(camera.position); if (d < 0.3 || d > 6 || _ffN.dot(_ffO.subVectors(camera.position, _ffP)) < d * 0.1) return; const k = 0.24 / (2 * d * tan); if (k <= best) return; _ffO.copy(_ffP).project(camera); if (_ffO.z < 1 && Math.abs(_ffO.x) < 0.95 && Math.abs(_ffO.y) < 0.95) { best = k; _ffP.y += 0.06; C.face = (C.face || new THREE.Vector3()).copy(_ffP); } }); return best > 0.075 ? C.face : null; }
-function makeActors(stage) {
-  return castLooks(stage).map((c, i) => { const s = shadeSurvivor(buildSurvivor(c.look.jacket)); applyLook(s, c.look); { const w = c.self ? me : [...otherPlayers.values()].find(o => (o.nm || '') === c.name) || me; s.wet.value = w.wet.value; s.wetS.value = w.wetS.value; s.wetJ.value = s.wet.value * (REPEL[s.lookJt] ?? 1); } scene.add(s.group); return { s, i, wetT: 0, name: c.name, real: c, speed: 0, pose: null, poseK: 0, look: 0, torch: false, last: null }; });
+function makeActors(stage, ride) {
+  return castLooks(stage, ride).map((c, i) => { const s = shadeSurvivor(buildSurvivor(c.look.jacket)); applyLook(s, c.look); { const w = c.self ? me : otherPlayers.get(c.id) || me; s.wet.value = w.wet.value; s.wetS.value = w.wetS.value; s.wetJ.value = s.wet.value * (REPEL[s.lookJt] ?? 1); } scene.add(s.group); return { s, i, wetT: 0, name: c.name, real: c, seat: c.filmSeat || null, speed: 0, pose: null, poseK: 0, look: 0, torch: false, last: null }; });
 }
 // where someone in a seat gets out: beside their own door, on the ground
 const _door = new THREE.Vector3();
@@ -26356,7 +26411,7 @@ function playChapterCut(ch, prev) {
 function filmBegin(C) {
   C.wait = undefined; blackTo(1, 0); chapCut.def = C.make();
   const D0 = chapCut.def, stage = D0.stage || D0.shots[0][3];
-  chapCut.actors = makeActors(stage);
+  chapCut.actors = makeActors(stage, D0.ride);
   D0.setup(chapCut.actors);
   blockActors(chapCut.actors, D0);
   humanNearNow([...BDY.all].filter(H => H.s.group.visible && H.s.group.parent && H.src && (Object.values(chapCut.actors || {}).some(q => q && (q === H.s || q.P === H.s || q.S === H.s || q.s === H.s)))));   // (whoever is on the stage: the fine face and hair before the picture comes up)
@@ -26375,7 +26430,7 @@ function cineShow(on) { const e = document.getElementById('cine'); clearTimeout(
    the pictures and the shapes are on the card; then its first picture again until a few come evenly, with nothing missing. Only then does its clock start and the black goes. Five seconds at the most */
 function filmUp(C) { C.hold = null; const D = C.def; SHQ.film = false; if (!(D.sink < 0) && !D.ownBlack) blackTo(0, 0.65); }
 function filmHolds(C) { const H = C.hold; if (!H) return false; const D = C.def, now = performance.now(), d = H.at ? now - H.at : 999; H.at = now; H.t += Math.min(0.5, d / 1000); H.n++; SHQ.film = true; if (SHQ.staged()) try { SHQ.near(camera.position.x, camera.position.z); SHQ.poll(8); SHQ.work(12, 6); } catch (e) { reportGameError('film-ready', e); }
-  const whole = LATE.n === H.late; H.late = LATE.n; if (H.k < D.shots.length) { if (whole || (H.stay = (H.stay || 0) + 1) > 14) { H.k++; H.stay = 0; } } else H.ok = whole && d < 90 ? H.ok + 1 : 0;
+  const whole = LATE.n === H.late, all = filmFine(C.actors.map(a => a.s)); H.late = LATE.n; if (H.k < D.shots.length) { if (whole || (H.stay = (H.stay || 0) + 1) > 14) { H.k++; H.stay = 0; } } else H.ok = whole && all && d < 90 ? H.ok + 1 : 0;
   if (H.ok >= 4 || H.t > 5) { filmUp(C); return false; } return true; }
 function updateChapterCut(dt) {
   const C = chapCut; if (dt <= 0) return; if (C.wait !== undefined) { C.wait -= dt; if (C.wait <= 0) filmBegin(C); return; }
@@ -26403,6 +26458,8 @@ function updateChapterCut(dt) {
   autoWalk(C.actors, t, dt); C.actors.forEach(a => weightOn(a, dt));
   // an actor walking into the lens is cut out of the frame (no head filling half the shot)
   C.actors.forEach(a => {
+    // (somebody in a seat stays where he is: a film in the car is about the people in it. Only not when the camera is where his own eyes are)
+    if (a.seated) { _cu.copy(SEAT[a.seated] || SEAT.driver).applyMatrix4(bodyRoot.matrixWorld); a.s.group.visible = !a.hid && _cu.distanceTo(camera.position) > 0.27; return; }
     const ap = a.s.group.position; _cu.set(ap.x, ap.y + 1.1, ap.z);
     const dc = _cu.distanceTo(camera.position), dl = _cu.distanceTo(_cl2), dcl = camera.position.distanceTo(_cl2);
     _cbDir.subVectors(_cl2, camera.position).normalize();
@@ -26433,7 +26490,7 @@ function updateChapterCut(dt) {
 function placeAfterFilm(C) {
   const mine = C.actors && C.actors.find(a => a.real && a.real.self);
   if (!mine || isDead || C.def.stay) return;   // (stay: a film about the place, not about you: you're where you were, in your seat if you had one)
-  if (mine.seated) { if (!inCar && !seatTaken(mine.seated)) { enterCar(mine.seated); domeLevel = 0; } return; }   // (they have been sitting there all along: no door has opened, and the lamp in the roof stays off)
+  if (mine.seated) { const s = !seatTaken(mine.seated) ? mine.seated : freeSeat(); if (!inCar && s) { enterCar(s); domeLevel = 0; } return; }   // (they have been sitting there all along: no door has opened, and the lamp in the roof stays off)
   const g = mine.s.group, p = g.position;
   if (!isFinite(p.x) || !isFinite(p.z)) return;
   const want = new THREE.Vector3(p.x, 0, p.z); want.y = supportY(want.x, want.z, p.y + 0.15);
@@ -26496,7 +26553,7 @@ function filmCarEnd(C) { if (!C.carWas) return; cutsceneDriving = false; const W
 CUTS[CH.ROAD] = () => {
   const S = STATION, G = (x, y, z) => { const p = S.w(x, 0, z - 10); return new THREE.Vector3(p.x, groundY(p.x, p.z) + y, p.z); }, door = S.w(0, SFY, -10), P0 = G(5, 0, -12.6 - 0.2), curve = new THREE.CatmullRomCurve3([G(5, 0, -12.8), G(-1.5, 0, -11.9), G(-9, 0, -9.4), G(-18, 0, -4.4), G(-27, 0, 3), G(-41, 0, 19), G(-54, 0, 33), G(-66, 0, 46)]), L = curve.getLength(), h0 = (() => { const t = curve.getTangentAt(0.001); return Math.atan2(t.x, t.z); })(), GO = 7.0, look = new THREE.Vector3().copy(P0).setY(P0.y + 1), wheel = new THREE.Vector3(), him = door.clone().setY(door.y + 1.7), seats = ['driver', 'passenger', 'rearL', 'rearR'];
   const at = t => { const u = Math.max(0, t - GO), v = Math.min(15, 3.5 * u * smoothstep(0, 1.1, u)); return v; };
-  return { len: 15.5, stage: P0, carOk: true, light: 1.15,
+  return { len: 15.5, stage: P0, carOk: true, ride: 2, light: 1.15,
     shots: [[0, 3.4, G(-3.4, 1.4, -17.4), G(1.2, 1.7, -5), G(-2.2, 1.3, -16.6), look, 44, { free: true }],
       [3.4, 6.6, G(-3.1, 1.15, -7.6), him, G(-2.4, 1.3, -6.9), him, 40, { free: true }],
       [6.6, 8.7, G(8.6, 0.5, -11.0), wheel, G(8.9, 0.62, -10.6), wheel, 34, { free: true }],
@@ -26505,7 +26562,7 @@ CUTS[CH.ROAD] = () => {
     captions: [[0.6, 3.2, 'The tape. His voice. Then not his voice.'], [3.9, 6.5, 'He was already inside the building with us.'], [9, 11.6, 'Saint Verity. East, up the hill.'], [12.2, 15, 'Don\'t stop for anything.']],
     setup(A) { filmCar(P0, h0, 0, 0, 0); setHeadlights(false); A.forEach((a, i) => place(a, door.clone().add(new THREE.Vector3(i * 0.7, 0, -0.6 - i * 0.5)), P0)); const B = makeBerkhanActor(); chapCut.berk.push(B); B.group.position.copy(door).z += 1.6; B.group.rotation.y = Math.PI; B.group.visible = false; },
     update(t, dt, A) {
-      bodyRoot.updateWorldMatrix(true, false); A.forEach((a, i) => { const dr = carDoorSpot(seats[i % 4]); a.torch = false; if (t < 3.42 + i * 0.12 && !a.seated) { a.speed = actorPath(a, [door.clone().add(new THREE.Vector3(i * 0.7, 0, -0.6)), G(1.2 + i * 0.4, 0, -6.4), dr], t, 0.05, 3.36 + i * 0.12) / Math.max(dt, 1e-3); a.look = t > 1.1 && t < 1.9 ? 0.5 : 0; } else if (!a.seated && t >= 3.42 + i * 0.12) { a.seated = seats[i % 4]; a.walk = null; seatBody(a.s, a.seated); placeSeated(a.s.group, a.seated); once('in' + i, () => { sfxCarDoor('in', P0, false); }); } });
+      bodyRoot.updateWorldMatrix(true, false); A.forEach((a, i) => { const st = a.seat || seats[i % 4], dr = carDoorSpot(st); a.torch = false; if (t < 3.42 + i * 0.12 && !a.seated) { a.speed = actorPath(a, [door.clone().add(new THREE.Vector3(i * 0.7, 0, -0.6)), G(1.2 + i * 0.4, 0, -6.4), dr], t, 0.05, 3.36 + i * 0.12) / Math.max(dt, 1e-3); a.look = t > 1.1 && t < 1.9 ? 0.5 : 0; } else if (!a.seated && t >= 3.42 + i * 0.12) { a.seated = st; a.walk = null; seatBody(a.s, a.seated); placeSeated(a.s.group, a.seated); once('in' + i, () => { sfxCarDoor('in', P0, false); }); } });
       const B = chapCut.berk[0]; B.group.visible = t > 3.55; if (t > 3.55) { if (t < 6.4) actorPath(B, [door.clone().add(new THREE.Vector3(0, 0, 1.6)), door.clone().add(new THREE.Vector3(-0.2, 0, -1.9))], t, 3.6, 6.4, false); else actorPath(B, [door.clone().add(new THREE.Vector3(-0.2, 0, -1.9)), G(0.6, 0, -8.6), G(-1.2, 0, -10.6)], t, 7.4, 13.2, false); B.sprint = false; filmGait(B, dt, t < 6.4 || t > 7.4 && t < 13.2 ? 1 : 0); him.copy(B.group.position); him.y += 1.95; }
       if (t > 4.9) once('starter', () => sfxStarter(P0)); if (t > 6.2) once('lamps', () => setHeadlights(true)); if (t > GO - 0.1) once('go', () => { if (!FINE.s) startTyres(); sfxLongSlide(P0, 1.9); }); if (t > 12.6) once('s', () => berkhanScream(B, 0.75, true));
       // the car
@@ -27324,14 +27381,13 @@ const FILM_IX = {
     { t0: 7.2, t1: 11.2, cam: [CRASH.x + 1.5, 1.1, CRASH.z - 1.5], look: 'jeep', fov: 40, to: { cam: [CRASH.x + 1.2, 1.3, CRASH.z - 1.2] } },
     { t0: 11.2, t1: 15, cam: [crashSite.M.x + 1.0, 0.75, crashSite.M.z + 1.5], look: 'x', fov: 48, to: { cam: [crashSite.M.x + 0.8, 0.95, crashSite.M.z + 1.2] } }],
 };
-CUTS[CH_IX] = () => { const d = filmFromData(FILM_IX)(); d.carOk = d.stay = true; return d; };
+CUTS[CH_IX] = () => { const d = filmFromData(FILM_IX)(); d.carOk = d.stay = true; d.ride = 1; return d; };
 // everyone in the Jeep on the south road. Each computer works this out for itself at the same moment, so the seats go
 // by who joined first (the host drives), never by who asked first: nobody ends up on anybody's lap
 function p2Seats() {
   carGroup.position.set(52, 0, -52); carGroup.position.y = groundY(52, -52); car.heading = Math.atan2(-38, 38); car.speed = 0; placeCarOnTerrain(1);
   if (inCar) return;
-  const host = getHostName(), order = [...new Set([playerName, ...otherPlayers.keys(), ...crewNow()])].sort((a, b) => (b === host) - (a === host) || (a < b ? -1 : 1));
-  const mine = SEATS[order.indexOf(playerName)]; enterCar(mine && !seatTaken(mine) ? mine : freeSeat());
+  const mine = filmSeats().get(playerName); enterCar(mine && !seatTaken(mine) ? mine : freeSeat());
 }
 function startPartTwo() {
   clearTape(true);
@@ -28584,6 +28640,7 @@ function cxBells(dt) {
 const cxMine = () => CX.helm === 'me' || (CX.helm === null && isAuthority());
 function cxSteerTo(x, z, tel) { const a = Math.atan2(z - CX.p.z, x - CX.p.x), e = Math.atan2(Math.sin(a - CX.h), Math.cos(a - CX.h)); CX.rudWant = THREE.MathUtils.clamp(e * 1.7 - CX.r * 5, -1, 1); CX.tel = tel; }
 function cxSail(dt) {
+  if (CX.helm && CX.helm !== 'me' && !otherPlayers.has(CX.helm)) { CX.helm = null; CX.net = null; }   // (whoever had the wheel has left the night)
   const run = CX.eng ? 1 : 0;
   if (CX.auto) { // the last hundred metres: the lake brings her in, whatever the wheel says
     const A = CX.auto; A.t = Math.min(1, A.t + dt / A.T); const e = A.t, k = 1 - Math.pow(1 - e, 1.7), q = 1 - k, x0 = CX.p.x, z0 = CX.p.z; CX.p.x = q * q * q * A.a.x + 3 * q * q * k * A.b.x + 3 * q * k * k * A.c.x + k * k * k * cxHome.x; CX.p.z = q * q * q * A.a.z + 3 * q * q * k * A.b.z + 3 * q * k * k * A.c.z + k * k * k * cxHome.z; const v = Math.hypot(CX.p.x - x0, CX.p.z - z0) / Math.max(dt, 1e-3), h0 = CX.h; let want = v > 0.02 ? Math.atan2(CX.p.z - z0, CX.p.x - x0) : 0; want = lerpAngle(want, 0, smoothstep(0.72, 1, e)); CX.h = lerpAngle(CX.h, want, Math.min(1, dt * (0.9 + e * 1.6))); if (e >= 1) { CX.h = lerpAngle(CX.h, 0, Math.min(1, dt * 3)); if (Math.abs(CX.h) < 0.002) { CX.h = 0; CX.p.copy(cxHome); CX.auto = null; cxDocked(); } } CX.v = v; CX.r = Math.atan2(Math.sin(CX.h - h0), Math.cos(CX.h - h0)) / Math.max(dt, 1e-3); CX.tel = e < 0.6 ? 1 : 0; CX.rud += (THREE.MathUtils.clamp(CX.r * 6, -1, 1) - CX.rud) * Math.min(1, dt * 2); }
@@ -28615,8 +28672,8 @@ function cxWakeOff() { if (!CX.wk) return; CX.wk = false; WAKE.S = 0.24; WAKE.R.
 
 /* ---------- the wheel ---------- */
 const HELM_X = 337.36, HELM_Z = 133.5, HELM_Y = 1.62;
-function cxTakeHelm() { if (CX.helm && CX.helm !== 'me') { hwSay('Somebody has the wheel.', 'Dümende biri var.', 2.4); return; } CX.helm = 'me'; CX.grip = 'wheel'; CX.rudWant = CX.rud; const p = playerGroup.position; p.set(HELM_X + SHIP.ox, FY, HELM_Z + SHIP.oz); velocityY = 0; yaw = -Math.PI / 2; pitch = -0.08; sfxClick(); sendWorldEdit({ action: 'cx', k: 'helm', on: 1 }); if (part2.runner && part2.runner.ch === CH_XIII) part2.runner.flags.helm = true; }
-function cxLeaveHelm() { if (CX.helm === 'me') { CX.helm = null; CX.sent = 0; sendWorldEdit({ action: 'cx', k: 'helm', on: 0 }); } CX.grip = null; if (CX.hud) CX.hud.style.display = 'none'; cxArmsShow(false); camera.rotation.z = 0; }
+function cxTakeHelm() { if (CX.helm && CX.helm !== 'me') { hwSay('Somebody has the wheel.', 'Dümende biri var.', 2.4); return; } CX.helm = 'me'; CX.grip = 'wheel'; CX.rudWant = CX.rud; const p = playerGroup.position; p.set(HELM_X + SHIP.ox, FY, HELM_Z + SHIP.oz); velocityY = 0; yaw = -Math.PI / 2; pitch = -0.08; sfxClick(); sendWorldEdit({ action: 'cx', k: 'helm', on: 1, sure: 1 }); if (part2.runner && part2.runner.ch === CH_XIII) part2.runner.flags.helm = true; }
+function cxLeaveHelm() { if (CX.helm === 'me') { CX.helm = null; CX.sent = 0; sendWorldEdit({ action: 'cx', k: 'helm', on: 0, sure: 1 }); } CX.grip = null; if (CX.hud) CX.hud.style.display = 'none'; cxArmsShow(false); camera.rotation.z = 0; }
 const CX_ORDER = { en: ['ASTERN', 'STOP', 'SLOW', 'HALF', 'FULL'], tr: ['TORNİSTAN', 'STOP', 'AĞIR', 'YARIM', 'TAM'] };
 function cxOrder(d) { const t = THREE.MathUtils.clamp(CX.tel + d, -1, 3); if (t === CX.tel) return; CX.tel = t; sfxTelegraph(shipAt(338.32, FY + 1.2, 134.62)); if (part2.runner) part2.runner.flags.ordered = true; }
 function cxHands(dt) { // (instead of walking: called by updatePlayerMovement)
@@ -28656,11 +28713,13 @@ function cxWheelArms(dt) {
 /* ---------- the rowing boat ---------- */
 function cxBoat() { if (CX.boat) return CX.boat; const b = CAMP.boat.clone(); b.visible = false; scene.add(b); const om = CWM.greyLog, mk = s => { const g = new THREE.Group(), lo = new THREE.Mesh(cylG(0.021, 0.026, 2.5, 10), om), bl = new THREE.Mesh(softBox(0.15, 0.62, 0.022, 0.01, 1), om), hd = new THREE.Mesh(cylG(0.018, 0.018, 0.22, 10), CWM.rope); lo.rotation.z = Math.PI / 2; lo.position.x = s * 0.72; bl.rotation.z = Math.PI / 2; bl.position.x = s * 2.2; hd.rotation.z = Math.PI / 2; hd.position.x = -s * 0.44; g.add(lo, bl, hd); g.traverse(m => { m.castShadow = true; }); b.add(g); return g; }; b.userData.oars = [mk(1), mk(-1)]; return CX.boat = b; }   // (in the boat's own space +Z is the bow, so +X is the left hand)
 const cxSeat = (i, o) => { const R = CX.row, f = [0.02, -0.92, 0.92, -1.3][i] ?? 0, s = Math.sin(R.a), c = Math.cos(R.a); return o.set(R.x + s * f, WATER_LEVEL - 0.02 + R.y, R.z + c * f); };   // (a: 0 = toward +z)
-function cxRowStart() { const b = cxBoat(), k = [playerName, ...otherPlayers.keys()].sort(), i = Math.max(0, k.indexOf(playerName)); CX.row = { x: STG.x + 26, z: STG.z + 66, a: Math.PI + 0.3, v: 0, w: 0, y: 0, st: 0, ph: [0, 0], seat: i, rower: null, pull: [0, 0] }; b.visible = true; CX.grip = 'oars'; yaw = CX.row.a + Math.PI; pitch = -0.02; CX.row.yaw0 = CX.row.a; MERCY.ladder.visible = true; }
+const cxRowNo = () => Math.max(0, [playerName, ...otherPlayers.keys()].sort().indexOf(playerName));
+function cxRowStart() { const b = cxBoat(), i = cxRowNo(); CX.row = { x: STG.x + 26, z: STG.z + 66, a: Math.PI + 0.3, v: 0, w: 0, y: 0, st: 0, ph: [0, 0], seat: i, rower: null, pull: [0, 0] }; b.visible = true; CX.grip = 'oars'; yaw = CX.row.a + Math.PI; pitch = -0.02; CX.row.yaw0 = CX.row.a; MERCY.ladder.visible = true; }
 function cxRowEnd() { CX.row = null; if (CX.grip === 'oars') CX.grip = null; cxArmsShow(false); }
 function cxRowPlay(dt) {
   const R = CX.row, b = CX.boat; if (!R) { CX.grip = null; return; } const blocked = inventoryOpen || noteOpen || isDead, jx = joy.active ? joy.x : 0, jy = joy.active ? -joy.y : 0, f = blocked ? 0 : (keys.KeyW || jy > 0.25 ? 1 : 0) - (keys.KeyS || jy < -0.35 ? 1 : 0), t = blocked ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (Math.abs(jx) > 0.3 ? jx : 0);
-  const mine = R.rower === null ? R.seat === 0 : R.rower === playerName; if (mine) {
+  if (R.rower && !otherPlayers.has(R.rower)) { R.rower = R.net = null; R.seat = cxRowNo(); }   // (Update 35: whoever was rowing has left: the oars are the next one's. Nobody could row any more)
+  const mine = R.rower === null && R.seat === 0; if (mine) {
     // each oar has its own stroke: dip, pull, lift, reach. Lean on one and she comes round
     [0, 1].forEach(i => { const s = i ? 1 : -1, w = f ? f * (1 - 0.75 * Math.max(0, t * s)) : t ? -s * t * 0.8 : 0, on = Math.abs(w) > 0.08 || R.ph[i] > 0.02; if (on) { const p0 = R.ph[i]; R.ph[i] += dt / 1.75 * (0.7 + Math.min(1, Math.abs(w)) * 0.3); if (Math.abs(w) > 0.08) R.pull[i] = w; if (p0 < 0.1 && R.ph[i] >= 0.1) sfxOar(_cx1.set(R.x, 0, R.z)); if (R.ph[i] >= 1) R.ph[i] = Math.abs(w) > 0.08 ? R.ph[i] - 1 : 0; } const q = R.ph[i], F = q > 0.1 && q < 0.5 ? Math.sin((q - 0.1) / 0.4 * Math.PI) * R.pull[i] : 0; R.v += F * dt * 1.55; R.w += -s * F * dt * 1.7; if (F && Math.random() < dt * 9) { const c = Math.cos(R.a), sn = Math.sin(R.a); emitFx(R.x + c * -s * 2.4, WATER_LEVEL + 0.04, R.z - sn * -s * 2.4, 0, 0.5 + Math.random() * 0.5, 0, FX_WATER, 0.5, 0.8, 0.22); } });
     R.v *= 1 - Math.min(1, dt * 0.42); R.w *= 1 - Math.min(1, dt * 1.5); R.a -= R.w * dt * 1.05; const nx = R.x + Math.sin(R.a) * R.v * dt, nz = R.z + Math.cos(R.a) * R.v * dt; const inShip = nx > STG.x - 15.4 && nx < STG.x + 15.6 && Math.abs(nz - STG.z) < 4.55; if (!inShip) { R.x = nx; R.z = nz; } else { if (Math.abs(R.v) > 0.5) { sfxHullHit(_cx1.set(R.x, 0, R.z), 0.5); camShake = Math.max(camShake, 0.15); } R.v *= -0.2; }
@@ -28690,14 +28749,14 @@ function updateWalkers(dt) { CX.walkK += (CX.walkWant - CX.walkK) * Math.min(1, 
 const CLIMB_T = { grip: 2.4, up: 5.2, over: 7.4 };
 function cxClimber(id, side, x) { if (CX.climb.length >= 5 || CX.climb.some(c => c.id === id)) return; const b = buildBerkhan(), edge = x > 352 ? 3.5 * (1 - ((x - 352) / 9) ** 2) : 3.5; b.group.visible = false; scene.add(b.group); CX.climb.push({ id, b, side, x, edge, t: 0, lit: 0, st: 'up', path: null, hp: 0.95, y: 0, off: 0, seed: Math.random() * 9 }); sfxHandSlap(shipAt(x, FY + 0.9, 133.5 + side * edge), 1.1); }
 function cxLitBy(at) { camera.getWorldDirection(_cx2); _cx3.copy(at).sub(camera.position); const d = _cx3.length(), a = _cx2.angleTo(_cx3.normalize()), on = CX.grip === 'wheel' ? CX.eng || MERCY.lit > 0.5 : (flashlightOn && battery > 0 && flashlight.intensity > 10); return !isDead && on && a < (CX.grip === 'wheel' ? 0.2 : 0.24) + 1.2 / Math.max(3, d) && d < 34; }
-function cxDropClimber(c, tell) { if (c.st === 'fall') return; c.st = 'fall'; c.ft = 0; if (tell) sendWorldEdit({ action: 'cx', k: 'drop', id: c.id }); sfxHandSlap(c.b.group.position, 0.7); CX.dropped = (CX.dropped || 0) + 1; }
+function cxDropClimber(c, tell) { if (c.st === 'fall') return; c.st = 'fall'; c.ft = 0; if (tell) sendWorldEdit({ action: 'cx', k: 'drop', id: c.id, sure: 1 }); sfxHandSlap(c.b.group.position, 0.7); CX.dropped = (CX.dropped || 0) + 1; }
 function cxFreeClimber(c) { scene.remove(c.b.group); disposeCreature(c.b.group); CX.climb.splice(CX.climb.indexOf(c), 1); }
 function updateClimbers(dt) {
   for (const c of CX.climb.slice()) {
     const g = c.b.group, ox = SHIP.ox, oz = SHIP.oz, rail = FY + 0.98, zr = 133.5 + c.side * c.edge; c.t += dt; g.visible = true;
     if (c.st === 'fall') { c.ft += dt; g.position.y -= (1 + c.ft * 9.8) * dt; g.position.z += c.side * dt * 1.7; g.rotation.z += dt * 0.5; berkhanMove(c.b, dt, 0, { calm: false, knocked: c.ft > 0.15 }); if (g.position.y < WATER_LEVEL - 1.6 || c.ft > 1.6) { sfxSplash(g.position.clone().setY(WATER_LEVEL), 1.3); for (let k = 0; k < 14; k++) emitFx(g.position.x + (Math.random() - 0.5) * 0.8, WATER_LEVEL + 0.1, g.position.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 2, 2 + Math.random() * 2.4, (Math.random() - 0.5) * 2, FX_WATER, 0.9, 1.2, 0.4); cxFreeClimber(c); } continue; }
     // lit: he holds still, trembling, then he can't
-    _cx1.copy(g.position); _cx1.y += c.st === 'up' ? Math.max(1.9, rail + 0.15 - g.position.y) : 1.7; const lit = cxLitBy(_cx1); if (lit) { c.lit += dt; if (c.lit > c.hp) { if (c.st === 'up') cxDropClimber(c, true); else { c.st = 'gone'; flickerUntil = nowSec + 0.35; sfxWhisper(undefined, 0.9); sendWorldEdit({ action: 'cx', k: 'drop', id: c.id }); } } } else c.lit = Math.max(0, c.lit - dt * 0.5);
+    _cx1.copy(g.position); _cx1.y += c.st === 'up' ? Math.max(1.9, rail + 0.15 - g.position.y) : 1.7; const lit = cxLitBy(_cx1); if (lit) { c.lit += dt; if (c.lit > c.hp) { if (c.st === 'up') cxDropClimber(c, true); else { c.st = 'gone'; flickerUntil = nowSec + 0.35; sfxWhisper(undefined, 0.9); sendWorldEdit({ action: 'cx', k: 'drop', id: c.id, sure: 1 }); } } } else c.lit = Math.max(0, c.lit - dt * 0.5);
     if (c.st === 'gone') { cxFreeClimber(c); continue; } if (c.st === 'fall') continue; if (lit) c.t -= dt;
     if (c.st === 'up') { // hanging outside, pulling up
       const T = CLIMB_T, u = smoothstep(T.grip, T.up, c.t), o = smoothstep(T.up, T.over, c.t), y = rail - 2.92 + u * 1.16 + o * 1.76, z = zr + c.side * (0.36 - o * 1.5); g.position.set(c.x + ox, y, z + oz); g.rotation.y = c.side > 0 ? Math.PI : 0; c.b.crawling = o > 0.05 && o < 0.98; const w = Math.min(1, c.t / 0.5), hand = i => [c.x + ox + (i ? -1 : 1) * c.side * 0.3, rail + 0.06 - (1 - w) * 0.6, zr + oz - c.side * 0.05]; berkhanMove(c.b, dt, 0, { held: lit, dist: 6, hang: o < 0.35 ? [hand(0), hand(1)] : null, hangK: (1 - smoothstep(0.1, 0.35, o)) });
@@ -28710,7 +28769,7 @@ function updateClimbers(dt) {
 function cxPrey(at) { let b = isDead ? null : playerGroup.position, d = b ? b.distanceToSquared(at) : 1e9; otherPlayers.forEach(o => { if (o.dead) return; const q = o.model.position.distanceToSquared(at); if (q < d) { d = q; b = o.model.position; } }); return b; }
 function cxClearClimbers() { while (CX.climb.length) cxFreeClimber(CX.climb[0]); }
 // the host sends them: one at a time at first, never more than you have lights for
-function cxSpawner(dt, every, most) { if (!isAuthority() || isDead) return; CX.next -= dt; if (CX.next > 0 || CX.climb.length >= most) return; CX.next = every * (0.75 + Math.random() * 0.5); const id = 'c' + Math.floor(Math.random() * 1e6), side = Math.random() < 0.5 ? -1 : 1, x = 342.4 + Math.random() * 14.6; if (CX.climb.some(c => c.side === side && Math.abs(c.x - x) < 2)) return; cxClimber(id, side, x); sendWorldEdit({ action: 'cx', k: 'climb', id, side, x: +x.toFixed(2) }); }
+function cxSpawner(dt, every, most) { if (!isAuthority() || isDead) return; CX.next -= dt; if (CX.next > 0 || CX.climb.length >= most) return; CX.next = every * (0.75 + Math.random() * 0.5); const id = 'c' + Math.floor(Math.random() * 1e6), side = Math.random() < 0.5 ? -1 : 1, x = 342.4 + Math.random() * 14.6; if (CX.climb.some(c => c.side === side && Math.abs(c.x - x) < 2)) return; cxClimber(id, side, x); sendWorldEdit({ action: 'cx', k: 'climb', id, side, x: +x.toFixed(2), sure: 1 }); }
 
 /* ---------- the searchlight on the wheelhouse roof goes where you look ---------- */
 function cxLamp() { // (called after the torch has been placed)
@@ -28725,7 +28784,7 @@ function cxNet(m) {
   if (storyChapter < CH_XIII) return; const fin = v => typeof v === 'number' && isFinite(v);
   if (m.k === 's' && Array.isArray(m.s) && m.s.every(fin)) { if (CX.helm === 'me') { if (m.s[7] && m.name < playerName) cxLeaveHelm(); else return; } const [x, z, h, v, r, rud, tel, hl] = m.s; CX.net = { x, z, h, v, r, rud, tel: Math.max(-1, Math.min(3, tel | 0)), t: 0 }; CX.helm = hl ? m.name : null; }
   else if (m.k === 'helm') { if (m.on) CX.helm = CX.helm === 'me' ? 'me' : m.name; else if (CX.helm === m.name) { CX.helm = null; } }
-  else if (m.k === 'row' && CX.row && Array.isArray(m.s) && m.s.every(fin)) { CX.row.net = m.s; CX.row.rower = m.name; } else if (m.k === 'climb' && fin(m.x)) cxClimber(String(m.id).slice(0, 12), m.side < 0 ? -1 : 1, THREE.MathUtils.clamp(m.x, 334, 358)); else if (m.k === 'drop') { const c = CX.climb.find(q => q.id === m.id); if (c) { if (c.st === 'up') cxDropClimber(c, false); else c.st = 'gone'; } } else if (m.k === 'hit') cxGrind(Math.min(5, Math.abs(+m.v || 1))); else if (m.k === 'do') cxDo(String(m.w), false);
+  else if (m.k === 'row' && CX.row && Array.isArray(m.s) && m.s.every(fin)) { const R = CX.row; if (R.rower === null && R.seat === 0) { if (m.name > playerName) return; R.seat = cxRowNo(); } R.net = m.s; R.rower = m.name; }   /* (two at the oars, because one did not know of the other yet: the first name keeps them. Each used to give them to the other, and the boat stood still) */ else if (m.k === 'climb' && fin(m.x)) cxClimber(String(m.id).slice(0, 12), m.side < 0 ? -1 : 1, THREE.MathUtils.clamp(m.x, 334, 358)); else if (m.k === 'drop') { const c = CX.climb.find(q => q.id === m.id); if (c) { if (c.st === 'up') cxDropClimber(c, false); else c.st = 'gone'; } } else if (m.k === 'hit') cxGrind(Math.min(5, Math.abs(+m.v || 1))); else if (m.k === 'do') cxDo(String(m.w), false);
 }
 
 function sfxKnockRun(side = 1, back = false) { for (let i = 0; i < 9; i++) p2Later(i * (0.16 + Math.random() * 0.05), () => { const x = back ? 356 - i * 2.7 : 334 + i * 2.7; (i % 2 ? sfxHandSlap : (p, k) => thud(actx.currentTime, 74, 0.7 * k, p, 0.4, 0.14))(shipAt(x, -1.1, 133.5 + side * 3.4), 0.8); }); }
@@ -28813,7 +28872,7 @@ const CX_RESPAWN = () => (CX.away || cxAboard() || !cxAshore() ? cxPut(CXP(336.7
 
 /* ---------- things done to the ship, by whoever does them ---------- */
 function cxDo(w, tell = true) {
-  if (tell) sendWorldEdit({ action: 'cx', k: 'do', w }); const M = MERCY, at = (x, y, z) => shipAt(x, y, z);
+  if (tell) sendWorldEdit({ action: 'cx', k: 'do', w, sure: 1 }); const M = MERCY, at = (x, y, z) => shipAt(x, y, z);
   if (w === 'cock') { M.fuelWant = 1; sfxClick(); sfxChain(at(335.6, 0.4, 134.7)); }
   else if (w === 'air') { M.airPull = 1; const ok = M.fuelWant > 0.5 && !(CX.stalled && M.waterWant > 0.5); sfxClick(); sfxAirStart(at(339.6, 0, 135.3), ok); M.air = Math.max(0.25, M.air - 0.28); camShake = Math.max(camShake, 0.12); if (!ok) { if (tell) hwSay(M.fuelWant > 0.5 ? 'She coughs up water. The sea cock first.' : 'Air, and nothing to burn. The fuel cock is by the tank.', M.fuelWant > 0.5 ? 'Su öksürüyor. Önce deniz musluğu.' : 'Hava var, yakacak bir şey yok. Yakıt musluğu deponun yanında.', 3.6); return; } M.kickT = 2.2; p2Later(2.4, () => { CX.eng = 1; CX.stalled = false; M.litWant = 1; CX.tel = Math.max(0, CX.tel); }); if (tell) p2Later(2.6, () => { cxFlag(cxBeat() === 'pump' ? 'restarted' : 'engine'); }); }
   else if (w === 'sea') { M.waterWant = 0; M.seaTurn = 1; sfxChain(at(343, 0, 136.3)); if (tell) { cxFlag('shut'); hwSay('It turns, and the water stops.', 'Dönüyor ve su kesiliyor.', 2.6); } }
@@ -29083,7 +29142,7 @@ function udNet(m) { const fin = v => typeof v === 'number' && isFinite(v); if (s
 
 /* ---------- things done down there, by whoever does them ---------- */
 function udDo(w, tell = true) {
-  if (tell) sendWorldEdit({ action: 'ud', k: 'do', w });
+  if (tell) sendWorldEdit({ action: 'ud', k: 'do', w, sure: 1 });
   if (w === 'hair') { UD.hairG.visible = false; playN('s_mud', 4, 0.16, { gain: 0.5, wet: 0.35, pos: UD.hairAt }); sfxSplash(udw(30.8, 0.3, 21), 0.7); { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), UD.hairM); m.position.copy(udw(30.5, UD.water, 20.8)); UD.G.add(m); UD.floats.push([m, m.position.x, m.position.z, 7]); } if (tell) udFlag('cleared'); }
   else if (w === 'turn') { UD.turns = (UD.turns || 0) + 1; UD.wheelA += 1.57; sfxChain(UD.wheelAt); sfxShipGroan(udw(30, 1.2, UDP.grilleZ)); UD.grilleWant = Math.min(1, UD.turns / 4 + 0.02); UD.tun[1] = Math.max(UD.tun[1], 0.9); if (UD.turns === 2) flickerUntil = nowSec + 0.6; if (UD.turns >= 4) { sfxMetalBang(udw(30, 2.2, UDP.grilleZ)); if (tell) udFlag('raised'); } }
   else if (w === 'lamps') { UD.knifeWant = 1; sfxMetalBang(UD.switchAt); playS('buzz', { pos: UD.switchAt, gain: 0.3, wet: 0.3 }); udLamps(); if (tell) p2Later(0.6, () => udFlag('lamps')); }
@@ -29478,7 +29537,7 @@ CUTS.ixHale = () => {
   const cam6 = haleWay(29, -4.3); cam6.y += 1.05; const cam6b = haleWay(30.4, -4.0); cam6b.y += 1.25; const S = [0, 4.8, 7.9, 12.2, 19.1, 25, 31];
   const E = { s: null, group: null, i: 7, speed: 0 }; let sJ = -3, vJ = 0, sC = HALE_S0 - 6, vC = 0;
   const say1 = LL('"Easy. Easy now. You\'re all right."', '"Sakin. Sakin olun. İyisiniz."'), say2 = LL('"Deputy Hale. Ray. You look like you\'ve seen a ghost."', '"Şerif Yardımcısı Hale. Ray. Hayalet görmüş gibisiniz."'), say3 = LL('"Coffee. Come on, follow me into town. Nobody should be out here tonight."', '"Kahve. Hadi, peşimden kasabaya gelin. Bu gece kimse burada olmamalı."');
-  return { len: S[6], light: t => (t < S[1] ? 0.35 : t < S[3] ? 0.9 : t < S[5] ? 0.62 : 0.9), carOk: true, stay: true, seamless: true, stage: P0, data: { holds: [15.6, 19.0, 24.6] },
+  return { len: S[6], light: t => (t < S[1] ? 0.35 : t < S[3] ? 0.9 : t < S[5] ? 0.62 : 0.9), carOk: true, ride: 1, stay: true, seamless: true, stage: P0, data: { holds: [15.6, 19.0, 24.6] },
     shots: [[S[0], S[1], L(-0.03, 1.60, -0.98), L(0.06, 1.34, 4), L(0.02, 1.58, -0.78), L(0.10, 1.34, 4), 54, { free: true }],
       [S[1], S[2], G(3.45, 0.78, 4.6), copAt, G(3.05, 0.92, 3.7), copAt, 40, { free: true }],
       [S[2], S[3], G(-2.75, 1.72, -1.7), beam, G(-2.45, 1.66, -0.7), beam, 36, { free: true }],
@@ -29554,8 +29613,8 @@ function haleRoad(dt, C, gap) {
 const IX_CAPS = [[2.0, 4.5, '"It\'s me. It\'s really me. Don\'t let them seat you."'], [4.6, 7.2, '"Come before a quarter to… and don\'t sit down."']];
 const IX_MSG = { n: 1, at: 1.2, end: 7.3, clock: '20:52', now: '20:58', next: '23:58' };
 CUTS[CH_IX] = () => {
-  bodyRoot.updateMatrixWorld(true); const L = (x, y, z) => bodyRoot.localToWorld(new THREE.Vector3(x, y, z)), G = (x, y, z) => { const p = carGroup.localToWorld(new THREE.Vector3(x, 0, z)); p.y = groundY(p.x, p.z) + y; return p; }, ph = L(-0.235, 1.352, 0.40), eye = new THREE.Vector3().copy(L(SEAT.driver.x, 1.6, -0.22)), mine = inCar && SEAT[carSeat] ? carSeat : 'driver', D = SEAT[mine], dip = mine === 'driver' ? 0.285 : 0.08, lamp = ph.clone();   // (the last shot is out of your own eyes, exactly as the game has them: when the film stops, nothing changes)
-  return { len: 17.5, ownBlack: true, seamless: true, light: 0.8, carOk: true, stay: true, stage: L(0, 0, 0), data: { holds: [4.35, 7.15] },
+  bodyRoot.updateMatrixWorld(true); const L = (x, y, z) => bodyRoot.localToWorld(new THREE.Vector3(x, y, z)), G = (x, y, z) => { const p = carGroup.localToWorld(new THREE.Vector3(x, 0, z)); p.y = groundY(p.x, p.z) + y; return p; }, ph = L(-0.235, 1.352, 0.40), eye = new THREE.Vector3().copy(L(SEAT.driver.x, 1.6, -0.22)), mine = filmSeats().get(playerName) || 'driver', D = SEAT[mine], dip = mine === 'driver' ? 0.285 : 0.08, lamp = ph.clone();   // (the last shot is out of your own eyes, exactly as the game has them: when the film stops, nothing changes)
+  return { len: 17.5, ownBlack: true, seamless: true, light: 0.8, carOk: true, ride: 1, stay: true, stage: L(0, 0, 0), data: { holds: [4.35, 7.15] },
     shots: [[0, 4.35, L(-0.13, 1.53, -0.14), ph, L(-0.15, 1.49, 0.02), ph, 32, { free: true }],
       [4.35, 7.2, L(-0.1, 1.42, 0.52), eye, L(-0.05, 1.44, 0.44), eye, 38, { free: true }],
       [7.2, 11.4, G(-2.1, 0.62, 6.4), G(0.25, 1.35, 0), G(-1.6, 0.72, 5.5), G(0.3, 1.4, 0), 40, { free: true }],
@@ -30441,7 +30500,7 @@ function updateTouchUI(dt) {
   if (it) label = it.label;
   else if (carSeat) label = 'Get out';
   else if (rideNear(playerGroup.position)) label = 'Drive';
-  else if (playerGroup.position.distanceTo(carGroup.position) < 3.6) label = getRemoteDriver() ? `Ride with ${getRemoteDriver()}` : 'Drive';
+  else if (playerGroup.position.distanceTo(carGroup.position) < 3.6) label = getRemoteDriver() ? `Ride with ${remoteDriverName()}` : 'Drive';
   useBtn.style.display = label ? 'flex' : 'none';
   useBtn.querySelector('span').textContent = T(label);
   document.getElementById('t-attack').textContent = rifleEquipped ? '🔫' : '✊';
@@ -31259,7 +31318,7 @@ function updateComfort(dt) {
   const driver = carSeat === 'driver' && !cutsceneActive && !chapCut;
   if (driver !== CARE.was) { if (driver) { CARE.t = 0; CARE.hand = false; } else if (CARE.was && settings.autoLights !== 0 && headlightsOn) CARE.home = 30; CARE.was = driver; }
   if (driver && settings.autoLights !== 0 && !headlightsOn && !CARE.hand && nightState().dawn < 0.8) { CARE.t += dt; if (CARE.t > 0.9) { setHeadlights(true); carVersion++; CARE.auto = true; } }
-  if (CARE.home > 0) { if (driver || !headlightsOn) CARE.home = 0; else if ((CARE.home -= dt) <= 0) { setHeadlights(false); carVersion++; CARE.auto = false; } }
+  if (CARE.home > 0) { if (driver || !headlightsOn || getRemoteDriver()) CARE.home = 0; else if ((CARE.home -= dt) <= 0) { setHeadlights(false); carVersion++; CARE.auto = false; } }
   if (CARE.fob > 0) { CARE.fob -= dt; const on = CARE.fob > 0 ? Math.floor(CARE.fob / 0.21) % 2 === 1 : CARE.fobOn; if (on !== headlightsOn) setHeadlights(on); if (CARE.fob <= 0) carVersion++; }
   // told at most three times in a life
   // once, some way down the road: there is a lamp in here
@@ -31358,7 +31417,7 @@ void main(){ vec2 p = vUv - 0.5; float as = uPx.y / uPx.x, r2 = dot(p * vec2(as,
   uv = clamp(uv, uPx, 1.0 - uPx); float ca = uLens.y * r2 * r; vec3 c = pic(uv);
   if (ca > 0.0002) { c.r = pic(uv + p * ca).r; c.b = pic(uv - p * ca).b; }
   // the little halo of sharpening every camcorder puts round an edge
-  { vec3 a = texture2D(tC, uv + vec2(uPx.x * 1.5, 0.0)).rgb, b = texture2D(tC, uv - vec2(uPx.x * 1.5, 0.0)).rgb, d = texture2D(tC, uv + vec2(0.0, uPx.y * 1.5)).rgb, e = texture2D(tC, uv - vec2(0.0, uPx.y * 1.5)).rgb, m = texture2D(tC, uv).rgb; float k = uDofOn > 0.5 ? 1.0 - smoothstep(0.3, 1.2, texture2D(tB, uv).a) : 1.0; vec3 s = (m * 4.0 - a - b - d - e) * 0.16 * k; c = max(c + s * (0.35 + sqrt(max(c, 0.0))) , 0.0); }
+  { vec3 a = texture2D(tC, uv + vec2(uPx.x * 1.5, 0.0)).rgb, b = texture2D(tC, uv - vec2(uPx.x * 1.5, 0.0)).rgb, d = texture2D(tC, uv + vec2(0.0, uPx.y * 1.5)).rgb, e = texture2D(tC, uv - vec2(0.0, uPx.y * 1.5)).rgb, m = texture2D(tC, uv).rgb; float k = uDofOn > 0.5 ? 1.0 - smoothstep(0.3, 1.2, texture2D(tB, uv).a) : 1.0; vec3 lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e))), g = (hi - lo) * 0.10, v = sqrt(max(c, 0.0)); vec3 q = v + (m * 4.0 - a - b - d - e) * 0.12 * k; q = clamp(q, min(v, lo - g), max(v, hi + g)); c = q * q; }   // (Update 35: worked out in the numbers the eye sees, and never further than a tenth past the dots around it. It used to be added to the light itself: in the dark that was many times what was there, and every strand of hair, every brow and lash, had a black line and a white one round it)
   // glow and the veil a bright lamp draws over the glass
   vec3 g1 = textureLod(tS, uv, 1.0).rgb, g3 = textureLod(tS, uv, 3.0).rgb, g5 = textureLod(tS, uv, 5.0).rgb; c += (max(g1 - 0.55, 0.0) * 0.16 + max(g3 - 0.30, 0.0) * 0.30 + max(g5 - 0.12, 0.0) * 0.18) * uWet.w;
   if (uEm.z > 0.0) c += emGlow(tS, uv, uEm.xy) * uEm.z * max(1.0 - c, 0.0);
@@ -32705,7 +32764,7 @@ function leaveNight(tape) {
   rawTimeout(() => { try {
     masterGain.gain.cancelScheduledValues(0); masterGain.gain.value = 0.0001; SH.open = false; pausePane(null); ovShow(pmEl, false, 'flex', 1); SH.frozen = false; document.documentElement.classList.remove('frozen'); try { actx.resume(); } catch (e) {} clock.getDelta();
     if (!tape && (netRoom || (ws && ws.readyState < 2))) { try { netSend({ type: 'leave' }); } catch (e) {} netRoom = null; try { sessionStorage.removeItem('berkhan-room'); } catch (e) {} try { if (ws) ws.close(1000, 'menu'); } catch (e) {} }
-    window.__TAPE_LOADING = true; try { SH.flush(); shPutAway(); SH.flush(); resetStoryLocal(storyEpoch + 1); SH.flush(); } finally { window.__TAPE_LOADING = false; }
+    window.__TAPE_LOADING = true; try { SH.flush(); shPutAway(); SH.flush(); resetStoryLocal(tape ? storyEpoch + 1 : 0); SH.flush();   /* (Update 35: from the main menu every night begins at nought again. Whoever had left a night carried a higher number into a friend's, and there it counted as "the night has begun again": the friend's whole progress was wiped, or the host's) */ } finally { window.__TAPE_LOADING = false; }
     for (let i = 0; i < 6; i++) tick(1 / 30);   // (in the dark and in silence: every system settles in the new night)
     if (tape) { window.__TAPE = tape; SH.leaving = false; cutsceneActive = false; startCutscene(); endCutscene(); rawTimeout(() => { veil(false, 900); soundFade(1, 1.6, 0); }, 1100); return; }
     gameStarted = false; rawTimeout(mscRun, 700); hadPointerLock = false; pausedWas = false; try { sessionStorage.removeItem('berkhan-running'); } catch (e) {} unlockPointer(); mnPlanId = null; chapPick = null; mnLobby = null; mnPlayers = []; mnGuestPlan = null; mnHost = false; mnBackAlone = false;
@@ -33262,7 +33321,7 @@ function carRow() { const p = carGroup.position, C = CARNET.me, S = SHIFT, hd = 
 /* one thing that walks (a monster, a deer): how fast it is going, for the line it is played back on */
 function netVel(q, p) { const N = q.nv || (q.nv = { x: p.x, z: p.z, t: NET.t, vx: 0, vz: 0 }), d = NET.t - N.t; if (d > 1e-4) { const k = d > 0.5 || Math.hypot(p.x - N.x, p.z - N.z) > 3 ? 0 : 1 / d; N.vx = (p.x - N.x) * k; N.vz = (p.z - N.z) * k; N.x = p.x; N.z = p.z; N.t = NET.t; } return N; }
 function carNetTick(now, d) { const C = CARNET.me, p = carGroup.position; if (d > 1e-4) { const k = d > 0.4 || Math.hypot(p.x - C.x, p.z - C.z) > 2 + 45 * d ? 0 : 1 / d; C.vx = (p.x - C.x) * k; C.vz = (p.z - C.z) * k; C.vh = Math.atan2(Math.sin(car.heading - C.h), Math.cos(car.heading - C.h)) * k; C.x = p.x; C.z = p.z; C.h = car.heading; }
-  if (carSeat !== 'driver' || !inCar) return; if (CARNET.who !== playerName) { CARNET.who = playerName; CARNET.K.clear(); CARNET.o = null; } if (now - NET.sentCar < 0.045 && carSendTimer > 0) return; carSendTimer = 1; NET.sentCar = now; sendWorldEdit({ action: 'car', state: carSnapshot(true) }); }
+  if (carSeat !== 'driver' || !inCar || filmHasCar()) return; if (CARNET.who !== playerName) { CARNET.who = playerName; CARNET.K.clear(); CARNET.o = null; } if (now - NET.sentCar < 0.045 && carSendTimer > 0) return; carSendTimer = 1; NET.sentCar = now; sendWorldEdit({ action: 'car', state: carSnapshot(true) }); }
 /* the row of the moment, for everybody who is not at the wheel */
 function carShow() { const K = CARNET.K; if (carSeat === 'driver' || !K.fresh(NET.t, 2.5)) { CARNET.o = null; return null; } return (CARNET.o = K.at(NET.t)); }
 /* ---- 12_net.js ---- */
@@ -33292,8 +33351,8 @@ window.addEventListener('pageshow', e => { if (!e.persisted) return; leavingPage
 let myRank = null;
 function rankOf(r, name) { return [r == null ? Infinity : r, name]; }
 function getHostName() {
-  let best = rankOf(myRank, playerName), host = playerName;
-  otherPlayers.forEach((p, n) => { const r = rankOf(p.rank, n); if (r[0] < best[0] || (r[0] === best[0] && r[1] < best[1])) { best = r; host = n; } });
+  let best = rankOf((myRank ?? 1e13) + (document.hidden ? 1e15 : 0), playerName), host = playerName;
+  otherPlayers.forEach((p, n) => { const r = rankOf((p.rank ?? 1e13) + (p.away ? 1e15 : 0), n); if (r[0] < best[0] || (r[0] === best[0] && r[1] < best[1])) { best = r; host = n; } });
   return host;
 }
 function amHost() { return getHostName() === playerName; }
@@ -33314,7 +33373,7 @@ function buildStatePayload(type) {
     rotation: { y: r(yaw), p: r(pitch) },
     held: rifleEquipped ? 'rifle' : 'hands',
     act: actionCount,
-    inCar, carSeat,
+    inCar, carSeat, sq: OWN.me, aw: document.hidden ? 1 : 0,   // (aw: in another tab. The game stands still there, so somebody else looks after the night meanwhile)
     car: carSnapshot(),
     flashlight: hasFlashlight && flashlightOn, rl: inCar && CABL.on ? 1 : 0, hu: Math.round(hurtK * 9),
     dead: isDead,
@@ -33464,19 +33523,18 @@ function updateOtherPlayer(data, live = true) {
   if (data.rotation) { p.targetYaw = +data.rotation.y || 0; p.pitch = +data.rotation.p || 0; }
   p.held = data.held || 'stone';
   const wasIn = p.inCar;
-  p.inCar = !!data.inCar; p.carSeat = data.carSeat || null;
+  p.inCar = !!data.inCar; p.carSeat = p.inCar && SEATS.includes(data.carSeat) ? data.carSeat : null; p.sq = seatHeard(data.sq);
   if (wasIn !== undefined && wasIn !== p.inCar && carGroup.position.distanceTo(camera.position) < 60) { sfxCarDoor(p.inCar ? 'in' : 'out', carGroup.position.clone(), false); domeLevel = 3; } // someone got in or out
   if (data.nm && cleanName(data.nm) !== p.nm) { p.nm = cleanName(data.nm) || data.name; drawNameTag(p.nameTag, p.nm); updateMultiplayerUI(); } // their chosen name
   if (data.lk && data.lk !== p.lk) { p.lk = data.lk; applyLook(p, decodeLook(data.lk)); }                                        // and their look
   p.flashlight = !!data.flashlight; p.rl = !!data.rl; p.dead = !!data.dead; p.hurt = (+data.hu || 0) / 9;
   if (data.name === getHostName() && data.dr !== undefined && !!data.dr !== doorOpen && nowSec - doorToggledAt > 3) setDoor(!!data.dr, true); // joined late: the door is how the host has it
-  if (data.rk !== undefined) p.rank = data.rk; p.obs = data.obs || null; p.sA = !!data.sA;
+  if (data.rk !== undefined) p.rank = data.rk; p.away = !!data.aw; p.obs = data.obs || null; p.sA = !!data.sA;
   if (data.act !== undefined && data.act > p.lastAct && !(p.net && p.net.fresh(netNow()))) { p.swing = 1; p.lastAct = data.act; }
   p.lastUpdate = Date.now();
-
   if (data.car) receiveCarState(data.car);
-  // two people in one seat: the later name moves to the next free one
-  if (data.carSeat && data.carSeat === carSeat && data.name < playerName) { const s = freeSeat(); if (s) switchSeat(s); else exitCar(); }
+
+  if (p.carSeat && p.carSeat === carSeat && !p.dead) seatContest(p.sq, data.name);   // (two people in one seat: OWN in 06_car.js)
   if (data.story && data.story.called && data.name === getHostName()) calledId = data.story.called;   // one of you, the same one for everybody: the host's draw
   if (data.story) receiveStory(data.story);
 
@@ -33493,6 +33551,7 @@ function updateRemotePlayers(dt) {
   const now = Date.now();
   otherPlayers.forEach((p, name) => {
     if (now - p.lastUpdate > 10000) { removeOtherPlayer(name); return; }
+    if (p.filmSeat) return;   // (the opening film has him sitting in the car: cineSit in 09c_cinematic.js)
     const prevX = p.model.position.x, prevZ = p.model.position.z;
     const o = mvShow(p, dt); let mvx, mvz;
     if (o) { if (!p.inCar) { p.model.position.set(o[MV.x], o[MV.y], o[MV.z]); p.lookYaw = o[MV.yaw]; } mvx = o[MV.vx]; mvz = o[MV.vz]; }   // (12a_tracks.js: where they were a moment ago, exactly)
@@ -33501,8 +33560,9 @@ function updateRemotePlayers(dt) {
     if (!p.inCar && !p.dead) { const T = p.turn || (p.turn = {}), q = Math.min(1, dt * 9), k = moved > 12 ? 0 : 1; T.mx = (T.mx || 0) + (mvx * k - (T.mx || 0)) * q; T.mz = (T.mz || 0) + (mvz * k - (T.mz || 0)) * q; p.model.rotation.y = bodyTurn(T, dt, p.lookYaw, T.mx, T.mz, !!p.flashlight, p.held === 'rifle'); p.lookY = T.look; } else { p.model.rotation.y = p.lookYaw; p.turn = null; p.lookY = 0; }   // (hips where they go, eyes where they look: 05a_motion.js)
     p.moveSpeed = (p.moveSpeed || 0) + (moved - (p.moveSpeed || 0)) * Math.min(1, dt * (o ? 25 : 3));
     if (p.inCar || p.dead) { if (p.spot) p.spot.light.intensity = 0; p.beam.visible = false; }
-    // In the car: sit them in their seat so you can see who's driving
-    if (p.inCar && p.carSeat && !p.dead) { seatBody(p, p.carSeat); placeSeated(p.model, p.carSeat); seatedLife(p, dt, o ? p.bpm || 80 : 80, p.carSeat); if (p.carSeat === 'driver') driverIK(p, p.model); p.model.visible = !chapCut; p.seated = true; p.beam.visible = false; p.nameTag.lookAt(camera.position); return; }
+    // In the car: sit them in their seat so you can see who's driving.
+    const seat = p.inCar && !p.dead ? p.carSeat : null;
+    if (seat) { seatBody(p, seat); placeSeated(p.model, seat); seatedLife(p, dt, o ? p.bpm || 80 : 80, seat); if (seat === 'driver') driverIK(p, p.model); p.rifle.visible = false; p.model.visible = !chapCut; p.seated = true; p.beam.visible = false; p.nameTag.lookAt(camera.position); return; }
     if (p.seated) { seatBody(p, null); p.seated = false; p.model.rotation.y = p.targetYaw; }
     // they go down where they stood, and lie there a while
     if (p.dead) { if (p.fallT === undefined) p.fallT = p.model.visible && !p.seated ? 0 : 99; else p.fallT += dt; } else if (p.fallT !== undefined) { if (p.rag) { RAG.stop(p); p.H.from = null; } p.fallT = undefined; p.model.rotation.x = 0; p.mv = null; }
@@ -33561,12 +33621,12 @@ function huntTargets() {
   const out = [];
   if (!isDead && !cutsceneActive) out.push({ local: true, name: playerName, inCar, pos: inCar ? carGroup.position : playerGroup.position, light: inCar ? CABL.on : hasFlashlight && flashlightOn, running: smFwd > WALK + 0.4 });
   const now = Date.now();
-  otherPlayers.forEach((p, name) => { if (!p.dead && now - p.lastUpdate < 3000) out.push({ local: false, name, inCar: p.inCar, pos: p.inCar ? carGroup.position : p.model.position, light: p.inCar ? !!p.rl : !!p.flashlight, running: (p.moveSpeed || 0) > WALK + 0.4 }); });
+  otherPlayers.forEach((p, name) => { if (!p.dead && !p.cut && now - p.lastUpdate < 3000) out.push({ local: false, name, inCar: p.inCar, pos: p.inCar ? carGroup.position : p.filmSeat ? p.targetPos : p.model.position, light: p.inCar ? !!p.rl : !!p.flashlight, running: (p.moveSpeed || 0) > WALK + 0.4 }); });
   return out;
 }
 function nearestOther(pos) {
   let best = Infinity, at = null;
-  otherPlayers.forEach(p => { if (p.dead) return; const q = p.inCar ? carGroup.position : p.model.position; const d = Math.hypot(q.x - pos.x, q.z - pos.z); if (d < best) { best = d; at = q; } });
+  otherPlayers.forEach(p => { if (p.dead || p.cut) return; const q = p.inCar ? carGroup.position : p.filmSeat ? p.targetPos : p.model.position; const d = Math.hypot(q.x - pos.x, q.z - pos.z); if (d < best) { best = d; at = q; } });
   return { d: best, pos: at };
 }
 function nearestOtherTo(pos) { return nearestOther(pos).d; }
@@ -33598,13 +33658,14 @@ function updateSync(dt) {
   if (!isConnected || otherPlayers.size === 0) return;
   measureMyView(); if (auth) monsters.forEach(m => { if (!m.proxy) netVel(m, m.group.position); }); animals.forEach(a => { if (!a.proxy) netVel(a, a.group.position); });
   syncTimer -= dt; if (syncTimer > 0) return; syncTimer = 0.1;
-  const msg = { action: 'ents', t: q3(NET.t) };
+  const msg = { action: 'ents', t: q3(NET.t), c: cutsceneActive ? 1 : 0 };   // (c, Update 35: whoever is watching a film is nobody's prey)
   if (auth) {
     msg.m = monsters.filter(m => !m.proxy).map(m => { const p = m.group.position;
       return [m.id, r2(p.x), r2(p.y), r2(p.z), r2(m.group.rotation.y), (m.sprint ? 1 : 0) | (m.dead ? 2 : 0) | (m.chaser ? 4 : 0) | (m.crawling ? 16 : 0) | (m.atk ? 32 : 0) | (m.eyeFlare > 0 ? 64 : 0) | (m.screamT > 0.9 ? 128 : 0) | (m.held ? 256 : 0) | (m.knockT > 0.5 ? 512 : 0) | (m.flinchT > 0 ? 1024 : 0) | (nowSec - (m.doorAt || -9) < 0.3 ? 2048 : 0), r2(m.head.rotation.x), r2(m.head.rotation.z), r2(m.torso.rotation.x), Math.round(m.health), r2(m.arms[0].p.rotation.x), r2(m.nv.vx), r2(m.nv.vz)]; });
     const A = amajoun, p = A.group.position;   // (Update 34: he who is only in your viewfinder is nobody else's; and when a film has him, the others are told that he is gone, instead of nothing)
     msg.a = [A.visible && !A.scripted && A.mode !== 'lens' ? 1 : 0, AMA_STATES.indexOf(A.state), r2(p.x), r2(p.y), r2(p.z), r2(A.timer), r2(A.stare), r2(A.head.rotation.z), r2(A.head.position.y), r2(A.group.rotation.y)];
   }
+  if (auth && BRG.set !== undefined) msg.b = BRG.want > 0 ? 1 : 0;   // (which way the swing bridge lies: whoever came later never heard that it was turned)
   msg.an = animals.filter(a => !a.proxy).map(a => { const p = a.group.position; return [a.id, a.type, r2(p.x), r2(p.y), r2(p.z), r2(a.group.rotation.y), r2(a.nv.vx), r2(a.nv.vz)]; });
   sendWorldEdit(msg);
 }
@@ -33641,12 +33702,15 @@ function amajounSpot() {
 function receiveEnts(msg) {
   const from = msg.name;
   if (msg.p) { const p = otherPlayers.get(from); if (p) (p.net || (p.net = mvTrack())).add(msg.t, msg.p); return; }   // (somebody's own movements)
+  { const p = otherPlayers.get(from); if (p) p.cut = !!msg.c; }
+  if (msg.b !== undefined && !isAuthority() && from === getHostName() && BRG.set !== undefined) brgThrow(!!msg.b, true);
   // the host's monsters
   if (msg.m && !isAuthority() && from === getHostName()) {
     const live = new Set();
     msg.m.forEach(e => {
       const [id, x, y, z, ry, fl, hx, hz, tx, hp, ax, vx, vz] = e; live.add(id);
       let m = monsters.find(q => q.id === id);
+      if (!m && (fl & 2)) return;   // (he is lying there already: he does not fall down a second time)
       if (!m) {
         const b = buildBerkhan(); b.group.position.set(x, y, z); b.group.rotation.y = ry; scene.add(b.group);
         m = Object.assign(b, { id, proxy: true, dead: false, deathT: 0, walk: Math.random() * 6, pitch: 0.85 + Math.random() * 0.3, screamed: false, growlTimer: 3 + Math.random() * 4, stepTimer: 0, stagger: 0, health: BERKHAN_HP, chaser: !!(fl & 4) });
@@ -33757,10 +33821,14 @@ function animalsNear(pos, r) { let n = 0; animals.forEach(a => { if (a.group.pos
 function receiveHitM(msg) {
   if (!isAuthority()) return;
   const m = monsters.find(q => q.id === msg.id && !q.proxy);
-  if (m) damageMonster(m, msg.dmg, !!msg.ro);
+  if (!m) return; if (msg.gone) { sendAway(m, msg.name); return; }
+  if (Number.isFinite(msg.dmg)) damageMonster(m, msg.dmg, !!msg.ro);
 }
+/* You come to, and whoever stood over you is gone (Update 35). He belongs to the host: a guest used to put away only his own picture of him, and a tenth of a second later he stood there again */
+function sendAway(m, name) { const g = m.group.position, near = t => t.name !== name && Math.hypot(t.pos.x - g.x, t.pos.z - g.z) < 14; if (m.dead || huntTargets().some(near)) return; m.dead = true; m.deathT = 99; }   // (not while he is at somebody else)
+function monstersAway(pos, r) { const host = isAuthority(); monsters.forEach(m => { if (m.dead || m.group.position.distanceTo(pos) >= r) return; if (host || !m.proxy) { m.dead = true; m.deathT = 99; } else sendWorldEdit({ action: 'hitM', id: m.id, dmg: 0, gone: 1 }); }); }
 function receiveHurt(msg) {
-  if (msg.to !== playerName || isDead) return;
+  if (msg.to !== playerName || isDead || cutsceneActive || !Number.isFinite(msg.dmg)) return;
   const from = new THREE.Vector3(msg.x, msg.y, msg.z);
   if (msg.js) triggerJumpscare();
   hurtPlayer(msg.dmg, from);
