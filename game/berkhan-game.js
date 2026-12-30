@@ -10,7 +10,7 @@ if (!__file('berkhan-game.js', '024d9f336a')) throw new Error('some of the files
      1. a sheet that is not on the page itself is kept in ordinary memory. From there it goes to the card the plain way, which works everywhere. (It also leaves the card seven hundred megabytes for other things while the game loads)
      2. nothing is ever copied from the 3D picture straight into a sheet: its dots are read, and written down (10u_shell.js)
      3. while the game loads it LOOKS whether its pictures arrived (SHEETS.check, called by boot()). If they did not, they are sent once more, as bare numbers, and this computer is remembered.
-   A sheet that is on the page (the map, the rain of the menu) stays with the browser. iPhones and iPads keep their own way of doing it; the look, and what follows from it, is for everybody. */
+   A sheet that is on the page (the map, the rain of the menu) stays with the browser. iPhones and iPads keep their own way of doing it; the look, and what follows from it, is for everybody*/
 const SHEETS = { plain: !(/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)), bytes: false, seen: null, sheets: 0 };
 { const C = HTMLCanvasElement.prototype, get = C.getContext;
   if (SHEETS.plain) C.getContext = function (kind, o) { if (kind !== '2d' || this.isConnected || (o && o.willReadFrequently !== undefined)) return get.apply(this, arguments); SHEETS.sheets++; return get.call(this, kind, Object.assign({}, o, { willReadFrequently: true })); };
