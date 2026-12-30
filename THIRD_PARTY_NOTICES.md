@@ -28,7 +28,9 @@ The SIL Open Font License is printed in full below.
 - **Motion capture:** [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/). The database was created with funding from NSF EIA-0196217. The data may be included in products, but may not be resold directly, even in converted form.
 - **Faces and bodies:** made from the [MakeHuman](http://www.makehumancommunity.org/) base mesh and targets, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - **Instruments:** VSCO 2 Community Edition and the Versilian Community Sample Library (VCSL), released under CC0 1.0.
-- **Sound recordings:** CC0 1.0 or public domain.
+- **Sound recordings:** CC0 1.0 or public domain, except the one named next.
+- **The male character's cries of pain:** from [11 male human pain/death sounds](https://opengameart.org/node/2521) by Michel Baradari (apollo-music.de), licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The recordings were changed: cut, re-pitched, filtered and shortened.
+- **Breathing:** made from "Breathless Man" and "Breathless Woman" by Joseph Sardin, [BigSoundBank.com](https://bigsoundbank.com/), CC0 1.0. **The female character's cries of pain:** made from "Female Hurt Grunts & Groans" by AuraVoice, CC0 1.0.
 - **Voices:** every spoken line is **machine-generated speech**. English was made with Kokoro 82M (model license: Apache 2.0), Turkish with Supertonic 3 by Supertone (model license: BigScience Open RAIL-M). The models themselves are not part of the game.
 
 ## Loaded from elsewhere, not included in this repository
