@@ -2,12 +2,14 @@
 <!--
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
-  This source code is proprietary and confidential. Unauthorized copying, modification, distribution, or use of this software, via any medium, is strictly prohibited without prior written permission from the copyright holder.
+  You may play the game for free. Copying, changing or publishing it, or using its parts elsewhere, needs written permission: see LICENSE.md.
+  All rights to text and data mining and to the training of artificial intelligence are reserved (Article 4(3) of Directive (EU) 2019/790).
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="color-scheme" content="dark">
+  <meta name="tdm-reservation" content="1">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -1176,7 +1178,7 @@
     </section>
     <div class="bk-hint" id="m-hint"></div>
     <div class="m-foot"><div class="m-srv"><i id="m-srv-dot"></i><span id="m-srv">Looking for the server…</span></div>
-      <div class="m-legal"><b>Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.</b><span>This source code is proprietary and confidential. Unauthorized copying, modification, distribution, or use of this software, via any medium, is strictly prohibited without prior written permission from the copyright holder.</span></div>
+      <div class="m-legal"><b>Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.</b><span>Free to play. Copying, changing or publishing the game, or using its parts elsewhere, needs written permission.</span></div>
       <div class="m-lang"><button data-l="en">English</button><button data-l="tr">Türkçe</button></div></div>
   </div>
 
@@ -1270,7 +1272,7 @@
     (function () { var d = document, h = d.documentElement, s = d.getElementById('logo').src, q = d.querySelectorAll('.logo-copy'), i, t = 14; for (i = 0; i < q.length; i++) q[i].src = s; try { t = Math.max(2, Math.min(90, +localStorage.getItem('berkhan-boot') || 14)); if (sessionStorage.getItem('berkhan-quick')) { sessionStorage.removeItem('berkhan-quick'); d.getElementById('studio').className = 'gone'; d.getElementById('boot').className += ' quick'; } } catch (e) {} h.style.setProperty('--boot-t', t.toFixed(1) + 's'); window.__BOOT0 = performance.now(); })();</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>/* the game comes in several files: say so if one of them is missing or belongs to another version */
-window.__WANT = {"berkhan-data-1.js": "315d092c94", "berkhan-data-2.js": "330a53b1e6", "berkhan-data-3.js": "250f02cf6e", "berkhan-game.js": "2c3ff0bda4"}; window.__GOT = {};
+window.__WANT = {"berkhan-data-1.js": "315d092c94", "berkhan-data-2.js": "330a53b1e6", "berkhan-data-3.js": "250f02cf6e", "berkhan-game.js": "78aaf60c0a"}; window.__GOT = {};
 window.__fileBad = function (name, why) {
   if (window.__BAD) return; window.__BAD = name;
   try { if (why === 'old' && !sessionStorage.getItem('berkhanReload')) { sessionStorage.setItem('berkhanReload', '1'); location.reload(); return; } sessionStorage.removeItem('berkhanReload'); } catch (e) {}
@@ -1292,6 +1294,6 @@ window.__file = function (name, v) {
 <script src="berkhan-data-1.js?v=315d092c94" onerror="__fileBad('berkhan-data-1.js', 'missing')"></script>
 <script src="berkhan-data-2.js?v=330a53b1e6" onerror="__fileBad('berkhan-data-2.js', 'missing')"></script>
 <script src="berkhan-data-3.js?v=250f02cf6e" onerror="__fileBad('berkhan-data-3.js', 'missing')"></script>
-<script src="berkhan-game.js?v=2c3ff0bda4" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
+<script src="berkhan-game.js?v=78aaf60c0a" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
 </body>
 </html>
