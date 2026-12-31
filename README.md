@@ -85,7 +85,7 @@ Part Two has four endings. After it, the whole valley is open to explore.
       <img src="images/jeep.jpg" width="100%" alt="Driving the Jeep into a covered bridge, both hands on the wheel.">
       <h3>The Jeep</h3>
       Berkhan's Jeep has five gears, a clutch, working dials and wipers, and seats for four.<br><br>
-      There is beer and there are cigarettes under the passenger seat. Driving gets harder with every bottle.<br><br>
+      There is beer and there are cigarettes under the passenger seat. Every bottle makes the road harder to follow. Deputy Hale is watching for that, and not everyone in the back seat got in with you.<br><br>
       Four more cars stand around town with the keys in them. One is a police cruiser with a siren.
     </td>
     <td width="50%" valign="top">
