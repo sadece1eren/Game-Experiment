@@ -97,11 +97,15 @@ Part Two has four endings. After it, the whole valley is open to explore.
   </tr>
 </table>
 
+A dog called Nubia is waiting somewhere out there. She is a very good dog. And if you find a potted plant beside a sign that says PLEASE DON'T: please don't.
+
+**Content:** horror, blood, alcohol, tobacco, cannabis and flashing lights. The settings have a switch that reduces the flashes.
+
 ## Start playing
 
 Open **[the game](https://sadece1eren.github.io/Game-Experiment/)** in an up-to-date Chrome, Edge, Firefox or Safari. Wear headphones.
 
-The first start takes the longest: the game downloads about 35 MB and prepares its graphics. Your progress is saved on your device, and you can start again from any chapter you have reached.
+The menu opens as soon as the house is built, and the sounds and the rest of the graphics arrive behind it: about 30 MB in all. Your progress is saved on your device, and you can start again from any chapter you have reached.
 
 ## Controls
 
@@ -179,7 +183,8 @@ Up to four players share the same story, world, weather, monsters and car: one d
 | --- | --- |
 | `index.html` | The page, menus and loader |
 | `game/berkhan-game.js` | The game |
-| `game/berkhan-data-1.js` to `berkhan-data-4.js` | Models, textures and recordings |
+| `game/berkhan-data-1.js` | Models, textures and the pictures of the menu |
+| `game/berkhan-sound-1.js`, `berkhan-sound-2.js` | Recordings and voices, loaded after the menu |
 | `images/` | The pictures on this page |
 | `server.js` | Multiplayer server (Node.js 18 or newer) |
 | `web.js` | Optional web part of the server |
