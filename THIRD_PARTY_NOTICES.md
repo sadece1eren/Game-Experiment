@@ -30,7 +30,8 @@ The SIL Open Font License is printed in full below.
 - **Instruments:** VSCO 2 Community Edition and the Versilian Community Sample Library (VCSL), released under CC0 1.0.
 - **Sound recordings:** CC0 1.0 or public domain, except the one named next.
 - **The male character's cries of pain:** from [11 male human pain/death sounds](https://opengameart.org/node/2521) by Michel Baradari (apollo-music.de), licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The recordings were changed: cut, re-pitched, filtered and shortened.
-- **Lighter and bottle:** made from "Zippo click sound" by dawith (OpenGameArt) and "Water + glass bottle, sloshing 2" by giddster (Freesound), both CC0 1.0.
+- **Lighter, bottle and drinking:** made from "Zippo click sound" by dawith (OpenGameArt), "Water + glass bottle, sloshing 2" by giddster (Freesound) and the drinking sound of [VoxeLibre](https://github.com/VoxeLibre/VoxeLibre) (`survival_thirst_drink.ogg`), all CC0 1.0.
+- **The drinking song:** words and tune are original to this game. It is sung by machine-generated voices.
 - **Breathing:** made from "Breathless Man" and "Breathless Woman" by Joseph Sardin, [BigSoundBank.com](https://bigsoundbank.com/), CC0 1.0. **The female character's cries of pain:** made from "Female Hurt Grunts & Groans" by AuraVoice, CC0 1.0.
 - **Voices:** every spoken line is **machine-generated speech**. English was made with Kokoro 82M (model license: Apache 2.0), Turkish with Supertonic 3 by Supertone (model license: BigScience Open RAIL-M). The models themselves are not part of the game.
 
