@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', '70107f9f54')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', 'cd0121307c')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -50,10 +50,12 @@ const FACE_DATA = {
    question (KHR_parallel_shader_compile). Firefox does not know it, so in Firefox all of that had quietly switched itself off: every start worked out every shader of the whole county first, one after the other, and Firefox keeps none of
    them for the next time. Minutes, every single time.
    But Firefox hands every order to its graphics process and goes on at once. A fence that is set right behind the order comes back when the order is done, and looking at it costs nothing (with a waiting time of 0 the page answers by itself,
-   ClientWebGLContext.cpp). That is the same answer. An older Firefox really asks the graphics process there: then it is as slow as it was, and not slower. */
+   ClientWebGLContext.cpp). That is the same answer.
+   (After Update 45: switched off again, only ?shim turns it on. The answer was right, the use of it was not: Firefox draws the page's 3D picture in the same thread that works out the shaders, so as long as they came behind the menu, menu and night stood still.
+   In Firefox everything is worked out on the loading screen again, as before; it is less than half of what it was.) An older Firefox really asks the graphics process there: then it is as slow as it was, and not slower. */
 const GLS = { on: false, n: 0, DONE: 0x91B1 };
 { const P = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype;
-  if (P && /\bFirefox\/|\bFxiOS\//.test(navigator.userAgent) && !/\bFxiOS\//.test(navigator.userAgent) && !/[?&]noshim\b/.test(location.search)) {
+  if (P && /\bFirefox\/|\bFxiOS\//.test(navigator.userAgent) && !/\bFxiOS\//.test(navigator.userAgent) && /[?&]shim\b/.test(location.search)) {
     const ext = P.getExtension, link = P.linkProgram, par = P.getProgramParameter, F = new WeakMap(), has = new WeakMap(), NAME = 'KHR_parallel_shader_compile';
     P.getExtension = function (n) { const e = ext.call(this, n); if (e || n !== NAME) return e; let o = has.get(this); if (!o) { has.set(this, o = Object.freeze({ COMPLETION_STATUS_KHR: GLS.DONE })); GLS.on = true; } return o; };
     P.linkProgram = function (p) { link.call(this, p); if (!has.has(this)) return; const was = F.get(p); if (was) this.deleteSync(was); const s = this.fenceSync(this.SYNC_GPU_COMMANDS_COMPLETE, 0); if (s) { F.set(p, s); GLS.n++; } this.flush(); };
@@ -261,7 +263,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-45';
+const GAME_VERSION = 'update-46';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -35157,7 +35159,7 @@ function bootCompile(batch, depth) { const R = renderer, f = scene.fog, was = R.
 const SHQ = { L: [], far: [], busy: new Set(), known: { c: new Map(), s: new Map() }, asked: 0, done: 0, reach: 300, lost: bootLost, calm: false, raf: 0, tp: 0, tf: 0, tl: 0, tv: 0, tg: 0, lights: [], open: false, colour: false,
   staged: () => LATE.on && !/[?&]allshaders\b/.test(location.search),
   // how many may be out at a time. (After the card was lost once: two)
-  room() { const c = navigator.hardwareConcurrency || 4; if (GLS.on && !this.lost) return BOOT.on || this.open ? 5 : gameStarted ? 1 : 2;   /* (Firefox works them out one after the other: more than a few in the queue only makes everything else wait behind them) */ return this.lost || (pv3 || pvKept) && (pv3 || pvKept).wait ? 2 : IS_TOUCH ? 3 : gameStarted && !this.open && !BOOT.on && !this.film ? 3 : Math.max(3, Math.min(10, c)); },
+  room() { const c = navigator.hardwareConcurrency || 4; if (GLS.on && !this.lost) return BOOT.on || this.open ? 5 : gameStarted ? 1 : 2;   /* (Firefox works them out one after the other: more than a few in the queue only makes everything else wait behind them) */ return this.lost || (pv3 || pvKept) && (pv3 || pvKept).wait ? 2 : IS_TOUCH ? 3 : gameStarted && !this.open && !BOOT.on && !this.film ? 3 : BOOT.tail && !this.open ? Math.max(2, Math.min(4, c >> 2)) : Math.max(3, Math.min(10, c)); },   /* (behind the menu only a few at a time: it has to stay smooth) */
   note(p) { p._at = performance.now(); this.busy.add(p); this.asked++; },
   // whatever is done is taken in (three.js asks for its list of numbers here; before it is done, that question would stop everything)
   poll(ms = 12) { const t = performance.now(); for (const p of this.busy) { if (p.program === undefined) { this.busy.delete(p); continue; } if (p.isReady && !p.isReady()) { if (!glLost && t - p._at > 120000) this.busy.delete(p); /* (it may come whenever it likes, nobody waits for it any more) */ continue; } try { p.getUniforms(); p.getAttributes(); } catch (e) { if (e !== LATE.why) reportGameError('shader', e); } this.busy.delete(p); this.done++; if (performance.now() - t > ms) break; } },
