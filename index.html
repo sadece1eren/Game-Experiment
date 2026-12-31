@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#000000">
-  <title>Berkhan: The Game | Free co-op horror game in your browser </title>
+  <title>Berkhan: The Game | Free co-op horror game in your browser</title>
   <meta name="description" content="A free co-op horror game for one to four players, right in your browser. Two nights, sixteen chapters, one Jeep, and something out there wearing Berkhan’s face. English and Turkish.">
   <link rel="canonical" href="https://sadece1eren.github.io/Game-Experiment/">
   <meta property="og:type" content="website">
@@ -1312,7 +1312,7 @@
     (function () { var d = document, h = d.documentElement, s = d.getElementById('logo').src, q = d.querySelectorAll('.logo-copy'), i, t = 14; for (i = 0; i < q.length; i++) q[i].src = s; try { t = Math.max(2, Math.min(90, +localStorage.getItem('berkhan-boot') || 14)); if (sessionStorage.getItem('berkhan-quick')) { sessionStorage.removeItem('berkhan-quick'); d.getElementById('studio').className = 'gone'; d.getElementById('boot').className += ' quick'; } } catch (e) {} h.style.setProperty('--boot-t', t.toFixed(1) + 's'); window.__BOOT0 = performance.now(); })();</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>/* the game comes in several files: say so if one of them is missing or belongs to another version */
-window.__WANT = {"berkhan-data-1.js": "315d092c94", "berkhan-data-2.js": "330a53b1e6", "berkhan-data-3.js": "250f02cf6e", "berkhan-data-4.js": "93866b6ddb", "berkhan-game.js": "17110f2d41"}; window.__GOT = {};
+window.__WANT = {"berkhan-data-1.js": "83ff32a3b8", "berkhan-game.js": "70107f9f54"}; window.__WANT_SND = {"berkhan-sound-1.js": "1d4979f313", "berkhan-sound-2.js": "77dd549571"}; window.__GOT = {};
 window.__fileBad = function (name, why) {
   if (window.__BAD) return; window.__BAD = name;
   try { if (why === 'old' && !sessionStorage.getItem('berkhanReload')) { sessionStorage.setItem('berkhanReload', '1'); location.reload(); return; } sessionStorage.removeItem('berkhanReload'); } catch (e) {}
@@ -1329,12 +1329,9 @@ window.__file = function (name, v) {
   __GOT[name] = v; if (__WANT[name] !== v) { __fileBad(name, 'old'); return false; }
   if (name !== 'berkhan-game.js') return true;
   for (var k in __WANT) if (__GOT[k] !== __WANT[k]) { __fileBad(k, 'missing'); return false; }
-  try { sessionStorage.removeItem('berkhanReload'); } catch (e) {} return !window.__BAD;
+  return !window.__BAD;   /* (the mark of the one reload is taken away when the recordings are there too) */
 };</script>
-<script src="game/berkhan-data-1.js?v=315d092c94" onerror="__fileBad('berkhan-data-1.js', 'missing')"></script>
-<script src="game/berkhan-data-2.js?v=330a53b1e6" onerror="__fileBad('berkhan-data-2.js', 'missing')"></script>
-<script src="game/berkhan-data-3.js?v=250f02cf6e" onerror="__fileBad('berkhan-data-3.js', 'missing')"></script>
-<script src="game/berkhan-data-4.js?v=93866b6ddb" onerror="__fileBad('berkhan-data-4.js', 'missing')"></script>
-<script src="game/berkhan-game.js?v=17110f2d41" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
+<script src="game/berkhan-data-1.js?v=83ff32a3b8" onerror="__fileBad('berkhan-data-1.js', 'missing')"></script>
+<script src="game/berkhan-game.js?v=70107f9f54" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
 </body>
 </html>
