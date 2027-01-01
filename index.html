@@ -1331,7 +1331,7 @@
   <script src="server-address.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>/* the game comes in several files: say so if one of them is missing or belongs to another version */
-window.__WANT = {"berkhan-data-1.js": "83ff32a3b8", "berkhan-game.js": "839f748ca5"}; window.__WANT_SND = {"berkhan-sound-1.js": "1d4979f313", "berkhan-sound-2.js": "07b64feb41", "berkhan-sound-3.js": "f961a6ea9f"}; window.__GOT = {};
+window.__WANT = {"berkhan-data-1.js": "83ff32a3b8", "berkhan-game.js": "505f267b83"}; window.__WANT_SND = {"berkhan-sound-1.js": "1d4979f313", "berkhan-sound-2.js": "07b64feb41", "berkhan-sound-3.js": "f961a6ea9f"}; window.__GOT = {};
 window.__fileBad = function (name, why) {
   if (window.__BAD) return; window.__BAD = name;
   try { if (why === 'old' && !sessionStorage.getItem('berkhanReload')) { sessionStorage.setItem('berkhanReload', '1'); location.reload(); return; } sessionStorage.removeItem('berkhanReload'); } catch (e) {}
@@ -1351,6 +1351,6 @@ window.__file = function (name, v) {
   return !window.__BAD;   /* (the mark of the one reload is taken away when the recordings are there too) */
 };</script>
 <script src="game/berkhan-data-1.js?v=83ff32a3b8" onerror="__fileBad('berkhan-data-1.js', 'missing')"></script>
-<script src="game/berkhan-game.js?v=839f748ca5" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
+<script src="game/berkhan-game.js?v=505f267b83" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
 </body>
 </html>
