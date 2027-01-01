@@ -1312,7 +1312,7 @@
     (function () { var d = document, h = d.documentElement, s = d.getElementById('logo').src, q = d.querySelectorAll('.logo-copy'), i, t = 14; for (i = 0; i < q.length; i++) q[i].src = s; try { t = Math.max(2, Math.min(90, +localStorage.getItem('berkhan-boot') || 14)); if (sessionStorage.getItem('berkhan-quick')) { sessionStorage.removeItem('berkhan-quick'); d.getElementById('studio').className = 'gone'; d.getElementById('boot').className += ' quick'; } } catch (e) {} h.style.setProperty('--boot-t', t.toFixed(1) + 's'); window.__BOOT0 = performance.now(); })();</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>/* the game comes in several files: say so if one of them is missing or belongs to another version */
-window.__WANT = {"berkhan-data-1.js": "83ff32a3b8", "berkhan-game.js": "cd0121307c"}; window.__WANT_SND = {"berkhan-sound-1.js": "1d4979f313", "berkhan-sound-2.js": "77dd549571"}; window.__GOT = {};
+window.__WANT = {"berkhan-data-1.js": "83ff32a3b8", "berkhan-game.js": "87ee8381d3"}; window.__WANT_SND = {"berkhan-sound-1.js": "1d4979f313", "berkhan-sound-2.js": "77dd549571"}; window.__GOT = {};
 window.__fileBad = function (name, why) {
   if (window.__BAD) return; window.__BAD = name;
   try { if (why === 'old' && !sessionStorage.getItem('berkhanReload')) { sessionStorage.setItem('berkhanReload', '1'); location.reload(); return; } sessionStorage.removeItem('berkhanReload'); } catch (e) {}
@@ -1332,6 +1332,6 @@ window.__file = function (name, v) {
   return !window.__BAD;   /* (the mark of the one reload is taken away when the recordings are there too) */
 };</script>
 <script src="game/berkhan-data-1.js?v=83ff32a3b8" onerror="__fileBad('berkhan-data-1.js', 'missing')"></script>
-<script src="game/berkhan-game.js?v=cd0121307c" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
+<script src="game/berkhan-game.js?v=87ee8381d3" onerror="__fileBad('berkhan-game.js', 'missing')"></script>
 </body>
 </html>
