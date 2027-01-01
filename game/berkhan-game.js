@@ -39077,7 +39077,7 @@ function packStatic(root) {
     const shiny = [].concat(o.material).some(m => m.isMeshPhysicalMaterial || m.metalness > 0.8); if (n && !shiny && n.array instanceof Float32Array && n.itemSize === 3 && n.usage === THREE.StaticDrawUsage) { const a = new Int8Array(N * 4), s = n.array; for (let i = 0; i < N; i++) { a[i * 4] = Math.round(s[i * 3] * 127); a[i * 4 + 1] = Math.round(s[i * 3 + 1] * 127); a[i * 4 + 2] = Math.round(s[i * 3 + 2] * 127); } g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a, 4), 3, 0, true)); saved += N * 8; }
     if (c && c.array instanceof Float32Array && c.itemSize === 3 && c.usage === THREE.StaticDrawUsage) { const a = new Uint8Array(N * 4), s = c.array; let ok = true; for (let i = 0; i < N * 3; i++) if (s[i] > 1.001 || s[i] < 0) { ok = false; break; } if (ok) { for (let i = 0; i < N; i++) { a[i * 4] = Math.round(s[i * 3] * 255); a[i * 4 + 1] = Math.round(s[i * 3 + 1] * 255); a[i * 4 + 2] = Math.round(s[i * 3 + 2] * 255); a[i * 4 + 3] = 255; } g.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a, 4), 3, 0, true)); saved += N * 8; } } }); return saved; }
 window.__packed = packStatic(scene);
-applyReflections(); // the night sky in the lake, the car, the tiles and the puddles (desktop)
+applyReflections(); // the night sky in the lake, the car the tiles and the puddles (desktop)
 
   
 __D = null;
