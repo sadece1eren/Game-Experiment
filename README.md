@@ -99,13 +99,15 @@ Part Two has four endings. After it, the whole valley is open to explore.
 
 A dog called Nubia is waiting somewhere out there. She is a very good dog. And if you find a potted plant beside a sign that says PLEASE DON'T: please don't.
 
+**Night shift at Pine Rest.** A game of its own, about ten minutes long: you are the night clerk of the motel. Everybody at your desk would like a room. Not everybody at your desk is a person. Start it under **Play alone**, or ring the bell on the counter. (Computers only.)
+
 **Content:** horror, blood, alcohol, tobacco, cannabis and flashing lights. The settings have a switch that reduces the flashes.
 
 ## Start playing
 
 Open **[the game](https://sadece1eren.github.io/Game-Experiment/)** in an up-to-date Chrome, Edge, Firefox or Safari. Wear headphones.
 
-The menu opens as soon as the house is built, and the sounds and the rest of the graphics arrive behind it: about 30 MB in all. Your progress is saved on your device, and you can start again from any chapter you have reached.
+The menu opens as soon as the house is built, and the sounds and the rest of the graphics arrive behind it: about 30 MB in all. In Firefox the loading screen takes longer, because Firefox has to prepare all graphics first. Your progress is saved on your device, and you can start again from any chapter you have reached.
 
 ## Controls
 
@@ -129,7 +131,7 @@ The menu opens as soon as the house is built, and the sounds and the rest of the
 | <kbd>G</kbd> <kbd>C</kbd> | | Ask your friend for a beer, or a cigarette |
 | <kbd>Y</kbd> <kbd>U</kbd> | | Hand it over, or say no |
 
-At any time: <kbd>Q</kbd> journal, <kbd>M</kbd> county map, <kbd>Tab</kbd> show where to go, <kbd>Esc</kbd> pause. Hold any key to skip a film.
+At any time: hold <kbd>B</kbd> to talk to your friends, <kbd>Q</kbd> journal, <kbd>M</kbd> county map, <kbd>Tab</kbd> show where to go, <kbd>Esc</kbd> pause. Hold any key to skip a film.
 
 Every key can be changed in Settings → Controls.
 
@@ -173,6 +175,8 @@ Hold the phone sideways. Phones get lighter graphics.
 3. The host starts the night. Anyone who joins later drops straight in.
 
 Up to four players share the same story, world, weather, monsters and car: one drives, three ride. Phones and computers can play together. If your connection drops, you get your place back.
+
+**Voice chat** is built in. Hold <kbd>B</kbd> and talk: near each other you hear the real voice, further away it comes over the radio. It is not only your friends who listen. Open microphone, volume and mute are in Settings → Sound. Voices are never recorded to a file or kept on the server.
 
 > [!NOTE]
 > If nobody has played for a while, the server can take up to a minute to wake up.
