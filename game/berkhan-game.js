@@ -2,7 +2,7 @@
   Berkhan: The Game
   Copyright © 2026 sadece1eren, Bruh Studios. All Rights Reserved.
 */
-if (!__file('berkhan-game.js', '7899e7b363')) throw new Error('some of the files of the game are missing or old');
+if (!__file('berkhan-game.js', 'c3a0cd9463')) throw new Error('some of the files of the game are missing or old');
 /* ---- 00_pictures.js ---- */
 /* ================= PICTURES THAT ARRIVE (Update 28) =================
    Nearly every surface in the game is painted here, on a sheet (a 2D canvas), and then handed to the graphics card. Browsers like to keep such sheets on the card as well and copy them there from one place to the other; and with some
@@ -263,7 +263,7 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
    Anything that goes wrong is written to the console, and, if ERROR_REPORT_URL is set, sent there once:
    what failed, where, which chapter, which browser and GPU. Nothing personal. Never more than 8 per night, and
    never from a file:// page (tests, local copies). */
-const GAME_VERSION = 'update-50';
+const GAME_VERSION = 'update-52';
 const ERROR_REPORT_URL = ''; // a server that takes POSTed reports; empty: nothing is ever sent (GitHub Pages and itch.io have nowhere to send them)
 const _reported = new Set(); let _reportCount = 0;
 { const P = THREE.BufferGeometry.prototype, own = P.toNonIndexed; P.toNonIndexed = function () { return this.index === null ? this : own.call(this); }; }   // (a shape that has no index already is what was asked for: no need to complain)
@@ -18891,7 +18891,9 @@ function freeSeat() { return ['passenger', 'rearL', 'rearR', 'driver'].find(s =>
 function switchSeat(seat) { const was = carSeat; if (was === 'driver' && seat !== 'driver') offTheWheel(); claimSeat(seat); if (seat === 'driver') { car.speed = 0; car.gear = 0; } carCamSnap = true; carCamYaw = 0; cockpitPitch = seat === 'driver' ? -0.285 : -0.08; }
 function offTheWheel() { wheelHands.forEach(h => { h.rig.visible = false; h.upper.visible = false; }); RIDE.siren = 0; car.brake = false; car.throttle = 0; }
 /* somebody else has a claim on the seat we sit in */
-function seatContest(q, name) { if (!carSeat || !claimOver(q, name, OWN.me, playerName)) return false; const s = freeSeat(); if (s) switchSeat(s); else { if (carSeat === 'driver') { offTheWheel(); carSeat = 'rearR'; } exitCar(); } return true; }
+function seatContest(q, name) { return !!carSeat && claimOver(q, name, OWN.me, playerName) && moveOver(); }
+function seatRefused() { if (carSeat === 'driver') moveOver(); }   // (Update 52: the server keeps the wheel for whoever has it)
+function moveOver() { const s = freeSeat(); if (s) switchSeat(s); else { if (carSeat === 'driver') { offTheWheel(); carSeat = 'rearR'; } exitCar(); } return true; }
 /* the driver has got out: whoever wants to go on takes the wheel, with the pedal. (It used to happen by itself, and the driver came back to find his seat gone) */
 function seatFree(dt) { if (!carSeat || carSeat === 'driver' || cutsceneActive || getRemoteDriver() || netRoom && !netJoined) { OWN.free = 0; return; } OWN.free += dt; if (OWN.free < 0.8) return;
   const g = driverInput(); if (g.gas > 0 || g.brake > 0) { switchSeat('driver'); if (!headlightsOn && settings.autoLights !== 0) { setHeadlights(true); CARE.auto = true; } return; }
@@ -35207,7 +35209,7 @@ function menuNet(msg) {
     case 'hello': mnHello = true; if (mnPending) { const f = mnPending; mnPending = null; f(); } break;
     case 'rooms': mnRenderList(msg.rooms || []); break;
     case 'roomErr': {
-      const why = { full: 'That night is full.', notfound: 'No night with that code. Check it and try again.', busy: 'The server is full of nights right now. Try again soon.' }[msg.reason] || 'Couldn\'t join.';
+      const why = { full: 'That night is full.', notfound: 'No night with that code. Check it and try again.', busy: 'The server is full of nights right now. Try again soon.', sent: 'You were sent away from that night.', shut: 'The host has locked that night.', name: 'Somebody with your name is in that night. Reload the page.' }[msg.reason] || 'Couldn\'t join.';
       if (gameStarted) { netRoom = null; setMpStatus('The night closed · playing alone', '#9a1d14'); try { ws.close(); } catch (e) {} return; }
       mnMsg(mnPane === 'host' ? 'm-host-msg' : 'm-find-msg', why, 'bad'); break;
     }
@@ -35318,7 +35320,7 @@ function mnRenderLobby(r, players) {
   const S = mnEl('m-slots'); S.innerHTML = '';
   for (let i = 0; i < r.max; i++) {
     const p = players[i], d = document.createElement('div');
-    if (p) { d.className = 'm-slot' + (p.name === playerName ? ' me' : ''); d.innerHTML = `<i></i>${mnEsc(p.nm || p.name)}${p.host ? `<small>${T('HOST')}</small>` : ''}`; }
+    if (p) { d.className = 'm-slot' + (p.name === playerName ? ' me' : ''); d.innerHTML = `<i></i>${mnEsc(p.nm || p.name)}${p.host ? `<small>${T('HOST')}</small>` : ''}`; if (p.name !== playerName && typeof peopleKick === 'function') peopleKick(d, p, players); }
     else { d.className = 'm-slot empty'; d.innerHTML = `<i></i>${T('WAITING FOR A SURVIVOR')}`; }
     S.appendChild(d);
   }
@@ -35610,7 +35612,7 @@ function openPause() {
 function closePause(lock = true) { if (!SH.open) return; SH.open = false; document.documentElement.classList.remove('paused-ui'); pausePane(null, true); shOwn(() => ovShow(pmEl, false, 'flex', 70)); freeze(false); if (lock) lockPointer(); }
 // the picture stands, and so does every sound, in the middle of what it was doing
 function freeze(on) { if (SH.frozen === on) return; SH.frozen = on; document.documentElement.classList.toggle('frozen', on); try { if (on) actx.suspend(); else actx.resume(); } catch (e) {} if (!on) { clock.getDelta(); SH.thaw(); } }
-function pausePane(name, quiet) { SH.pane = name; ['set', 'keys', 'ask'].forEach(n => shEl('p-pane-' + n).classList.toggle('open', n === name)); pmEl.classList.toggle('paned', !!name); shBorrow('p-set-slot', name === 'set'); if (name === 'keys') pauseKeys(); void quiet; }
+function pausePane(name, quiet) { SH.pane = name; ['set', 'keys', 'who', 'ask'].forEach(n => shEl('p-pane-' + n).classList.toggle('open', n === name)); pmEl.classList.toggle('paned', !!name); shBorrow('p-set-slot', name === 'set'); if (name === 'keys') pauseKeys(); void quiet; }
 // there is one set of settings; whichever page is open has it
 function shBorrow(slot, on) { const st = document.querySelector('.settings'), to = shEl(on ? slot : 'm-set-slot'); if (st && to && !to.contains(st)) to.appendChild(st); }
 function pauseKeys() { const box = shEl('p-keys-list'); box.innerHTML = ''; const add = (n, k) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('kbd'); a.textContent = T(n); b.textContent = k; d.append(a, b); box.appendChild(d); };
@@ -36107,19 +36109,12 @@ function shootRifle() {
   sendWorldEdit({ action: 'shot', from: { x: from.x, y: from.y, z: from.z }, to: { x: to.x, y: to.y, z: to.z } });
 }
 
-// Another player fired: show it, hear it, and let it hit Berkhans in our world too
+// Another player fired: show it and hear it. What it hit their own game has already said (Update 52: everybody else's game used to count the same bullet once more)
 function showRemoteShot(f, t) {
   const from = new THREE.Vector3(f.x, f.y, f.z), to = new THREE.Vector3(t.x, t.y, t.z);
   drawTracer(from, to);
   sfxGun(from);
   remoteMuzzleLight.position.copy(from); remoteMuzzleLight.intensity = 30; remoteMuzzleT = 0.08;
-  const seg = new THREE.Line3(from, to), closest = new THREE.Vector3();
-  monsters.forEach(m => {
-    if (m.dead) return;
-    const chest = m.group.position.clone().setY(m.group.position.y + 1.8);
-    seg.closestPointToPoint(chest, true, closest);
-    if (closest.distanceTo(chest) < 0.7) damageMonster(m, 40);
-  });
 }
 
 function updateCombatFx(dt) {
@@ -36239,11 +36234,15 @@ let reconnectAttempts = 0, reconnectTimer = null, serverFull = false, leavingPag
 let netRoom = null, netJoined = false;
 const SERVER_HTTP = SERVER_URL.replace(/^ws/, 'http');
 function netSend(obj) { if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(obj)); trackSent(); return true; } return false; }
-function sendJoin() { if (netSend(buildStatePayload('join'))) netJoined = true; }
+function sendJoin() { NETB.last = {}; NETB.n = 0; if (netSend(Object.assign(buildStatePayload('join'), { pv: NETV }))) netJoined = true; }
+// (Update 51) only what has changed since the last time; all of it every five seconds. Somebody who stands still costs next to nothing
+function netState() { const s = buildStatePayload('update'); if (NETB.v < 51) return s; const n = NETB.n++, o = { type: 'update' }, all = n % 50 === 0; if (!all) { o.d = 1; if (n % 10) delete s.gameTime; } let k = 0; for (const q in s) { if (q === 'type' || q === 'name') continue; const j = JSON.stringify(s[q]); if (j === undefined || !all && NETB.last[q] === j) continue; NETB.last[q] = j; o[q] = s[q]; k++; } return all || k || n % 3 === 0 ? o : null; }
+function netWhole(d) { if (!d || typeof d.name !== 'string') return null; if (!d.d) { NETB.base.set(d.name, d); return d; } const b = NETB.base.get(d.name); if (!b) return null; delete d.d; return Object.assign(b, d); }   // (nothing is known of him yet: the whole picture is on its way)
 // your seat (Update 26): a secret of this tab that only the server ever sees. When the line drops, or the page is refreshed, it gives you your own place back at once, the host's too, instead of "that night is full" because
 // your ghost is still sitting there. It is put away only while the page is closing: a second tab opened from this one gets its own
 const netTok = (() => { let t = null; try { t = sessionStorage.getItem('berkhan-seat'); sessionStorage.removeItem('berkhan-seat'); } catch (e) {} if (t && t.length >= 12) return t; const a = new Uint8Array(15); crypto.getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join(''); })();
-function netIdent() { return { name: playerName, nm: displayName(), lk: lookCode(), tok: netTok }; }
+const NETV = 52, NETB = { v: 0, base: new Map(), last: {}, n: 0, lob: null, me: 0, votes: new Map() };   // (v: what the server can do; base: how everybody is, the last whole picture with everything new since; last: what I have said about myself; lob: who is in this night and whose it is)
+function netIdent() { return { pv: NETV, name: playerName, nm: displayName(), lk: lookCode(), tok: netTok }; }
 const MAX_PLAYERS = 4;
 // Closing or refreshing the tab says goodbye right away, so you never meet your own ghost
 window.addEventListener('pagehide', () => { leavingPage = true; try { sessionStorage.setItem('berkhan-seat', netTok); } catch (e) {} try { if (ws) ws.close(1000, 'bye'); } catch (e) {} });
@@ -36267,7 +36266,7 @@ function sendWorldEdit(edit) {
 }
 
 function buildStatePayload(type) {
-  const r = n => Math.round(n * 100) / 100;
+  const r = n => Math.round(n * 100) / 100, o5 = typeof VOX === 'object' && VOX.hears ? 1 : 0;   // (o5: understands the better voices)
   const p = cutsceneActive && !chapCut && !TAPE.on ? HOUSE_SPAWN : playerGroup.position; // (during the intro you're "in the house")
   return {
     type, name: playerName,
@@ -36279,7 +36278,7 @@ function buildStatePayload(type) {
     car: carSnapshot(),
     flashlight: hasFlashlight && flashlightOn, rl: inCar && CABL.on ? 1 : 0, hu: Math.round(hurtK * 9),
     dead: isDead,
-    gameTime,
+    gameTime: Math.round(gameTime * 1e5) / 1e5, o5,
     weather: Math.round(rainTarget * 100) / 100,
     story: storyState(),
     rk: myRank, obs: myObs, sA: staringAtAmajoun ? 1 : 0, dr: doorOpen ? 1 : 0,
@@ -36301,10 +36300,10 @@ function scheduleReconnect(serverRestart) {
 function applyWorldEdit(msg) {
   switch (msg.action) {
     case 'car': receiveCarState(msg.state); break;
-    case 'shot': if (msg.from && msg.to) { showRemoteShot(msg.from, msg.to); noiseAt(msg.from, 70); } break;
+    case 'shot': if (msg.from && msg.to && [msg.from, msg.to].every(q => Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z))) { showRemoteShot(msg.from, msg.to); noiseAt(msg.from, 70); } break;
     case 'story': receiveStory(msg.state); break;
     case 'roam': if (isAuthority() && storyDone) roamGo(); break;
-    case 'thunder': strikeLightning(msg.dist || 80, msg.ang, msg.seed, true); break;
+    case 'thunder': if (msg.name === getHostName()) strikeLightning(msg.dist || 80, msg.ang, msg.seed, true); break;
     case 'horn': sfxHorn(carGroup.position.clone(), rideHorn(), 0.5); noiseAt(carGroup.position, 90); break;
     case 'ents': receiveEnts(msg); break;
     case 'door': setDoor(!!msg.open, true); sfxDoor(); break;
@@ -36327,7 +36326,7 @@ function connectMultiplayer() {
   if (ws) { isConnected = false; netJoined = false; [...otherPlayers.keys()].forEach(removeOtherPlayer); if (typeof menuNetClosed === 'function') mnHello = false; }   // (whatever was left of the last one)
   try {
     // (each line speaks for itself: the end of an old one used to reach us after the next was open, and hung that up as well)
-    const sock = ws = new WebSocket(SERVER_URL), mine = () => ws === sock; netHeard = performance.now(); netPings = false;
+    const sock = ws = new WebSocket(SERVER_URL); try { sock.binaryType = 'arraybuffer'; } catch (e) {} NETB.v = 0; NETB.base.clear(); const mine = () => ws === sock; netHeard = performance.now(); netPings = false;
     const connectionTimeout = setTimeout(() => { if (sock.readyState !== WebSocket.OPEN) sock.close(); }, 45000);
     ws.onopen = () => {
       clearTimeout(connectionTimeout); if (!mine()) { sock.close(); return; }
@@ -36337,23 +36336,23 @@ function connectMultiplayer() {
       if (typeof menuNetOpen === 'function') menuNetOpen();
     };
     ws.onmessage = (event) => {
-      if (!mine()) return; netHeard = performance.now();
+      if (!mine()) return; netHeard = performance.now(); if (typeof event.data !== 'string') { trackReceived(); if (typeof VOX === 'object' && VOX.bin) VOX.bin(event.data); return; }
       let msg;
       try { msg = JSON.parse(event.data); } catch (e) { return; }
       if (!msg || typeof msg !== 'object') return;
       trackReceived();
       if (msg.type === 'pong') { netDelay = Math.max(1, Math.round(performance.now() - msg.t)); return; }
-      if (msg.type === 'hello' && msg.v >= 26) netPings = true;
+      if (msg.type === 'hello') { NETB.v = +msg.v || 0; if (NETB.v >= 26) netPings = true; } if (msg.type === 'lobby') { NETB.lob = msg; if (typeof peopleShow === 'function') peopleShow(); } if (msg.type === 'room') { NETB.lob = null; NETB.votes.clear(); } if (msg.type === 'votes' && typeof peopleVote === 'function') { peopleVote(msg); return; } if (msg.type === 'seat') { seatRefused(); return; } if (msg.type === 'kicked' && typeof peopleOut === 'function') { peopleOut(msg); return; }
       if (/^(hello|rooms|room|roomErr|lobby|start|left|chat)$/.test(msg.type)) { menuNet(msg); return; }
       if (msg.type === 'mineBlock') { if (msg.name !== playerName) applyWorldEdit(msg); return; }
       if (msg.type === 'playerJoined' || msg.type === 'playerUpdate' || msg.type === 'update') {
-        const d = msg.player || msg;
+        const d = netWhole(msg.player || msg);
         if (d && d.name && d.name !== playerName) updateOtherPlayer(d, true);
       }
       // The list is a snapshot of who the server *thinks* is here. After an F5 your old tab can still be in it
       // for a while, holding chapter 3 and the car where you left it. Only players that keep talking count.
-      if (msg.type === 'playerList' && msg.players) msg.players.forEach(pl => { if (pl.name !== playerName) updateOtherPlayer(pl, false); });
-      if (msg.type === 'playerLeft') removeOtherPlayer(msg.name);
+      if (msg.type === 'playerList' && msg.players) msg.players.forEach(pl => { if (pl.name !== playerName) updateOtherPlayer(netWhole(pl), false); });
+      if (msg.type === 'playerLeft') { NETB.base.delete(msg.name); removeOtherPlayer(msg.name); }
       if (msg.type === 'welcome' && typeof msg.rank === 'number') myRank = msg.rank;
       if (msg.type === 'full') { serverFull = true; setMpStatus('Server full (4 players) · playing alone', '#9a1d14'); }
     };
@@ -36374,7 +36373,7 @@ function connectMultiplayer() {
 let netBeat = 0;
 setInterval(() => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return; netBeat++;
-  if (netJoined && (otherPlayers.size || netBeat % 10 === 0) && ws.bufferedAmount < 131072) { ws.send(JSON.stringify(buildStatePayload('update'))); trackSent(); }
+  if (netJoined && (otherPlayers.size || netBeat % 10 === 0) && ws.bufferedAmount < 131072) { const s = netState(); if (s) { ws.send(JSON.stringify(s)); trackSent(); } }
   // is anybody still at the other end? A phone that changed from the wifi to the street says nothing, and neither does the line: ask every five seconds, and after twenty without a word call again
   if (netPings && netBeat % 50 === 0) { const now = performance.now(); if (now - netHeard > 20000) { const old = ws; netHeard = now; if (old.onclose) old.onclose({ code: 1012 }); try { old.close(); } catch (e) {} } else ws.send(JSON.stringify({ type: 'ping', t: Math.round(now) })); }
 }, 100);
@@ -36432,7 +36431,7 @@ function updateOtherPlayer(data, live = true) {
   if (data.lk && data.lk !== p.lk) { p.lk = data.lk; applyLook(p, decodeLook(data.lk)); }                                        // and their look
   p.flashlight = !!data.flashlight; p.rl = !!data.rl; p.dead = !!data.dead; p.hurt = (+data.hu || 0) / 9;
   if (data.name === getHostName() && data.dr !== undefined && !!data.dr !== doorOpen && nowSec - doorToggledAt > 3) setDoor(!!data.dr, true); // joined late: the door is how the host has it
-  if (data.rk !== undefined) p.rank = data.rk; p.away = !!data.aw; p.obs = data.obs || null; p.sA = !!data.sA;
+  if (data.rk !== undefined) p.rank = data.rk; p.away = !!data.aw; p.obs = data.obs || null; p.sA = !!data.sA; p.o5 = !!data.o5;
   if (data.act !== undefined && data.act > p.lastAct && !(p.net && p.net.fresh(netNow()))) { p.swing = 1; p.lastAct = data.act; }
   p.lastUpdate = Date.now();
   if (data.car) receiveCarState(data.car);
@@ -36732,7 +36731,8 @@ function sendAway(m, name) { const g = m.group.position, near = t => t.name !== 
 function monstersAway(pos, r) { const host = isAuthority(); monsters.forEach(m => { if (m.dead || m.group.position.distanceTo(pos) >= r) return; if (host || !m.proxy) { m.dead = true; m.deathT = 99; } else sendWorldEdit({ action: 'hitM', id: m.id, dmg: 0, gone: 1 }); }); }
 function receiveHurt(msg) {
   if (msg.to !== playerName || isDead || cutsceneActive || !Number.isFinite(msg.dmg)) return;
-  const from = new THREE.Vector3(msg.x, msg.y, msg.z);
+  if (msg.name !== getHostName() || !Number.isFinite(msg.x) || !Number.isFinite(msg.y) || !Number.isFinite(msg.z)) return;   // (only who runs the monsters says who was hit)
+  const from = new THREE.Vector3(msg.x, msg.y, msg.z); msg.dmg = Math.max(0, Math.min(60, msg.dmg));
   if (msg.js) triggerJumpscare();
   hurtPlayer(msg.dmg, from);
 }
@@ -36769,8 +36769,8 @@ if (settings.voxCopy === undefined) settings.voxCopy = 1;
 const VOX = { SR: 16000, N: 960, on: false, busy: false, held: false, mute: false, live: 0, lvl: 0, avg: 0.05, floor: 0.004, spurt: 0, seq: 0, hang: 0, pre: [], who: new Map(), clips: [], muted: new Set(), stream: null, sent: 0, err: '' };
 { const V = VOX, N = V.N, ST = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767], IX = [-1, -1, -1, -1, 2, 4, 6, 8];
   /* ---------- packing: each packet stands for itself (where the wave is, how big the steps are), so a lost one costs a click at most ---------- */
-  let encI = 20; const pack = V.pack = pcm => { let p = pcm[0], i = encI; const out = new Uint8Array(3 + pcm.length / 2); out[0] = p & 255; out[1] = p >> 8 & 255; out[2] = i; for (let n = 0; n < pcm.length; n++) { const s = ST[i]; let d = pcm[n] - p, c = 0; if (d < 0) { c = 8; d = -d; } let q = s >> 3; if (d >= s) { c |= 4; d -= s; q += s; } if (d >= s >> 1) { c |= 2; d -= s >> 1; q += s >> 1; } if (d >= s >> 2) { c |= 1; q += s >> 2; } p = Math.max(-32768, Math.min(32767, c & 8 ? p - q : p + q)); i = Math.max(0, Math.min(88, i + IX[c & 7])); out[3 + (n >> 1)] |= n & 1 ? c << 4 : c; } encI = i; let t = ''; for (let k = 0; k < out.length; k++) t += String.fromCharCode(out[k]); return btoa(t); };
-  const unpack = V.unpack = s => { const t = atob(s), n = (t.length - 3) * 2; if (n < 2 || n > 4000) return null; let p = t.charCodeAt(0) | t.charCodeAt(1) << 8, i = Math.min(88, t.charCodeAt(2)); if (p > 32767) p -= 65536; const o = new Int16Array(n); for (let k = 0; k < n; k++) { const b = t.charCodeAt(3 + (k >> 1)), c = k & 1 ? b >> 4 : b & 15, s0 = ST[i]; let q = s0 >> 3; if (c & 4) q += s0; if (c & 2) q += s0 >> 1; if (c & 1) q += s0 >> 2; p = Math.max(-32768, Math.min(32767, c & 8 ? p - q : p + q)); i = Math.max(0, Math.min(88, i + IX[c & 7])); o[k] = p; } return o; };
+  let encI = 20; const pack = V.pack = pcm => { let p = pcm[0], i = encI; const out = new Uint8Array(3 + pcm.length / 2); out[0] = p & 255; out[1] = p >> 8 & 255; out[2] = i; for (let n = 0; n < pcm.length; n++) { const s = ST[i]; let d = pcm[n] - p, c = 0; if (d < 0) { c = 8; d = -d; } let q = s >> 3; if (d >= s) { c |= 4; d -= s; q += s; } if (d >= s >> 1) { c |= 2; d -= s >> 1; q += s >> 1; } if (d >= s >> 2) { c |= 1; q += s >> 2; } p = Math.max(-32768, Math.min(32767, c & 8 ? p - q : p + q)); i = Math.max(0, Math.min(88, i + IX[c & 7])); out[3 + (n >> 1)] |= n & 1 ? c << 4 : c; } encI = i; return out; }, text = out => { let t = ''; for (let k = 0; k < out.length; k++) t += String.fromCharCode(out[k]); return btoa(t); };
+  const unpack = V.unpack = s => { const t = typeof s === 'string' ? atob(s) : { length: s.length, charCodeAt: k => s[k] }, n = (t.length - 3) * 2; if (n < 2 || n > 4000) return null; let p = t.charCodeAt(0) | t.charCodeAt(1) << 8, i = Math.min(88, t.charCodeAt(2)); if (p > 32767) p -= 65536; const o = new Int16Array(n); for (let k = 0; k < n; k++) { const b = t.charCodeAt(3 + (k >> 1)), c = k & 1 ? b >> 4 : b & 15, s0 = ST[i]; let q = s0 >> 3; if (c & 4) q += s0; if (c & 2) q += s0 >> 1; if (c & 1) q += s0 >> 2; p = Math.max(-32768, Math.min(32767, c & 8 ? p - q : p + q)); i = Math.max(0, Math.min(88, i + IX[c & 7])); o[k] = p; } return o; };
 
   /* ================= THE MICROPHONE ================= */
   const online = () => gameStarted && typeof isConnected !== 'undefined' && isConnected && otherPlayers.size > 0;
@@ -36786,10 +36786,19 @@ const VOX = { SR: 16000, N: 960, on: false, busy: false, held: false, mute: fals
   function frame(x) { let e = 0; for (let i = 0; i < N; i++) e += x[i] * x[i]; const r = Math.sqrt(e / N), want = settings.vox === 2 ? !V.mute : V.held; if (r < V.floor) V.floor += (r - V.floor) * 0.2; else V.floor = Math.min(0.02, V.floor * 1.004 + 1e-6); const speech = r > Math.max(0.0055, V.floor * 2.8); if (speech) { V.avg += (r - V.avg) * (r > V.avg ? 0.035 : 0.012); V.avg = Math.max(0.012, Math.min(0.25, V.avg)); V.hang = 8; } else V.hang--;
     const go = want && online() && (V.hang > 0 || V.held && settings.vox === 1 && V.live), rel = Math.min(3, r / V.avg); V.lvl += ((want && speech ? Math.min(1, rel * 0.4) : 0) - V.lvl) * 0.6; const g0 = V.g || Math.min(6, 0.11 / V.avg), g = V.g = g0 + (Math.min(6, 0.11 / V.avg) - g0) * 0.15, p = new Int16Array(N); for (let i = 0; i < N; i++) { let v = x[i] * (g0 + (g - g0) * i / N); v = v > 0.7 ? 0.7 + 0.3 * Math.tanh((v - 0.7) / 0.3) : v < -0.7 ? -0.7 - 0.3 * Math.tanh((-v - 0.7) / 0.3) : v; p[i] = Math.round(v * 32600); }
     if (!go) { if (V.live) { V.live = 0; send(null, 0); keepEnd(playerName); } V.pre.push(p); if (V.pre.length > 2) V.pre.shift(); return; } if (!V.live) { V.live = 1; V.spurt++; V.seq = 0; if (want) { V.pre.forEach(q => send(q, rel)); } V.pre.length = 0; } send(p, rel); hear(playerGroup.position, rel, playerName); }
-  function send(p, rel) { const o = { k: 'vx', r: V.spurt, s: V.seq++, l: Math.round(Math.min(3, rel) * 30), m: settings.voxCopy ? 1 : 0 }; if (p) { o.d = pack(p); if (settings.voxCopy) keep(playerName, V.spurt, p, rel); } else o.e = 1; if (online()) { viceSend(o); V.sent += o.d ? o.d.length : 0; } }
+  function send(p, rel) { if (p && settings.voxCopy) keep(playerName, V.spurt, p, rel); const l = Math.round(Math.min(3, rel) * 30); if (!online()) return; if (NETB.v >= 51) { sendBin(p, l); return; } const o = { k: 'vx', r: V.spurt, s: V.seq++, l, m: settings.voxCopy ? 1 : 0 }; if (p) o.d = text(pack(p)); else o.e = 1; viceSend(o); V.sent += o.d ? o.d.length : 0; }
+  /* (Update 51) the better way: a line of its own, seven bytes and then nothing but sound: [1, flags, spurt (2), number (2), how loud]. Opus where every browser in the night can do it (a third of the size of the old way and
+     none of its hiss), the old four bits a sample where one of them cannot. Who it is from is put in front by the server */
+  const line = (fl, r, l, d) => { const n = d ? d.byteLength : 0, o = new Uint8Array(7 + n); o[0] = 1; o[1] = fl | (settings.voxCopy ? 2 : 0); o[2] = r & 255; o[3] = r >> 8 & 255; const q = V.seq++; o[4] = q & 255; o[5] = q >> 8 & 255; o[6] = l; if (n) o.set(d, 7); if (ws && ws.readyState === 1 && ws.bufferedAmount < 65536) { ws.send(o); V.sent += o.length; trackSent(); } };
+  const everyone = () => { for (const o of otherPlayers.values()) if (!o.o5) return false; return true; };
+  let enc = null, clockAt = 0, meta = [];
+  const CFG = { codec: 'opus', sampleRate: 16000, numberOfChannels: 1, bitrate: 22000, opus: { frameDuration: 60000, application: 'voip', complexity: WEAK ? 4 : 8 } }, DEC = { codec: 'opus', sampleRate: 48000, numberOfChannels: 1 };
+  (async () => { try { if (typeof AudioDecoder !== 'undefined' && (await AudioDecoder.isConfigSupported(DEC)).supported) V.hears = true; if (typeof AudioEncoder !== 'undefined') { const a = await AudioEncoder.isConfigSupported(CFG); if (a.supported) V.cfg = CFG; else { const b = { codec: 'opus', sampleRate: 16000, numberOfChannels: 1, bitrate: 22000 }; if ((await AudioEncoder.isConfigSupported(b)).supported) V.cfg = b; } } } catch (e) { V.cfg = null; } })();
+  function coder() { if (enc && enc.state === 'configured') return enc; if (!V.cfg) return null; try { meta = []; clockAt = 0; enc = new AudioEncoder({ output: c => { const d = new Uint8Array(c.byteLength); c.copyTo(d); while (meta.length > 1 && c.timestamp >= meta[1].at - 2000) meta.shift(); const m = meta[0]; if (m) line(4, m.r, m.l, d); }, error: () => { enc = null; V.cfg = null; } }); enc.configure(V.cfg); return enc; } catch (e) { enc = null; V.cfg = null; return null; } }
+  function sendBin(p, l) { const r = V.spurt, E = everyone() ? coder() : null; V.way = E ? 'opus' : 'adpcm'; if (!p) { if (E) { rawTimeout(() => line(1, r, 0), 130); } else line(1, r, 0); return; } if (!E) { line(0, r, l, pack(p)); return; } const a = new AudioData({ format: 's16', sampleRate: V.SR, numberOfFrames: p.length, numberOfChannels: 1, timestamp: clockAt, data: p }); meta.push({ at: clockAt, r, l }); if (meta.length > 40) meta.shift(); clockAt += Math.round(p.length * 1e6 / V.SR); E.encode(a); a.close(); }
 
   /* ---------- what was said, for a while ---------- */
-  const cur = new Map(), keep = (name, id, p, rel) => { let c = cur.get(name); if (!c || c.id !== id) { c = { id, name, L: [], n: 0, pk: 0 }; cur.set(name, c); } if (c.n < 66) { c.L.push(p); c.n++; c.pk = Math.max(c.pk, rel); } }, keepEnd = name => { const c = cur.get(name); cur.delete(name); if (!c) return; const sec = c.n * N / V.SR; if (sec < 0.72 || c.pk < 0.45) return; const x = new Int16Array(c.n * N); c.L.forEach((p, i) => x.set(p.length === N ? p : p.subarray(0, N), i * N)); V.clips.push({ key: name + '#' + c.id, name, x, sec, pk: c.pk, t: nowSec, used: 0 }); const own = V.clips.filter(k => k.name === name); if (own.length > 9) V.clips.splice(V.clips.indexOf(own.sort((a, b) => b.used - a.used || a.t - b.t)[0]), 1); };
+  const cur = new Map(), keep = (name, id, p, rel) => { let c = cur.get(name); if (!c || c.id !== id) { if (c) keepEnd(name); c = { id, name, L: [], n: 0, pk: 0 }; cur.set(name, c); } if (c.n < 66) { c.L.push(p); c.n++; c.pk = Math.max(c.pk, rel); } }, keepEnd = name => { const c = cur.get(name); cur.delete(name); if (!c) return; const sec = c.n * N / V.SR; if (sec < 0.72 || c.pk < 0.45) return; const x = new Int16Array(c.n * N); c.L.forEach((p, i) => x.set(p.length === N ? p : p.subarray(0, N), i * N)); V.clips.push({ key: name + '#' + c.id, name, x, sec, pk: c.pk, t: nowSec, used: 0 }); const own = V.clips.filter(k => k.name === name); if (own.length > 9) V.clips.splice(V.clips.indexOf(own.sort((a, b) => b.used - a.used || a.t - b.t)[0]), 1); };
   V.forget = name => { V.clips = V.clips.filter(c => c.name !== name); cur.delete(name); };
 
   /* ================= WHAT COMES OUT ================= */
@@ -36801,7 +36810,11 @@ const VOX = { SR: 16000, N: 960, on: false, busy: false, held: false, mute: fals
   const pour = V.pour = (m, p, when, rate) => { const R = actx.sampleRate, n = Math.round(p.length * R / V.SR), b = actx.createBuffer(1, n, R), d = b.getChannelData(0), q = V.SR / R; for (let i = 0; i < n; i++) { const t = (i + 1) * q - 1, k = Math.floor(t), f = t - k, a = k < 0 ? m.old : p[k], c = p[Math.min(p.length - 1, k + 1)]; d[i] = (a + (c - a) * f) / 32768; } m.old = p[p.length - 1]; const s = actx.createBufferSource(); s.buffer = b; if (rate) s.playbackRate.value = rate; s.connect(m.in); s.start(when); return n / R / (rate || 1); };
   const speaker = name => { let w = V.who.get(name); if (!w) { w = { name, m: mouth(), r: -1, talk: 0, lvl: 0, radio: 0, last: 0 }; V.who.set(name, w); } return w; };
   const beep = (m, t, f) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.004); g.gain.linearRampToValueAtTime(0, t + 0.045); o.connect(g); g.connect(BUS.voice.dry); o.start(t); o.stop(t + 0.06); };
-  V.got = m => { const name = m.name; if (!otherPlayers.has(name) || V.muted.has(name) || (settings.voxVol ?? 1) <= 0) return; const w = speaker(name), t = actx.currentTime, M = w.m, l = Math.max(0, Math.min(90, +m.l || 0)) / 30; if (m.e) { w.talk = 0; if (m.r === w.r) keepEnd(name); if (w.radio > 0.5 && M.next > t) beep(M, M.next, 1180); return; } if (typeof m.d !== 'string' || m.d.length > 1400) return; const p = unpack(m.d); if (!p) return; if (m.r !== w.r) { w.r = m.r; M.old = 0; if (M.next < t + 0.03) { M.next = t + M.buf; if (w.radio > 0.5) { beep(M, M.next - 0.07, 1500); } } }
+  // what the server hands on: [1, who (4), flags, spurt (2), number (2), how loud, sound]
+  const ears5 = new Map(); function decoder(name) { let D = ears5.get(name); if (D && D.d.state === 'configured') return D; try { D = { q: [], d: null }; D.d = new AudioDecoder({ output: a => { try { const m = D.q.shift(), R = a.sampleRate, n = a.numberOfFrames, f = new Float32Array(n); a.copyTo(f, { planeIndex: 0, format: 'f32-planar' }); a.close(); if (!m) return; const k = R / V.SR, p = new Int16Array(Math.floor(n / k)); for (let i = 0; i < p.length; i++) { const j = i * k, h = Math.floor(j), v = k === 3 ? (f[Math.max(0, h - 1)] + 2 * f[h] + f[Math.min(n - 1, h + 1)]) / 4 : f[h]; p[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32767))); } m.p = p; V.got(m); if (m.end) V.got(m.end); } catch (e) { ears5.delete(name); } }, error: () => ears5.delete(name) }); D.d.configure(DEC); ears5.set(name, D); if (ears5.size > 8) for (const k of ears5.keys()) if (!otherPlayers.has(k)) { try { ears5.get(k).d.close(); } catch (e) { /* closed */ } ears5.delete(k); } return D; } catch (e) { return null; } }
+  V.bin = buf => { try { const b = new Uint8Array(buf); if (b.length < 11 || b[0] !== 1) return; const id = (b[1] | b[2] << 8 | b[3] << 16 | b[4] << 24) >>> 0; let name = ''; for (const [n, o] of otherPlayers) if (o.rank === id) { name = n; break; } if (!name || V.muted.has(name)) return; const fl = b[5], m = { name, r: b[6] | b[7] << 8, s: b[8] | b[9] << 8, l: b[10], m: fl & 2 ? 1 : 0 }, d = b.subarray(11); V.inB = (V.inB || 0) + b.length; if (fl & 1) { m.e = 1; const D = ears5.get(name); if (D && D.q.length) D.q[D.q.length - 1].end = m; else V.got(m); return; } if (fl & 4) { const D = decoder(name); if (!D) return; if (D.q.length > 50) return;   // (this computer is seconds behind: leave it out rather than begin again)
+      D.q.push(m); D.d.decode(new EncodedAudioChunk({ type: 'key', timestamp: m.s * 20000, data: d })); return; } m.d = d; V.got(m); } catch (e) { if (!V.bad5) { V.bad5 = 1; reportGameError('voxbin', e); } } };
+  V.got = m => { const name = m.name; if (!otherPlayers.has(name) || V.muted.has(name) || (settings.voxVol ?? 1) <= 0) return; const w = speaker(name), t = actx.currentTime, M = w.m, l = Math.max(0, Math.min(90, +m.l || 0)) / 30; if (m.e) { if (m.r !== w.r) return; w.talk = 0; keepEnd(name); if (w.radio > 0.5 && M.next > t) beep(M, M.next, 1180); return; } let p = m.p; if (!p) { if (!m.d || m.d.length > 1400) return; p = unpack(m.d); } if (!p || !p.length) return; if (m.r !== w.r) { w.r = m.r; M.old = 0; if (M.next < t + 0.03) { M.next = t + M.buf; if (w.radio > 0.5) { beep(M, M.next - 0.07, 1500); } } }
     if (M.next < t + 0.012) { M.buf = Math.min(0.5, M.buf + 0.05); M.next = t + M.buf; M.old = 0; } else if (M.next > t + M.buf + 0.45) { if (m.m) keep(name, m.r, p, l); return; } else M.buf = Math.max(0.12, M.buf - 0.0006); const at = M.next; M.next += pour(M, p, at); w.talk = 1; w.last = t; w.q = w.q || []; w.q.push([at, Math.min(1, l * 0.4)]); if (w.q.length > 14) w.q.shift(); const o = otherPlayers.get(name); if (o) hear(o.carSeat ? carGroup.position : o.model.position, l, name); if (m.m) keep(name, m.r, p, l); else V.forget(name); };
   V.place = (M, x, y, z, near, rad) => { const t = actx.currentTime; if (M.pan.positionX) { M.pan.positionX.setTargetAtTime(x, t, 0.03); M.pan.positionY.setTargetAtTime(y, t, 0.03); M.pan.positionZ.setTargetAtTime(z, t, 0.03); } else M.pan.setPosition(x, y, z); M.near.gain.setTargetAtTime(near, t, 0.05); M.rad.gain.setTargetAtTime(rad * 0.85, t, 0.04); };
   const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -36830,13 +36843,36 @@ const VOX = { SR: 16000, N: 960, on: false, busy: false, held: false, mute: fals
   setInterval(() => { if (settings.vox && !V.on && !V.busy && !V.err && online()) V.open(); if (V.on && !online() && !gameStarted) V.close(); }, 1500);
   const names = () => ['Voice chat: off', 'Voice chat: hold B to talk', 'Voice chat: open microphone'];
   V.show = () => { const b = document.getElementById('m-vox'), s = document.getElementById('set-vox'); if (b) { b.textContent = T(names()[settings.vox | 0]); b.classList.toggle('go', !!settings.vox); } if (s) s.value = settings.vox | 0; const c = document.getElementById('set-voxcopy'); if (c) c.value = settings.voxCopy ? 1 : 0; const r = document.getElementById('set-voxvol'); if (r) { r.value = settings.voxVol ?? 1; document.getElementById('set-voxvol-v').textContent = Math.round((settings.voxVol ?? 1) * 100); } const t = document.getElementById('t-vox'); if (t) t.classList.toggle('lit', V.on && !V.mute); const n = document.getElementById('set-voxnote'); if (n) n.textContent = T(V.err || 'Your friends hear you nearby, and over the radio when you are far apart. So do they. Your voice goes only to the players in your night and is never saved.'); V.people(); };
-  V.people = () => { const p = document.getElementById('set-voxwho'); if (!p) return; p.innerHTML = ''; otherPlayers.forEach((o, name) => { const b = document.createElement('button'), q = V.muted.has(name); b.type = 'button'; b.textContent = (o.nm || name) + ' · ' + T(q ? 'Muted' : 'Mute'); b.addEventListener('click', e => { e.stopPropagation(); if (q) V.muted.delete(name); else { V.muted.add(name); const w = V.who.get(name); if (w) { w.m.stop(); V.who.delete(name); } V.forget(name); } V.people(); }); p.appendChild(b); }); p.style.display = otherPlayers.size ? '' : 'none'; };
+  V.hush = (name, on) => { if (!on) V.muted.delete(name); else { V.muted.add(name); const w = V.who.get(name); if (w) { w.m.stop(); V.who.delete(name); } V.forget(name); } netSend({ type: 'mute', name, on: on ? 1 : 0 }); V.people(); };
+  V.people = () => { const p = document.getElementById('set-voxwho'); if (!p) return; p.innerHTML = ''; otherPlayers.forEach((o, name) => { const b = document.createElement('button'), q = V.muted.has(name); b.type = 'button'; b.textContent = (o.nm || name) + ' · ' + T(q ? 'Muted' : 'Mute'); b.addEventListener('click', e => { e.stopPropagation(); V.hush(name, !q); }); p.appendChild(b); }); p.style.display = otherPlayers.size ? '' : 'none'; };
   { const pane = document.querySelector('.settings .set-pane[data-tab=snd]'), row = h => { const t = document.createElement('template'); t.innerHTML = h.trim(); const e = t.content.firstChild; pane.appendChild(e); return e; }; if (pane) { row('<label>Voice chat <select id="set-vox"><option value="0">Off</option><option value="1">Hold the key (B)</option><option value="2">Open microphone</option></select><span></span></label>'); row('<label>Friends’ voices <input type="range" id="set-voxvol" min="0" max="1.5" step="0.05"><span id="set-voxvol-v"></span></label>'); row('<label>The false friend may copy my voice <select id="set-voxcopy"><option value="1">On</option><option value="0">Off</option></select><span></span></label>'); row('<div id="set-voxwho" class="set-row2"></div>'); row('<div id="set-voxnote" class="set-note"></div>');
       document.getElementById('set-vox').addEventListener('change', e => { V.err = ''; V.set(+e.target.value); }); document.getElementById('set-voxvol').addEventListener('input', e => { settings.voxVol = +e.target.value; saveSettings(); V.show(); }); document.getElementById('set-voxcopy').addEventListener('change', e => { settings.voxCopy = +e.target.value; if (!settings.voxCopy) V.forget(playerName); saveSettings(); }); } }
   { const r = document.getElementById('m-lobtape'); if (r) { const b = document.createElement('button'); b.className = 'm-btn'; b.id = 'm-vox'; b.type = 'button'; r.parentNode.appendChild(b); b.addEventListener('click', () => { V.err = ''; mnBlip(900); V.set((settings.vox + 1) % 3); }); } }
   if (IS_TOUCH) { const b = document.createElement('button'); b.className = 'tbtn'; b.id = 't-vox'; b.setAttribute('aria-label', 'Voice'); b.innerHTML = MIC; touchUI.appendChild(b); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (settings.vox === 2 || !settings.vox) V.key(true); else V.held = true; V.show(); }); ['pointerup', 'pointercancel'].forEach(n => b.addEventListener(n, () => { V.held = false; })); setInterval(() => { b.style.display = gameStarted && otherPlayers.size ? 'flex' : 'none'; }, 700); }
   updateMultiplayerUI = (f => function () { const r = f.apply(this, arguments); V.people(); return r; })(updateMultiplayerUI);
   V.show();
+}
+/* ---- 12x_people.js ---- */
+/* ================= WHO IS HERE / KİMLER VAR (Update 51) =================
+   A night can be open to anybody, so there has to be a way to get rid of somebody. Pause menu, "Players":
+     everybody   mute his voice (the server then does not even send it), or vote him out: more than half of the others, the host is not safe either
+     the host    sends him away at once (he does not come back into this night), and can lock the night: nobody new gets in, whoever was in it does
+   In the lobby the host has a cross beside everybody. What counts is decided by the server (server.js); against an older server the buttons are not there */
+[['Players', 'Oyuncular'], ['Mute, remove, lock the night.', 'Sustur, çıkar, geceyi kilitle.'], ['Remove', 'Çıkar'], ['Vote to remove', 'Çıkarmak için oy ver'], ['Take the vote back', 'Oyu geri al'], ['Mute voice', 'Sesini kapat'], ['Unmute voice', 'Sesini aç'], ['Lock the night', 'Geceyi kilitle'], ['Unlock the night', 'Gecenin kilidini aç'], ['Nobody new can come in. Whoever is here can come back.', 'Yeni kimse giremez. Burada olanlar geri dönebilir.'], ['Anyone can still come in.', 'Hâlâ herkes girebilir.'], ['You were sent away from that night.', 'O geceden çıkarıldın.'], ['The host has locked that night.', 'Ev sahibi o geceyi kilitledi.'], ['Somebody with your name is in that night. Reload the page.', 'O gecede senin adınla biri var. Sayfayı yenile.'], ['Remove from the night', 'Geceden çıkar'], ['You', 'Sen'], ['Nobody else is here.', 'Burada başka kimse yok.']].forEach(([a, b]) => { if (!TR.has(a)) TR.set(a, b); });
+let peopleShow, peopleVote, peopleOut, peopleKick;
+{ const can = () => NETB.v >= 51 && isConnected && !!NETB.lob, mineIs = () => { const m = NETB.lob && NETB.lob.players.find(p => p.name === playerName); return !!(m && m.host); }, mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  const nav = shEl('p-set'), item = mk('button', 'm-item'); item.id = 'p-who'; item.append(mk('b'), mk('small')); nav.parentNode.insertBefore(item, nav); item.style.display = 'none';
+  const pane = mk('section', 'm-pane'); pane.id = 'p-pane-who'; pane.innerHTML = '<header><h2></h2></header><div class="p-who"></div><div class="p-shut"></div><div class="m-row"><button class="m-btn" data-back></button></div>'; const ask = shEl('p-pane-ask'); ask.parentNode.insertBefore(pane, ask); const list = pane.querySelector('.p-who'), shut = pane.querySelector('.p-shut');
+  pane.querySelector('[data-back]').addEventListener('click', () => { pausePane(null); PN.pick(Math.max(0, PN.i), true); }); item.addEventListener('click', () => { pausePane('who'); peopleShow(); });
+  const btn = (t, f, on) => { const b = mk('button', 'm-btn' + (on ? ' go' : ''), T(t)); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); f(); }); return b; };
+  peopleShow = () => { item.style.display = can() && NETB.lob.players.length > 1 ? '' : 'none'; item.children[0].textContent = T('Players'); item.children[1].textContent = T('Mute, remove, lock the night.'); if (!pane.classList.contains('open')) return; pane.querySelector('h2').textContent = T('Players'); pane.querySelector('[data-back]').textContent = T('Back'); list.textContent = ''; shut.textContent = ''; if (!NETB.lob) return; const host = mineIs();
+    NETB.lob.players.forEach(p => { const me_ = p.name === playerName, d = mk('div', 'm-slot' + (me_ ? ' me' : '')); d.append(mk('i'), mk('span', '', p.nm || p.name)); if (p.host) d.append(mk('em', '', T('HOST'))); const r = mk('div', 'who-b'); if (!me_) { const q = VOX.muted.has(p.name), v = NETB.votes.get(p.name) || {}; r.append(btn(q ? 'Unmute voice' : 'Mute voice', () => { VOX.hush(p.name, !q); peopleShow(); })); if (host) r.append(btn('Remove', () => pauseAsk('Remove from the night', P2(`${p.nm || p.name} will not be able to come back into this night.`, `${p.nm || p.name} bu geceye bir daha giremeyecek.`), 'Remove', () => { netSend({ type: 'kick', name: p.name }); pausePane('who'); peopleShow(); }))); else if (NETB.lob.players.length > 2) { const b = btn(v.mine ? 'Take the vote back' : 'Vote to remove', () => { v.mine = !v.mine; NETB.votes.set(p.name, v); netSend({ type: 'vote', name: p.name, on: v.mine ? 1 : 0 }); peopleShow(); }, v.mine); if (v.n) b.textContent += ` (${v.n}/${v.need})`; r.append(b); } } d.append(r); list.append(d); });
+    if (NETB.lob.players.length < 2) list.append(mk('p', 'm-empty', T('Nobody else is here.'))); if (host) { const on = !!NETB.lob.room.shut; shut.append(btn(on ? 'Unlock the night' : 'Lock the night', () => { netSend({ type: 'shut', on: on ? 0 : 1 }); }, on), mk('small', '', T(on ? 'Nobody new can come in. Whoever is here can come back.' : 'Anyone can still come in.'))); } };
+  peopleVote = m => { const v = NETB.votes.get(m.name) || {}; v.n = m.n; v.need = m.need; NETB.votes.set(m.name, v); const p = NETB.lob && NETB.lob.players.find(q => q.name === m.name); if (gameStarted && m.n && p) subtitle(P2(`Vote to remove ${p.nm}: ${m.n} of ${m.need}. Pause, then Players.`, `${p.nm} için çıkarma oyu: ${m.n}/${m.need}. Duraklat, sonra Oyuncular.`), 5); peopleShow(); };
+  // sent away: the night is over with them, not yours. You go on alone from where you are
+  peopleOut = () => { netRoom = null; NETB.lob = null; netJoined = false; try { sessionStorage.removeItem('berkhan-room'); } catch (e) { /* there was none */ } [...otherPlayers.keys()].forEach(removeOtherPlayer); const t = 'You were sent away from that night.'; if (gameStarted) { setMpStatus(T(t), '#9a1d14'); subtitle(T(t), 7); } else { mnShowPane('find'); mnMsg('m-find-msg', t, 'bad'); } try { ws.close(1000, 'sent away'); } catch (e) { /* closed */ } peopleShow(); };
+  peopleKick = (d, p, all) => { const m = all.find(q => q.name === playerName); if (NETB.v < 51 || !m || !m.host) return; const b = mk('button', 'm-kick', '×'); b.type = 'button'; b.title = T('Remove from the night'); b.setAttribute('aria-label', T('Remove from the night') + ': ' + (p.nm || p.name)); b.addEventListener('click', () => netSend({ type: 'kick', name: p.name })); d.append(b); };
+  openPause = (f => function () { const r = f.apply(this, arguments); if (r) peopleShow(); return r; })(openPause);
 }
 /* ---- 12w_false.js ---- */
 /* ================= THE FALSE FRIEND / SAHTE ARKADAŞ (Update 50) =================
